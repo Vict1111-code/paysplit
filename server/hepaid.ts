@@ -50,3 +50,37 @@ export async function transfer(key:string, reference:string, amount:number, to:R
   if (result.success!==true) throw Error('Unknown transfer status')
   return confirmed(result.data,reference,amount,to)
 }
+
+// Fetch only the dedicated account created for this customer. The account UUID
+// comes from our verified onboarding record, never from the browser.
+export async function listCredits(key:string, userId:string, accountId:string) {
+  if (!key.startsWith('hp_test_sk_') || !userId || !accountId) throw Error('Missing test account')
+  const base = 'https://hepaid-be-dev-14573850302.europe-west1.run.app/v1/virtual-accounts/'
+  const reference = encodeURIComponent('salary_'+userId)
+  const verified = new Map<string,ReturnType<typeof credit>>()
+  const virtualAccount = {id:accountId,status:'Active',mode:'Test',currency:'NGN'}
+  const signal = AbortSignal.timeout(12000)
+  for (let page=1; ;page++) {
+    const res = await fetch(base+reference+'/transactions?page='+page+'&pageSize=100',{
+      headers:{Authorization:'Bearer '+key},redirect:'error',cache:'no-store',signal
+    })
+    if (!res.ok) throw Error('Cannot read account history')
+    const result=await res.json()
+    const data=result.data
+    if (result.success!==true || !Array.isArray(data?.items) || data.page!==page ||
+        !Number.isSafeInteger(data.totalCount) || data.totalCount<0 ||
+        !Number.isInteger(data.pageSize) || data.pageSize<1 || data.pageSize>100)
+      throw Error('Unexpected credit page')
+    for (const tx of data.items) {
+      if (tx.status!=='Succeeded' || tx.amountRefunded>0) continue
+      // Polls use the provider transaction ID as a stable event ID. The
+      // database also deduplicates by payment ID across polls and webhooks.
+      const args=credit(tx.id,{transaction:tx,virtualAccount})
+      verified.set(args.payment,args)
+    }
+    if (page*data.pageSize>=data.totalCount) break
+    if (!data.items.length) throw Error('Incomplete history')
+  }
+  return [...verified.values()].sort((a,b)=>Date.parse(a.paid)-Date.parse(b.paid) ||
+    a.payment.localeCompare(b.payment))
+}

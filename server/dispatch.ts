@@ -26,11 +26,12 @@ export async function payout(db:SupabaseClient,id:string,key:string) {
   }
 }
 
-export async function dispatch(db:SupabaseClient,creditId?:string) {
+export async function dispatch(db:SupabaseClient,creditId?:string,userId?:string) {
   const key = process.env.HEPAID_SECRET_KEY
   if (!key?.startsWith('hp_test_sk_')) return
   let query = db.from('allocations').select('id').in('state',['queued','pending'])
     .order('checked_at',{nullsFirst:true}).limit(8)
+  if (userId) query = query.eq('user_id',userId)
   if (creditId) query = query.eq('credit_id',creditId)
   const {data,error} = await query
   if (error) throw error
@@ -38,14 +39,16 @@ export async function dispatch(db:SupabaseClient,creditId?:string) {
   if (results.some(r => r.status==='rejected')) console.warn('Transfer reconciliation required')
 }
 
-export async function notify(db:SupabaseClient) {
+export async function notify(db:SupabaseClient,userId?:string) {
   const { SMTP_HOST:host, SMTP_PORT, SMTP_USER:user, SMTP_PASSWORD:pass, SMTP_FROM_EMAIL:from } = process.env
   const port = Number(SMTP_PORT)
   if (!host || !user || !pass || !from || ![465,587].includes(port)) return
   const smtp = createTransport({host,port,secure:port===465,requireTLS:true,auth:{user,pass},
     connectionTimeout:5000,socketTimeout:10000,greetingTimeout:5000})
-  const {data,error} = await db.from('notifications').select('id,user_id,message')
+  let queue = db.from('notifications').select('id,user_id,message')
     .eq('email_state','queued').order('created_at').limit(5)
+  if (userId) queue=queue.eq('user_id',userId)
+  const {data,error}=await queue
   if (error) throw error
   await Promise.all(data.map(async row => {
     const claim = await db.from('notifications').update({email_state:'sending'})

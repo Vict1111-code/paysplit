@@ -18,13 +18,14 @@ function receipt(row:Salary, lines:Line[]) {
   setTimeout(() => URL.revokeObjectURL(a.href),1000)
 }
 
-export function Activity({userId,refresh}:{userId:string,refresh:()=>Promise<void>}) {
+export function Activity({userId,active,refresh}:{userId:string,active:boolean,refresh:()=>Promise<void>}) {
   const [credits,setCredits] = useState<Salary[]>([])
   const [lines,setLines] = useState<Line[]>([])
   const [notes,setNotes] = useState<string[]>([])
   const [statusFilter,setStatusFilter]=useState('')
   const [review,setReview] = useState<Review>()
   const [busy,setBusy] = useState(true)
+  const [notice,setNotice]=useState('')
   const [error,setError] = useState('')
   const load = useCallback(async () => {
     const [s,n] = await Promise.all([
@@ -47,16 +48,18 @@ export function Activity({userId,refresh}:{userId:string,refresh:()=>Promise<voi
   async function run(id?:string, confirm=false) {
     setBusy(true)
     setError('')
+    setNotice('')
     try {
-      if (id) {
+      if (id || active) {
         const {data} = await client!.auth.getSession()
         if (data.session?.user.id!==userId) throw Error()
         const response = await fetch('/api/payments',{method:'POST',headers:{
           'Content-Type':'application/json',Authorization:'Bearer '+data.session.access_token
-        },body:JSON.stringify({id,action:confirm?'manual':'preview',plan:confirm?review?.plan:undefined})})
+        },body:JSON.stringify({id,action:!id?'sync':confirm?'manual':'preview',plan:confirm?review?.plan:undefined})})
         if (!response.ok) throw Error()
         const result = await response.json()
-        if (!confirm) {
+        if (!id) setNotice('HePaid checked · '+result.confirmed+' confirmed credits on this account.')
+        else if (!confirm) {
           setReview({id,plan:result.plan})
           return
         }
@@ -70,7 +73,8 @@ export function Activity({userId,refresh}:{userId:string,refresh:()=>Promise<voi
   }
 
   return <section className="panel">
-    <div className="heading"><h2>Recent activity</h2><button disabled={busy} onClick={() => run()}>Refresh</button></div>
+    <div className="heading"><h2>Recent activity</h2><button disabled={busy} onClick={() => run()}>{active?'Check deposits':'Refresh'}</button></div>
+    {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
     {busy && <p role="status">Checking activity…</p>}
     {!busy && !credits.length && !error && <p>No salary payments yet.</p>}

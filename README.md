@@ -2,13 +2,13 @@
 
 [Open the sandbox](https://paysplit-weld.vercel.app) · [Release review](docs/RELEASE_REVIEW.md) · [Tool choices](docs/TOOL_CHOICES.md)
 
-PaySplit helps people plan how much of each salary goes to savings and beneficiaries, and how much stays available. Try the browser-based salary planner without signing in. It uses sample amounts and moves no money. The hosted release has public Supabase configuration only. Server-assisted identity checks, admin operations and payment processing still require server credentials.
+PaySplit helps people plan how much of each salary goes to savings and beneficiaries, and how much stays available. Try the browser-based salary planner without signing in. It uses sample amounts and moves no money. The sandbox can check HePaid directly without a webhook signing secret. After verification and account provisioning, choose **Check deposits** under Recent activity. Scheduled checks run daily at 06:00 UTC (07:00 Lagos).
 
 [Product requirements](docs/PRD.md) · [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md) · [Preview code](https://github.com/Vict1111-code/paysplit/tree/feature/salary-preview)
 
 ## Administration
 
-Open `/admin` on a server-enabled deployment. Follow the [admin guide](docs/ADMIN.md) to authorize a test operator, inspect split results and review sandbox pay-ins. Only signed incoming credits can trigger automatic splits.
+Open `/admin` on a server-enabled deployment. Follow the [admin guide](docs/ADMIN.md) to authorize a test operator, inspect split results and review sandbox pay-ins. Only confirmed HePaid credits trigger automatic splits.
 
 ## Try the preview
 

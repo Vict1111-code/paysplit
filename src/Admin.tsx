@@ -150,10 +150,10 @@ export function Admin({user,reset}:{user:User,reset:()=>void}) {
       <p>Submitted {r.created_at} by {r.actor}<br/>Provider reference · admin_{r.id}</p>
       <button disabled={busy} onClick={()=>inspect(r.customer)}>View receipts</button>
       <button disabled={busy} onClick={()=>run(async()=>{
-        const result=await adminRequest<{state:string}>('reconcile',r.id)
+        const result=await adminRequest<{state:string,checked?:boolean}>('reconcile',r.id)
         await reload()
-        setMessage('Transfer status · '+result.state)
-      })}>Check transfer</button>
+        setMessage('Transfer status · '+result.state+(result.checked?'. Deposit history refreshed. Check receipts.':'. Could not verify deposits yet.'))
+      })}>Check transfer & deposits</button>
     </details>)}
   </section>
 

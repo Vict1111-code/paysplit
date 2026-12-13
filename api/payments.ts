@@ -1,3 +1,4 @@
+import { syncAccount, syncAccounts } from '../server/credits.js'
 import { createClient } from '@supabase/supabase-js'
 import { signed, credit } from '../server/hepaid.js'
 import { checkPayin } from '../server/payins.js'
@@ -17,9 +18,10 @@ export default {
     try {
       if (req.method==='GET') {
         if (!cron || auth!=='Bearer '+cron) return reply(401)
-        await dispatch(db)
+        if (!key?.startsWith('hp_test_sk_')) return reply(503)
+        const failed=await syncAccounts(db,key)
         await notify(db)
-        return reply(200)
+        return reply(failed ? 503 : 200,{failed})
       }
       if (req.method!=='POST') return reply(405)
       const signature = req.headers.get('hepaid-signature')
@@ -51,6 +53,12 @@ export default {
       const {data:{user},error} = await db.auth.getUser(auth.slice(7))
       if (error || !user?.email_confirmed_at) return reply(401)
       const body = await req.json()
+      if (body.action==='sync') {
+        if (!key?.startsWith('hp_test_sk_')) return reply(503)
+        const confirmed=await syncAccount(db,key,user.id)
+        await notify(db,user.id)
+        return reply(200,{confirmed})
+      }
       if (!['preview','manual'].includes(body.action) || typeof body.id!=='string') return reply(400)
       const result = await db.rpc('plan_credit',{ owner_id:user.id,payment:body.id,intent:body.action,
         reviewed:body.action==='manual' ? body.plan : null })

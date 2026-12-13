@@ -1,3 +1,4 @@
+import { syncAccount } from '../server/credits.js'
 import { createClient } from '@supabase/supabase-js'
 import { checkPayin } from '../server/payins.js'
 
@@ -23,7 +24,7 @@ export default {
       if (!['overview','customer','settings','password_change','submit','reconcile','audit'].includes(operation))
         return reply(400)
       const payment=operation==='submit' || operation==='reconcile'
-      if (payment && (!key?.startsWith('hp_test_sk_') || !process.env.HEPAID_WEBHOOK_SECRET?.startsWith('whsec_')))
+      if (payment && !key?.startsWith('hp_test_sk_'))
         return reply(503)
       if (operation==='submit' && (!Number.isSafeInteger(payload.amount) || payload.amount<1 ||
           payload.amount>999999999999 || typeof payload.revision!=='string')) return reply(400)
@@ -35,7 +36,16 @@ export default {
       if (operation==='reconcile' && !result.data.ok) return reply(404)
       const id=operation==='submit' ? result.data.id : target
       try {
-        return reply(200,{id,state:await checkPayin(db,id,key!,operation==='submit')})
+        const state=await checkPayin(db,id,key!,operation==='submit').catch(()=>'unconfirmed')
+        if (operation==='reconcile' || state==='succeeded') {
+          const run=await db.from('admin_payins').select('customer').eq('id',id).single()
+          if (!run.data) return reply(202,{id,state,checked:false})
+          try {
+            await syncAccount(db,key!,run.data.customer)
+            return reply(200,{id,state,checked:true})
+          } catch { return reply(202,{id,state,checked:false}) }
+        }
+        return reply(200,{id,state})
       } catch {
         return reply(202,{id,state:'unconfirmed'})
       }

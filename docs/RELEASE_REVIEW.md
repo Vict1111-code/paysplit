@@ -33,7 +33,7 @@ The landing page follows the dark hero and laptop composition. The illustration 
 
 ## Release gates
 
-1. Configure the remaining server-only entries from [the environment template](../.env.example) on Vercel, then redeploy. The hosted project currently has the public Supabase URL and publishable key. GitHub environment entries do not automatically populate Vercel.
-2. Set up [Auth templates](../README.md#enable-account-screens), the Dojah widget, the test webhook, SMTP and the scheduler secret. Verify a consenting test inbox and never use real ID data.
+1. Configure the remaining server-only entries from [the environment template](../.env.example) on Vercel, then redeploy. The hosted project uses server-side credit polling. Only signed webhook delivery requires HEPAID_WEBHOOK_SECRET. GitHub environment entries do not automatically populate Vercel.
+2. Set up [Auth templates](../README.md#enable-account-screens), the Dojah widget, an optional test webhook, SMTP and the scheduler secret. Verify a consenting test inbox and never use real ID data.
 3. Follow the [admin guide](ADMIN.md) and [sandbox checklist](SANDBOX.md) with a dedicated operator. Confirm no second payout on retries. Capture redacted provider evidence.
 4. Record the final 3–5 minute walkthrough after the integration checks. Show onboarding, a reviewed rule, a confirmed sandbox deposit, the ledger result and a matching receipt. Do not present fixture results as live payments.

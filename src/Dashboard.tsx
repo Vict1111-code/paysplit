@@ -139,7 +139,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
           <input type="number" name="day" min="1" max="31" required defaultValue={data.payday ?? ''}/></label>
           <button disabled={busy}>Save payday</button></form>}
       </section>
-      <Activity userId={user.id} refresh={load}/>
+      <Activity active={active} userId={user.id} refresh={load}/>
       <section className="panel"><h2>Available salary</h2><strong>{money(data.remaining)}</strong><p>Reserved for transfers · {money(data.reserved)}</p><h2>Wallets</h2><button onClick={() => setPage('wallet')}>View wallets →</button></section>
     </div>}</>}
   </div>

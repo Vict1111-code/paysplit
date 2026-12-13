@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
-import { signed,credit,confirmed,transfer } from '../server/hepaid.ts'
+import { signed,credit,confirmed,transfer,listCredits } from '../server/hepaid.ts'
 
 test('webhook signature binds exact bytes and expires after five minutes', () => {
   const key='whsec_fixture'
@@ -44,4 +44,45 @@ test('uncertain payouts reconcile with GET only', async t => {
   await assert.rejects(transfer('hp_test_sk_fixture','ps_test',100,{},true))
   await assert.rejects(transfer('hp_test_sk_fixture','ps_test',100,{},false))
   assert.deepEqual(calls,[['POST','ps_test'],['GET','ps_test']])
+})
+
+const sample = {
+  id:'credit',mode:'Test',currency:'NGN',status:'Succeeded',source:'VirtualAccount',
+  virtualAccountId:'account',amount:1500,amountPaid:1500,amountRefunded:0,paidAt:'2026-12-02T00:00:00Z'
+}
+
+test('credit polling checks all pages, drops repeats and orders confirmed deposits by payment time',async t=>{
+  const pages=[[sample,{...sample,id:'waiting',status:'Pending'}],
+    [{...sample,id:'returned',amountRefunded:1500},sample],
+    [{...sample,id:'early',paidAt:'2026-12-01T00:00:00Z'}]]
+  const mock=t.mock.method(globalThis,'fetch',async(url,options)=>{
+    const request=new URL(url)
+    assert.equal(request.pathname,'/v1/virtual-accounts/salary_owner/transactions')
+    assert.equal(options.headers.Authorization,'Bearer hp_test_sk_example')
+    const page=Number(request.searchParams.get('page'))
+    return Response.json({success:true,data:{page,pageSize:2,totalCount:5,items:pages[page-1]}})
+  })
+  const rows=await listCredits('hp_test_sk_example','owner','account')
+  assert.equal(mock.mock.callCount(),3)
+  assert.deepEqual(rows.map(x=>x.payment),['early','credit'])
+  assert.equal(rows[1].event,rows[1].payment)
+  assert.equal(rows[1].amount_kobo,1500)
+})
+
+test('polling rejects other accounts, live data, partial payments and invalid credentials',async t=>{
+  let item=sample
+  const mock=t.mock.method(globalThis,'fetch',async()=>Response.json({
+    success:true,data:{items:[item],page:1,pageSize:100,totalCount:1}
+  }))
+  await assert.rejects(listCredits('invalid','owner','account'))
+  assert.equal(mock.mock.callCount(),0)
+  for (const change of [{mode:'Live'},{virtualAccountId:'other'},{amountPaid:500},{currency:'USD'}]){
+    item={...sample,...change}
+    await assert.rejects(listCredits('hp_test_sk_example','owner','account'))
+  }
+})
+
+test('a failed page cannot be reported as a successful empty poll',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>new Response(null,{status:403}))
+  await assert.rejects(listCredits('hp_test_sk_example','owner','account'))
 })
