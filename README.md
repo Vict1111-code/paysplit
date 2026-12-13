@@ -1,1 +1,50 @@
-# paysplit
+# PaySplit
+
+PaySplit helps people plan how much of each salary goes to savings and beneficiaries, and how much stays available. The first working feature is a browser-based salary planner. It uses sample amounts, saves nothing and moves no money.
+
+[Product requirements](docs/PRD.md) · [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md) · [Preview code](https://github.com/Vict1111-code/paysplit/tree/feature/salary-preview)
+
+## Try the preview
+
+The application lives on `feature/salary-preview`. The default branch currently contains project documentation.
+
+Use Node.js 24 and npm. From a new checkout, run
+
+```sh
+git clone --branch feature/salary-preview https://github.com/Vict1111-code/paysplit.git
+cd paysplit
+npm install
+npm test
+npm run dev
+```
+
+Open the local URL printed by Vite. Change the salary or any of the four rules. Set a rule to zero to disable it. Use **Reset example** to restore the starting values.
+
+| Example on ₦600,000 | Amount |
+| --- | ---: |
+| Emergency fund at 10% | ₦60,000 |
+| Mum | ₦100,000 |
+| Brother | ₦50,000 |
+| Savings | ₦200,000 |
+| **Left in salary account** | **₦190,000** |
+
+Try ₦120,000. The first two rules allocate ₦12,000 and ₦100,000. Both remaining rules are skipped and ₦8,000 stays available.
+
+## Development
+
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Run the allocation tests with Node’s built-in test runner |
+| `npm run dev` | Start the Vite development server |
+| `npm run build` | Type-check and build the frontend into `dist/` |
+| `npm run preview` | Serve a completed local build |
+
+The preview uses React, TypeScript and Vite. The form lives in `src/main.tsx`, styles in `src/style.css`, calculation logic in `shared/allocate.ts` and tests in `tests/allocate.test.mjs`. Amounts use integer kobo. Rates use basis points, where 100 basis points equals 1%.
+
+The current planner requires distinct priorities. The product requires a creation-time tie-breaker. Authentication, KYC, persistent accounts, the ledger, actual sandbox transfers, admin tools and deployment remain open. See the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) for verification steps and release criteria.
+
+## Planned deployment and safety
+
+Target one Vercel project with Vite at the repository root, build command `npm run build` and output directory `dist`. TypeScript functions will serve the API. Supabase will provide PostgreSQL and authentication. Confirm hosting eligibility and sandbox limits before deploying.
+
+The preview needs no credentials. Keep local secrets in an ignored `.env` and deployment secrets in server-side environment settings. Vite exposes variables prefixed with `VITE_` to the browser. Never put service keys, SMTP credentials or identity data there. Use synthetic test identities and sandbox funds only.
