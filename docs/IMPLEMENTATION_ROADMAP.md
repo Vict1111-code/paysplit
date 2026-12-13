@@ -4,7 +4,7 @@
 
 ## Starting point
 
-The [salary preview](https://github.com/Vict1111-code/paysplit/tree/feature/salary-preview) contains a Vite and React interface and a pure TypeScript allocation function. Four tests passed for the assessment example, shortfalls and ordering, invalid rules and conservation of kobo. A production frontend build and browser review remain unverified. There is no deployed payment system.
+The [salary preview](https://github.com/Vict1111-code/paysplit/tree/feature/salary-preview) contains a Vite and React interface and a pure TypeScript allocation function. Seven tests cover allocation, priority ties, phone normalization and password validation. Type checking and production builds passed with account features disabled and with placeholder public configuration. The Auth screens and profile migration still need live sandbox and browser verification. There is no deployed payment system.
 
 The assessment allows five to seven days. The sequence below is a target, with completion measured by the exit checks. If provider access slips, document the blocked paths and demonstrate verified flows. Do not count a simulated UI response as a provider integration.
 

@@ -77,7 +77,7 @@ All items are required except the provider-dependent FR-11. Each criterion descr
 ## Calculation and settlement policy
 
 1. Identify a confirmed salary credit and its pay cycle. Validate the source account, customer eligibility and available funds. An expected date alone never authorizes a transfer.
-2. Snapshot active rules. Sort by ascending priority, then earlier creation time. The current preview rejects ties. Align it with this policy before release and confirm the tie rule with the product owner.
+2. Snapshot active rules. Sort by ascending priority, then earlier creation time. The planner uses rule ID as the final tie-breaker for identical timestamps.
 3. Use integer kobo. For a percentage, multiply the original confirmed salary by the rate in basis points and divide by 10,000, rounding down. Keep residual kobo in the salary account.
 4. Compare each request with spendable funds after posted and reserved amounts. Skip an unaffordable rule in full and continue. A zero-kobo result produces no transfer.
 5. Reserve funds before external submission. Use a stable reference per allocation. A timeout remains pending until reconciliation establishes the outcome. Release a reservation only on a confirmed failure or settlement adjustment.

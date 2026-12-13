@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { allocate, type Rule } from '../shared/allocate.ts'
+import { Account } from './Account'
 import './style.css'
 
 const labels = ['Emergency fund', 'Mum', 'Brother', 'Savings']
@@ -19,7 +20,7 @@ function preview(fields: string[]) {
   })
   if (!salary || rate > 10000n) return
   const rules: Rule[] = labels.map((id, i) => {
-    const base = { id, priority: i + 1, active: true }
+    const base = { id, createdAtMs: i, priority: i + 1, active: true }
     return i === 0
       ? { ...base, active: rate > 0n, kind: 'percentage', basisPoints: Number(rate) }
       : { ...base, active: fixed[i-1] > 0n, kind: 'fixed', kobo: fixed[i-1] }
@@ -33,14 +34,14 @@ function App() {
   const result = preview(fields)
   return <>
     <header><a className="logo" href="#home"><i/>PaySplit</a>
-      <a href="#guide">How it works</a><a className="button" href="#planner">Try a split ↗</a>
+      <a href="#guide">How it works</a><Account/>
     </header>
     <main id="home">
       <section className="intro">
         <small>PAYDAY PLANNER</small>
-        <h1>Give every naira <em>a purpose.</em></h1>
+        <h1>We automate salary partitions that ignite <em>financial clarity.</em></h1>
         <p>Plan what goes to savings, what goes to family and what stays in your salary account.</p>
-        <a className="button" href="#salary">Edit sample salary ↓</a>
+        <a className="button" href="#salary">Try a salary split ↓</a>
       </section>
       <section id="planner" aria-label="Salary allocation preview">
         <div className="heading"><h2>Plan your split</h2><button onClick={() => setFields(initial)}>Reset example</button></div>

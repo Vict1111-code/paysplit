@@ -1,6 +1,7 @@
 export type Rule = {
   id: string
   priority: number
+  createdAtMs: number
   active: boolean
 } & ({ kind: 'fixed', kobo: bigint } | { kind: 'percentage', basisPoints: number })
 
@@ -8,15 +9,16 @@ export type Rule = {
 export function allocate(salary: bigint, rules: readonly Rule[]) {
   if (salary <= 0n) throw new RangeError('Salary must be positive')
   const ids = new Set<string>()
-  const priorities = new Set<number>()
   let remaining = salary
   const allocations = rules.filter(rule => rule.active)
-    .sort((a, b) => a.priority - b.priority)
+    .sort((a, b) => a.priority - b.priority || a.createdAtMs - b.createdAtMs ||
+      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .map(rule => {
       if (!rule.id.trim() || ids.has(rule.id)) throw new Error('Invalid or duplicate rule')
-      if (!Number.isSafeInteger(rule.priority) || rule.priority < 1 || priorities.has(rule.priority))
-        throw new Error('Use unique positive priorities')
-      priorities.add(rule.priority)
+      if (!Number.isSafeInteger(rule.priority) || rule.priority < 1 || rule.priority > 10)
+        throw new Error('Use priorities from 1 to 10')
+      if (!Number.isSafeInteger(rule.createdAtMs) || rule.createdAtMs < 0)
+        throw new Error('Invalid creation time')
       ids.add(rule.id)
 
       let requested: bigint
