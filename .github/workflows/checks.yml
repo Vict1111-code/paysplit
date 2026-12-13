@@ -1,0 +1,53 @@
+name: PaySplit checks
+on:
+  push:
+    branches: [feature/salary-preview, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  configuration:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/salary-preview'
+    environment: .env
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Check presence only
+        env:
+          HAS_VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL != '' || vars.VITE_SUPABASE_URL != '' }}
+          HAS_VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY != '' || vars.VITE_SUPABASE_PUBLISHABLE_KEY != '' }}
+          HAS_SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY != '' }}
+          HAS_DOJAH_APP_ID: ${{ secrets.DOJAH_APP_ID != '' || vars.DOJAH_APP_ID != '' }}
+          HAS_DOJAH_SECRET_KEY: ${{ secrets.DOJAH_SECRET_KEY != '' }}
+          HAS_DOJAH_WIDGET_ID: ${{ secrets.DOJAH_WIDGET_ID != '' || vars.DOJAH_WIDGET_ID != '' }}
+          HAS_HEPAID_SECRET_KEY: ${{ secrets.HEPAID_SECRET_KEY != '' }}
+          HAS_HEPAID_WEBHOOK_SECRET: ${{ secrets.HEPAID_WEBHOOK_SECRET != '' }}
+          HAS_CRON_SECRET: ${{ secrets.CRON_SECRET != '' }}
+          HAS_SMTP_HOST: ${{ secrets.SMTP_HOST != '' || vars.SMTP_HOST != '' }}
+          HAS_SMTP_PORT: ${{ secrets.SMTP_PORT != '' || vars.SMTP_PORT != '' }}
+          HAS_SMTP_USER: ${{ secrets.SMTP_USER != '' }}
+          HAS_SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD != '' }}
+          HAS_SMTP_FROM_EMAIL: ${{ secrets.SMTP_FROM_EMAIL != '' || vars.SMTP_FROM_EMAIL != '' }}
+        run: |
+          for name in ${!HAS_@}; do
+            if [[ "${!name}" != true ]]; then
+              echo "::warning::Missing ${name#HAS_} in GitHub environment .env"
+            fi
+          done
