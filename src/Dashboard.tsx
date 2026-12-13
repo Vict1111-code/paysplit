@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
+import { money } from '../shared/plan.ts'
+import { Finance } from './Finance'
+import './finance.css'
 import { client } from './client'
 import { nextPayday } from '../shared/payday.ts'
 
@@ -12,19 +15,21 @@ type Status = {
 }
 
 export function Dashboard({ user, profile }: { user: User, profile: () => void }) {
-  const [data, setData] = useState<{ profile: boolean, status: Status | null, payday?: number }>()
+  const [page,setPage] = useState<'dashboard'|'wallet'|'rules'>('dashboard')
+  const [data, setData] = useState<{ profile: boolean, status: Status | null, payday?: number, wallets: bigint }>()
   const [method, setMethod] = useState('bvn')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [link, setLink] = useState('')
   const load = useCallback(async () => {
-    const [p, k] = await Promise.all([
+    const [p, k, balances] = await Promise.all([
       client!.from('profiles').select('payday').eq('user_id', user.id).maybeSingle(),
       client!.from('onboarding').select('method,state,account_number,bank,account_name')
-        .eq('user_id', user.id).maybeSingle()
+        .eq('user_id', user.id).maybeSingle(),
+      client!.from('wallet_balances').select('balance')
     ])
-    if (p.error || k.error) throw Error()
-    setData({ profile: !!p.data, status: k.data, payday: p.data?.payday })
+    if (p.error || k.error || balances.error) throw Error()
+    setData({ wallets: balances.data.reduce((sum, b) => sum + BigInt(b.balance), 0n), profile: !!p.data, status: k.data, payday: p.data?.payday })
     if (k.data) setMethod(k.data.method)
   }, [user.id])
 
@@ -75,9 +80,15 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
 
   return <div className="workspace">
     <header><a className="logo" href="#dashboard"><i/>PaySplit</a>
-      <a href="#dashboard">Dashboard</a><a href="#setup">Setup</a>
+      <nav>
+        <button aria-pressed={page==='dashboard'} onClick={() => setPage('dashboard')}>Dashboard</button>
+        <button aria-pressed={page==='wallet'} onClick={() => setPage('wallet')}>Destinations</button>
+        <button aria-pressed={page==='rules'} onClick={() => setPage('rules')}>Split rules</button>
+      </nav>
       <button onClick={profile}>My profile</button></header>
-    <div className="welcome" id="dashboard"><div>
+    {page!=='dashboard' ? data?.profile ? <Finance key={page} userId={user.id} initial={page} showRules={() => setPage('rules')}/> :
+      <section className="finance"><h2>Complete your profile</h2><button onClick={profile}>Add your phone number first →</button></section>
+    : <><div className="welcome" id="dashboard"><div>
       <h1>Welcome{typeof first === 'string' ? ', ' + first : ''}!</h1>
       <p>{active ? 'Your sandbox salary account is ready.' : 'Finish setting up your PaySplit account.'}</p>
     </div></div>
@@ -86,7 +97,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
     <div className="content">
       <section className="metrics">
         {['Salary received','Split allocation','Wallet balance','Next expected salary'].map((label, i) =>
-          <article key={label}>{label}<strong>{i === 3 ? date : active ? '—' : '₦0.00'}</strong></article>)}
+          <article key={label}>{label}<strong>{i === 3 ? date : i === 2 ? money(data.wallets) : active ? '—' : '₦0.00'}</strong></article>)}
       </section>
       <section className="panel" id="setup">
         <small>ACCOUNT SETUP</small>
@@ -124,7 +135,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
           <button disabled={busy}>Save payday</button></form>}
       </section>
       <section className="panel"><h2>Recent activity</h2><p>No transactions to display.</p></section>
-      <section className="panel"><h2>Wallets</h2><p>No savings wallets yet.</p></section>
-    </div>}
+      <section className="panel"><h2>Wallets</h2><button onClick={() => setPage('wallet')}>View wallets →</button></section>
+    </div>}</>}
   </div>
 }

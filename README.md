@@ -41,7 +41,7 @@ Try ₦120,000. The first two rules allocate ₦12,000 and ₦100,000. Both rema
 
 The preview uses React, TypeScript and Vite. The form lives in `src/main.tsx`, styles in `src/style.css`, calculation logic in `shared/allocate.ts` and tests in `tests/allocate.test.mjs`. Amounts use integer kobo. Rates use basis points, where 100 basis points equals 1%.
 
-The planner accepts priorities 1–10, sorts equal priorities by creation time and uses the ID for identical timestamps. Account screens use Supabase Auth when configured. Owner isolation passed transactional SQL tests. End-to-end email delivery and session flows still need verification. KYC, collection accounts, the ledger, transfers, admin tools and deployment remain open. See the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) for verification steps and release criteria.
+The planner accepts priorities 1–10, sorts equal priorities by creation time and uses the ID for identical timestamps. Account screens use Supabase Auth when configured. Owner isolation passed transactional SQL tests. End-to-end email delivery and session flows still need verification. Live KYC and collection accounts, transfer execution, admin tools and deployment remain open. See the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) for verification steps and release criteria.
 
 ## Enable account screens
 
@@ -55,7 +55,7 @@ Only the phone and country are stored in the profile table. Names are display me
 
 ## Customer onboarding
 
-Signed-in users can save their profile, set an expected monthly payday and resume identity verification. The next date follows the Lagos calendar and falls on the final day of shorter months. The dashboard has empty activity and wallet states until ledger integration. The laptop on the public page is an illustration.
+Signed-in users can save their profile, set an expected monthly payday and resume identity verification. The next date follows the Lagos calendar and falls on the final day of shorter months. Wallet balances are derived from posted journal movements. Customer-wide activity and live settlement are pending. The laptop on the public page is an illustration.
 
 1. Apply [the onboarding migration](supabase/migrations/20261213125350_customer_onboarding.sql) after the profile migrations on fresh projects. The PaySplit sandbox already has all three. Run [the onboarding isolation test](supabase/tests/onboarding.sql) in a disposable test database.
 2. Use a server-enabled Vercel environment for the authenticated POST handler at `/api/onboarding`. Vite alone serves only the frontend. Configure the server variables listed in [.env.example](.env.example) in the hosting environment. Use the same Supabase project as the client.
@@ -64,6 +64,16 @@ Signed-in users can save their profile, set an expected monthly payday and resum
 5. Confirm the sandbox account reference, repeat the status request and verify a single account. Check that a different user cannot retrieve the number. No money moves through this endpoint.
 
 Provider integration tests use synthetic fixtures. Live identity checks, provider field mapping, email delivery and salary account issuance require separate end-to-end verification.
+
+## Destinations and rules
+
+Apply [the financial migration](supabase/migrations/20261213130851_financial_foundation.sql) after onboarding on fresh projects. It is already installed on the PaySplit sandbox. Run the [transactional checks](supabase/tests/financial.sql) in a disposable test database.
+
+1. Sign in and complete your profile. Open **Destinations** and create a wallet with an optional savings target. Open **Activity** for its balance and up to 25 posted movements.
+2. Under **Split rules**, save your expected monthly salary. Create a fixed or percentage rule for a destination. Review the projected remainder, then activate it or save a draft. Active rules can be paused and resumed. Remove a linked rule before removing a destination. Wallets with financial history are retained.
+3. For beneficiaries, configure the server-only Supabase and HePaid test keys in the same environment as the onboarding API. The authenticated [bank lookup endpoint](api/beneficiaries.ts) uses the [HePaid bank directory](https://hepaid-docs.tobee.dev/api-reference/transfers/list-banks) and [name enquiry](https://hepaid-docs.tobee.dev/api-reference/transfers/resolve-bank-account). Check the resolved name before saving. The server repeats the lookup on save. To change bank details, create a new beneficiary.
+
+Amounts use integer kobo or basis points. Each journal row represents one debit and an equal credit under a unique reference. Customers cannot post entries. The journal currently covers salary, wallet and clearing movements. It does not initiate transfers. Provider settlement, reservations, execution history and reconciliation remain open.
 
 ## Database verification
 
