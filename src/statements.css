@@ -1,0 +1,12 @@
+.statements { width:min(1160px,90%); margin:auto; padding-bottom:64px }
+.statements h1 { font-size:32px;letter-spacing:-.04em;margin:28px 0 }
+.statements .panel { margin-bottom:20px }
+.statements .metrics { margin-bottom:20px;text-transform:capitalize }
+.reportTools { display:flex;flex-wrap:wrap;align-items:end;gap:16px }
+.statements label { display:grid;gap:7px;max-width:360px }
+.statements input { font-size:16px;text-align:left;min-width:0 }
+.statements details { border-top:1px solid #dce4ec;padding:16px 0;overflow-wrap:anywhere }
+.statements details:first-of-type { margin-top:20px }
+.statements summary { cursor:pointer }
+.statements [role=alert] { color:#922c14 }
+@media(max-width:520px){ .reportTools label { width:100% } .workspace nav { flex-wrap:wrap } }

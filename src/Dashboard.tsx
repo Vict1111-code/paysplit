@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { money } from '../shared/plan.ts'
+import { Statements } from './Statements'
 import { Activity } from './Activity'
 import { Finance } from './Finance'
 import './finance.css'
@@ -16,7 +17,7 @@ type Status = {
 }
 
 export function Dashboard({ user, profile }: { user: User, profile: () => void }) {
-  const [page,setPage] = useState<'dashboard'|'wallet'|'rules'>('dashboard')
+  const [page,setPage] = useState<'dashboard'|'wallet'|'rules'|'transactions'>('dashboard')
   const [data, setData] = useState<{ profile: boolean, status: Status | null, payday?: number, wallets: bigint, received: bigint, allocated: bigint, remaining: bigint, reserved: bigint }>()
   const [method, setMethod] = useState('bvn')
   const [message, setMessage] = useState('')
@@ -85,11 +86,12 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
     <header><a className="logo" href="#dashboard"><i/>PaySplit</a>
       <nav>
         <button aria-pressed={page==='dashboard'} onClick={() => setPage('dashboard')}>Dashboard</button>
+        <button aria-pressed={page==='transactions'} onClick={()=>setPage('transactions')}>Transactions</button>
         <button aria-pressed={page==='wallet'} onClick={() => setPage('wallet')}>Destinations</button>
         <button aria-pressed={page==='rules'} onClick={() => setPage('rules')}>Split rules</button>
       </nav>
       <button onClick={profile}>My profile</button></header>
-    {page!=='dashboard' ? data?.profile ? <Finance key={page} userId={user.id} initial={page} showRules={() => setPage('rules')}/> :
+    {page==='transactions' ? <Statements userId={user.id}/> : page!=='dashboard' ? data?.profile ? <Finance key={page} userId={user.id} initial={page} showRules={() => setPage('rules')}/> :
       <section className="finance"><h2>Complete your profile</h2><button onClick={profile}>Add your phone number first →</button></section>
     : <><div className="welcome" id="dashboard"><div>
       <h1>Welcome{typeof first === 'string' ? ', ' + first : ''}!</h1>

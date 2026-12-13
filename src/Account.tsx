@@ -9,7 +9,7 @@ const isAdmin = location.pathname.replace(/\/$/,'')==='/admin'
 const titles = {
   login: 'Welcome back!', signup: 'Create an account', verify: 'Check your email',
   forgot: 'Forgot password?', recovery: 'Check your email', reset: 'Reset password',
-  profile: 'Your profile'
+  welcome: 'Welcome to PaySplit!', profile: 'Your profile'
 }
 type Step = keyof typeof titles
 
@@ -114,7 +114,7 @@ function AccountDialog({ step, user, change }: {
         const result = await auth.signUp({ email: address, password,
           options: { data: { first_name: first, last_name: last } } })
         if (result.error) throw result.error
-        go(result.data.session ? 'profile' : 'verify')
+        go(result.data.session ? 'welcome' : 'verify')
       } else if (step === 'forgot' || action === 'resend') {
         const result = step === 'verify'
           ? await auth.resend({ type: 'signup', email: address })
@@ -125,7 +125,7 @@ function AccountDialog({ step, user, change }: {
         const result = await auth.verifyOtp({ email: address, token: field('token').trim(),
           type: step === 'verify' ? 'email' : 'recovery' })
         if (result.error) return setError('Invalid or expired code. Try again or request a new code.')
-        go(step === 'verify' ? 'profile' : 'reset')
+        go(step === 'verify' ? 'welcome' : 'reset')
       } else if (step === 'reset') {
         const result = await auth.updateUser({ password })
         if (result.error) throw result.error
@@ -153,11 +153,23 @@ function AccountDialog({ step, user, change }: {
     if (!busy) change(null)
   }}>
     <button className="close" aria-label="Close" disabled={busy} onClick={() => change(null)}>×</button>
-    <i aria-hidden="true"/>
+    {step==='welcome' ? <span className="successMark" aria-hidden="true">✓</span> : <i aria-hidden="true"/>}
     <h2 id="account-title">{titles[step]}</h2>
     {!client ? <p>Account access is awaiting Supabase configuration. You can still try the salary planner.</p> :
+    step==='welcome' ? <>
+      <p>Your email is verified. Continue with your profile or explore your dashboard first.</p>
+      <div className="setupSteps">
+        <div><strong>1 · Verify identity</strong><p>Profile, ID and liveness</p></div>
+        <div><strong>2 · Plan your split</strong><p>Wallets, people and rules</p></div>
+      </div>
+      <div className="setupActions">
+        <button onClick={()=>change(null)}>Go to dashboard</button>
+        <button className="button" onClick={()=>go('profile')}>Continue to KYC →</button>
+      </div>
+    </> :
     <form key={step} onSubmit={submit}>
       <fieldset disabled={busy}>
+        {step === 'signup' && <p>Sandbox only. Use test details and an inbox you control.</p>}
         {step === 'signup' && <div className="names">
           <label>First name<input required maxLength={64} name="first" autoComplete="given-name"/></label>
           <label>Last name<input required maxLength={64} name="last" autoComplete="family-name"/></label>
@@ -171,8 +183,8 @@ function AccountDialog({ step, user, change }: {
         {newPassword && <label>Confirm password · 12 to 72 characters
           <input required name="confirm" type="password" autoComplete="new-password"/>
         </label>}
-        {code && <label>Enter the six-digit code sent to {email}
-          <input name="token" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required autoComplete="one-time-code"/>
+        {code && <label>Enter the verification code sent to {email}
+          <input name="token" inputMode="numeric" pattern="[0-9]{6,10}" maxLength={10} required autoComplete="one-time-code"/>
         </label>}
         {step === 'profile' && <>
           <p>{user?.email}</p>

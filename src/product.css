@@ -59,3 +59,11 @@ body { background:radial-gradient(ellipse 75% 44% at 18% 46%,#1a374b,transparent
  #home { align-content:center; gap:54px; padding-top:32px }
  .computer { margin:0 auto }
 }
+
+.successMark { display:grid;place-items:center;margin:0 auto 16px;width:68px;height:68px;border-radius:50%;background:linear-gradient(170deg,#06101d,#39afff);font-size:38px;color:white }
+.setupSteps,.setupActions { display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px }
+.setupSteps>div { border:1px solid #dfebf5;border-radius:12px;text-align:left;padding:12px;font-size:13px }
+.setupSteps p { font-size:12px;margin:5px 0 }
+.setupActions button { font-size:13px;margin:0;padding:12px 6px }
+dialog input[name=token] { letter-spacing:.25em;font-size:19px }
+@media(max-width:390px){ .setupSteps,.setupActions { grid-template-columns:1fr } }
