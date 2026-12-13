@@ -42,7 +42,7 @@ export async function transfer(key:string, reference:string, amount:number, to:R
   const response = await fetch(submit ? url : url+'/'+encodeURIComponent(reference), {
     method:submit ? 'POST' : 'GET', redirect:'error', signal:AbortSignal.timeout(8000),
     headers:{ Authorization:'Bearer '+key, 'Content-Type':'application/json', 'Idempotency-Key':reference },
-    body:submit ? JSON.stringify({ reference, amount, currency:'NGN', narration:'PaySplit salary allocation',
+    body:submit ? JSON.stringify({ reference, amount, currency:'NGN', narration:reference.startsWith('admin_') ? 'PaySplit sandbox salary' : 'PaySplit salary allocation',
       recipient:{bankCode:to.bank_code, accountName:to.account_name, accountNumber:to.account_number} }) : undefined
   })
   if (!response.ok) throw Error('Check transfer status')

@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { signed, credit } from '../server/hepaid.js'
+import { checkPayin } from '../server/payins.js'
 import { dispatch, notify, payout } from '../server/dispatch.js'
 
 function reply(status:number, data:object={}) {
@@ -35,6 +36,10 @@ export default {
           await dispatch(db,args.payment)
         } else if (['transfer.succeeded','transfer.failed','transfer.reversed'].includes(event.type)) {
           const ref = event.data?.reference
+          if (typeof ref==='string' && /^admin_[a-f0-9-]{36}$/.test(ref)) {
+            await checkPayin(db,ref.slice(6),key)
+            return reply(200)
+          }
           if (typeof ref!=='string' || !/^ps_[a-f0-9-]{36}$/.test(ref)) return reply(200)
           // Reconcile against provider state, including out-of-order reversal notices.
           await payout(db,ref.slice(3),key)

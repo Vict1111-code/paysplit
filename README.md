@@ -4,6 +4,10 @@ PaySplit helps people plan how much of each salary goes to savings and beneficia
 
 [Product requirements](docs/PRD.md) · [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md) · [Preview code](https://github.com/Vict1111-code/paysplit/tree/feature/salary-preview)
 
+## Administration
+
+Open `/admin` on a server-enabled deployment. Follow the [admin guide](docs/ADMIN.md) to authorize a test operator, inspect split results and review sandbox pay-ins. Only signed incoming credits can trigger automatic splits.
+
 ## Try the preview
 
 The application lives on `feature/salary-preview`. The default branch currently contains project documentation.
@@ -41,7 +45,7 @@ Try ₦120,000. The first two rules allocate ₦12,000 and ₦100,000. Both rema
 
 The preview uses React, TypeScript and Vite. The form lives in `src/main.tsx`, styles in `src/style.css`, calculation logic in `shared/allocate.ts` and tests in `tests/allocate.test.mjs`. Amounts use integer kobo. Rates use basis points, where 100 basis points equals 1%.
 
-The planner accepts priorities 1–10, sorts equal priorities by creation time and uses the ID for identical timestamps. Account screens use Supabase Auth when configured. Owner isolation passed transactional SQL tests. End-to-end email delivery and session flows still need verification. Live KYC and collection accounts, transfer execution, admin tools and deployment remain open. See the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) for verification steps and release criteria.
+The planner accepts priorities 1–10, sorts equal priorities by creation time and uses the ID for identical timestamps. Account screens use Supabase Auth when configured. Owner isolation passed transactional SQL tests. End-to-end email delivery and session flows still need verification. Live KYC and collection accounts, transfer execution, live admin pay-in verification and deployment remain open. See the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) for verification steps and release criteria.
 
 ## Enable account screens
 

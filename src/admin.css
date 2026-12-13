@@ -1,0 +1,30 @@
+.adminLogin { display:grid; place-items:center; grid-template-columns:1fr; min-height:100svh }
+.adminLogin h1 { font-size:48px }
+.adminLogin section>a { margin-left:20px }
+.admin header { flex-wrap:wrap }
+.adminBody,.admin>.panel { width:min(1160px,90%); margin:auto; padding-bottom:60px }
+.adminBody h1 { font-size:32px; letter-spacing:-.04em; margin:26px 0 }
+.adminBody .metrics { margin:8px 0 24px }
+.adminBody .adminGrid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px }
+.admin .panel { margin:12px 0 22px;overflow-wrap:anywhere;min-width:0 }
+.adminBody .panel h2 { font-size:19px;margin:0 0 14px }
+.adminBody p { max-width:none; margin:10px 0; font-size:14px; color:#4d6277 }
+.adminBody .person,.adminBody .tools { display:flex;align-items:center;gap:16px;flex-wrap:wrap }
+.adminBody .person, .adminBody details,.adminBody article { padding:14px 0;border-top:1px solid #e5ebf1 }
+.adminBody .metrics article { padding:20px }
+.adminBody .person button:first-child { margin-right:auto;text-align:left;font-weight:600 }
+.adminBody .person span { display:block;color:#4d6277;font-weight:400;font-size:13px }
+.adminBody .tools { margin:6px 0 }
+.adminBody input,.adminBody select { border-radius:8px;border:1px solid #d3dde8;padding:10px;max-width:320px;text-align:left;font-size:16px;background:white;color:inherit }
+.adminBody .tools input { width:auto;max-width:100% }
+.adminBody label { display:grid;gap:6px;margin:14px 0 }
+.adminBody summary { cursor:pointer }
+.adminBody button + button { margin-left:8px }
+.adminBody nav button + button,.admin header nav button + button { margin-left:0 }
+.adminBody [role=status] { margin:12px 0;width:100% }
+@media(max-width:850px) {
+  .adminBody .adminGrid { grid-template-columns:1fr }
+  .admin nav { width:100%;order:3;gap:10px;justify-content:flex-start }
+  .adminBody .metrics article { padding:12px }
+  .adminBody h1 { font-size:26px }
+}

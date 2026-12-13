@@ -74,5 +74,5 @@ export async function reserve(key: string, userId: string, email: string, method
       !/^\d{10}$/.test(bank.accountNumber) || !bank.bankName || !bank.accountName)
     throw Error('Account unavailable')
   return { account_id: data.id, account_number: bank.accountNumber,
-    bank: bank.bankName, account_name: bank.accountName }
+    bank_code: bank.bankCode ?? null, bank: bank.bankName, account_name: bank.accountName }
 }

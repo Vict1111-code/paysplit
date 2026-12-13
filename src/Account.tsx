@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { passwordIssue, phoneNG } from '../shared/account.ts'
+import { Admin, adminRequest } from './Admin'
 import { Dashboard } from './Dashboard'
 import { client } from './client'
 
+const isAdmin = location.pathname.replace(/\/$/,'')==='/admin'
 const titles = {
   login: 'Welcome back!', signup: 'Create an account', verify: 'Check your email',
   forgot: 'Forgot password?', recovery: 'Check your email', reset: 'Reset password',
@@ -22,6 +24,14 @@ export function Account({ children }: { children: React.ReactNode }) {
     })
     return () => subscription?.data.subscription.unsubscribe()
   }, [])
+  if (isAdmin) return <>
+    {user ? <Admin key={user.id} user={user} reset={() => setStep('forgot')}/> :
+      <main className="adminLogin"><section><div className="logo"><i/>PaySplit</div>
+        <h1>Admin sign in</h1><p>For authorized sandbox administrators.</p>
+        <button className="button" onClick={() => setStep('login')}>Sign in</button>
+        <a href="/">Customer site</a></section></main>}
+    {step && <AccountDialog step={step} user={user} change={setStep}/>}
+  </>
   return <>
     {user ? <Dashboard key={user.id + ':' + revision} user={user} profile={() => setStep('profile')}/> :
       <><header><a className="logo" href="#home"><i/>PaySplit</a>
@@ -35,7 +45,7 @@ function AccountDialog({ step, user, change }: {
   step: Step, user: User | null, change: (next: Step | null) => void
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(isAdmin ? user?.email ?? '' : '')
   const [phone, setPhone] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -119,7 +129,10 @@ function AccountDialog({ step, user, change }: {
       } else if (step === 'reset') {
         const result = await auth.updateUser({ password })
         if (result.error) throw result.error
-        go('profile', 'Password updated.')
+        if (isAdmin) {
+          await adminRequest('password_change')
+          change(null)
+        } else go('profile', 'Password updated.')
       } else if (uid) {
         const normalized = phoneNG(phone)
         if (!normalized) return setError('Enter a Nigerian mobile number starting with 0 or +234.')
@@ -150,7 +163,7 @@ function AccountDialog({ step, user, change }: {
           <label>Last name<input required maxLength={64} name="last" autoComplete="family-name"/></label>
         </div>}
         {['signup','login','forgot'].includes(step) && <label>Email address
-          <input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)}/>
+          <input type="email" autoComplete="email" readOnly={!!user && isAdmin} required value={email} onChange={e => setEmail(e.target.value)}/>
         </label>}
         {(newPassword || step === 'login') && <label>Password
           <input required name="password" type="password" autoComplete={newPassword ? 'new-password' : 'current-password'}/>
@@ -174,7 +187,7 @@ function AccountDialog({ step, user, change }: {
         {code && <button value="resend" formNoValidate>Resend code</button>}
         {step === 'login' && <>
           <button type="button" onClick={() => go('forgot')}>Forgot password?</button>
-          <button type="button" onClick={() => go('signup')}>Create an account</button>
+          {!isAdmin && <button type="button" onClick={() => go('signup')}>Create an account</button>}
         </>}
         {step === 'profile' ? <button value="logout" formNoValidate>Sign out</button> :
           step !== 'login' && step !== 'reset' && <button type="button" onClick={() => go('login')}>Back to login</button>}
