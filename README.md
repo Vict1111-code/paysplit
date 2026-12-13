@@ -1,22 +1,50 @@
 # PaySplit
 
-React and TypeScript salary planner for the Nigerian sandbox assessment. This branch implements an interactive preview of the allocation rules in FR-18 and FR-19. It does not collect credentials, persist data or execute payments.
+PaySplit helps people plan how much of each salary goes to savings and beneficiaries, and how much stays available. The first working feature is a browser-based salary planner. It uses sample amounts, saves nothing and moves no money.
 
-## Local development
+[Product requirements](docs/PRD.md) · [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md) · [Preview code](https://github.com/Vict1111-code/paysplit/tree/feature/salary-preview)
 
-Use Node.js 24 and npm. Run `npm install`, then `npm run dev`. No provider keys are needed for this preview. Run `npm test` for the allocation tests and `npm run build` for type checking and the Vite production build. Vercel uses the repository root and the dist output directory.
+## Try the preview
 
-## Allocation policy
+The application lives on `feature/salary-preview`. The default branch currently contains project documentation.
 
-Use integer kobo and basis points. Each active rule has a unique priority. Apply percentages to the original salary and round down to the nearest kobo. Skip unaffordable amounts in full, continue in priority order and leave any residue in the salary account. The example salary of ₦600,000 leaves ₦190,000. The planner assumes all planned allocations succeed.
+Use Node.js 24 and npm. From a new checkout, run
 
-## Remaining assessment work
+```sh
+git clone --branch feature/salary-preview https://github.com/Vict1111-code/paysplit.git
+cd paysplit
+npm install
+npm test
+npm run dev
+```
 
-- FR-01–08: Supabase Auth, onboarding, identity and liveness checks, dedicated collection accounts and salary dates.
-- FR-09–17: Persistent wallets, beneficiaries, rule validation, review and activation.
-- FR-18–20 and FR-26–28: Server-side eligibility, authenticated sandbox events, deduplication, double-entry ledger, manual execution, reconciliation and history.
-- FR-21–25: Dashboard, transaction details, receipts, notifications and settings.
-- FR-29–33: Admin access controls, user inspection and sandbox salary pay-ins.
-- Verify accessible responsive layouts against the design, run integration tests, deploy and prepare the demo and tool-choice writeup.
+Open the local URL printed by Vite. Change the salary or any of the four rules. Set a rule to zero to disable it. Use **Reset example** to restore the starting values.
 
-Keep credentials in server-only environment variables. Never include provider secrets in VITE_ variables or repository files.
+| Example on ₦600,000 | Amount |
+| --- | ---: |
+| Emergency fund at 10% | ₦60,000 |
+| Mum | ₦100,000 |
+| Brother | ₦50,000 |
+| Savings | ₦200,000 |
+| **Left in salary account** | **₦190,000** |
+
+Try ₦120,000. The first two rules allocate ₦12,000 and ₦100,000. Both remaining rules are skipped and ₦8,000 stays available.
+
+## Development
+
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Run the allocation tests with Node’s built-in test runner |
+| `npm run dev` | Start the Vite development server |
+| `npm run build` | Type-check and build the frontend into `dist/` |
+| `npm run preview` | Serve a completed local build |
+
+The preview uses React, TypeScript and Vite. The form lives in `src/main.tsx`, styles in `src/style.css`, calculation logic in `shared/allocate.ts` and tests in `tests/allocate.test.mjs`. Amounts use integer kobo. Rates use basis points, where 100 basis points equals 1%.
+
+The current planner requires distinct priorities. The product requires a creation-time tie-breaker. Authentication, KYC, persistent accounts, the ledger, actual sandbox transfers, admin tools and deployment remain open. See the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) for verification steps and release criteria.
+
+## Planned deployment and safety
+
+Target one Vercel project with Vite at the repository root, build command `npm run build` and output directory `dist`. TypeScript functions will serve the API. Supabase will provide PostgreSQL and authentication. Confirm hosting eligibility and sandbox limits before deploying.
+
+The preview needs no credentials. Keep local secrets in an ignored `.env` and deployment secrets in server-side environment settings. Vite exposes variables prefixed with `VITE_` to the browser. Never put service keys, SMTP credentials or identity data there. Use synthetic test identities and sandbox funds only.

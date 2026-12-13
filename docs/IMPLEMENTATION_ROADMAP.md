@@ -1,0 +1,57 @@
+# PaySplit implementation roadmap
+
+[README](../README.md) · [Product requirements](PRD.md)
+
+## Starting point
+
+The [salary preview](https://github.com/Vict1111-code/paysplit/tree/feature/salary-preview) contains a Vite and React interface and a pure TypeScript allocation function. Four tests passed for the assessment example, shortfalls and ordering, invalid rules and conservation of kobo. A production frontend build and browser review remain unverified. There is no deployed payment system.
+
+The assessment allows five to seven days. The sequence below is a target, with completion measured by the exit checks. If provider access slips, document the blocked paths and demonstrate verified flows. Do not count a simulated UI response as a provider integration.
+
+## Delivery sequence
+
+| Target | Requirements | Work | Exit check |
+| --- | --- | --- | --- |
+| Day 1 | FR-01–03, FR-26 | Install dependencies, commit the lockfile, add CI for tests and build, create migrations, establish session and ownership checks, implement landing page and email onboarding. Start sandbox capability checks immediately. | A clean checkout builds. A synthetic user verifies email, signs in, recovers access and resumes onboarding. A second user cannot read the first user’s data. |
+| Day 2 | FR-04–08 | Implement regional verification, liveness, status processing, account provisioning and payday estimates. | An unverified user cannot send funds. A verified user receives one sandbox account even after repeated callbacks. Test February and month-end dates. |
+| Day 3 | FR-09–17 | Build wallets, beneficiary resolution, rule review and lifecycle controls. Add destination uniqueness, priorities 1–10 and earlier-created-first ordering. | Verify tied priorities, paused rules, duplicate destinations, invalid rates and reconfiguration. Confirm FR-11 support or document the provider limitation. |
+| Day 4 | FR-18–20, FR-26–28 | Build signed event ingestion, journal posting, reservations, automatic execution, Run Now review and reconciliation. | Replay a deposit and race manual confirmation against it. Show one economic effect, balanced postings, no overspend and no duplicate transfer after timeout. |
+| Day 5 | FR-20–25 | Wire dashboard, salary and wallet balances, history, receipts, CSV/PDF exports, settings and notifications to persisted records. | Compare screens and exports with journal totals. Verify pending and partial results, ownership enforcement and notification deduplication. |
+| Day 6 | FR-29–33 | Deliver restricted admin sign-in, user search, detail views, sandbox salary pay-ins, audit records and profile settings. | Deny customer access and ineligible deposits on the API. Follow one admin pay-in through the same confirmation path as a regular salary. |
+| Day 7 | All | Run end-to-end, accessibility, failure and deployment checks. Prepare the submission package. | Verify the deployed flow with synthetic data. Publish a checklist of passed, failed and blocked criteria with evidence. |
+
+## Engineering decisions
+
+| Proposed component | Reason and verification |
+| --- | --- |
+| React, TypeScript and Vite | Keep the customer and admin UI in one web project. Check narrow mobile layouts and desktop modals against the design references. |
+| Vercel Functions | Serve a same-origin TypeScript API. Persist work before acknowledging events so no outcome depends on an in-memory timer. Verify free-plan limits and eligibility. |
+| Supabase Auth and PostgreSQL | Use verified sessions, database transactions, ownership policies and uniqueness constraints. Test access with two customers and an administrator. |
+| Drizzle and versioned SQL migrations | Make schema changes reviewable. Test migrations against a fresh database and verify constraints under concurrent requests. |
+| Scheduled reconciliation | Evaluate Supabase Cron for pending work. Confirm availability, retry intervals and limits. Salary confirmation remains the automatic trigger. |
+| Payment, verification and email adapters | Evaluate HePaid, Dojah and ZeptoMail against sandbox requirements. Keep provider SDKs outside the allocation and ledger code. Record verified capabilities and any replacement choices. |
+
+## First integration checks
+
+- Verify that the selected payment sandbox supports dedicated accounts, test pay-ins, beneficiary resolution, signed notifications, transfer status lookup and stable transaction references.
+- Check the Nigeria BVN or NIN path and liveness with provider-issued test data. Map provider states to pending, in review, approved or rejected. Verify duplicate and out-of-order callbacks.
+- Confirm email delivery, authorized sender configuration and authentication redirect URLs for local and deployed environments. Keep credentials server-side.
+- Record results with redacted references. If a capability is unavailable, evaluate another free sandbox before building a dependent screen.
+
+## Data and reliability plan
+
+- Link profiles, verification records, salary accounts, wallets and beneficiaries to an owner. Store provider references and minimal status data.
+- Keep one rule per destination. Snapshot rule values and ordering for each execution so later edits cannot rewrite history.
+- Deduplicate incoming events by provider and event ID. Independently enforce one claim on the underlying salary credit and applicable cycle. Lock funds during reservation and use a stable per-allocation payout reference.
+- Commit journal entries and work records atomically. Require equal debit and credit totals per currency. Use compensating entries for reversals and retain the original reference.
+- Reconcile pending payouts by reference. Exercise crashes before and after provider submission. Record attempts and alerts for unresolved outcomes.
+- Use durable notification records so an email outage cannot change payment status. Exclude credentials and identity payloads from logs, exports and screenshots.
+
+## Release checklist
+
+- [ ] Link each FR-01–33 criterion to a passing test or a documented blocker. Record the conditional FR-11 decision.
+- [ ] Run unit, database, provider sandbox and browser tests. Include access denial, duplicate events, simultaneous runs, rounding, shortfalls, timeouts and reversals.
+- [ ] Review landing, onboarding, dashboard, rules, destinations, history, settings and admin on desktop and mobile. Check keyboard navigation, focus, contrast and error recovery.
+- [ ] Verify a clean build, migration, environment configuration, deployment URL and callback delivery. Check that the browser bundle contains no secrets.
+- [ ] Document setup, architecture, verified tools and trade-offs in the final README and tool-choice writeup. Record remaining limitations and metric owners.
+- [ ] Record a 3–5 minute demo covering onboarding, a rule, an admin test deposit, the resulting split and a receipt. Use synthetic records only.
