@@ -10,3 +10,4 @@
 .statements summary { cursor:pointer }
 .statements [role=alert] { color:#922c14 }
 @media(max-width:520px){ .reportTools label { width:100% } .workspace nav { flex-wrap:wrap } }
+.statements select { background:white;color:inherit;font:inherit;border:1px solid #ccd6e0;border-radius:8px;padding:11px }

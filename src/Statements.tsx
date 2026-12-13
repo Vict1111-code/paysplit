@@ -40,6 +40,7 @@ export function Statements({userId}:{userId:string}) {
   const [loading,setLoading]=useState(true)
   const [error,setError]=useState('')
   const [revision,refresh]=useState(0)
+  const [type,setType]=useState('')
   const [search,setSearch]=useState('')
   const [exporting,setExporting]=useState(false)
   useEffect(()=>{
@@ -73,7 +74,7 @@ export function Statements({userId}:{userId:string}) {
     } catch { setError('Download failed. Please try again.') }
     finally { setExporting(false) }
   }
-  const rows=report?.rows.filter(r=>(r.description+' '+r.reference).toLowerCase().includes(search.trim().toLowerCase())).reverse()
+  const rows=report?.rows.filter(r=>r.reference.startsWith(type) && (r.description+' '+r.reference).toLowerCase().includes(search.trim().toLowerCase())).reverse()
   return <section className="statements">
     <div className="heading"><h1>Transactions</h1>
       <button disabled={loading} onClick={()=>refresh(v=>v+1)}>Refresh</button></div>
@@ -93,7 +94,14 @@ export function Statements({userId}:{userId:string}) {
       <div className="metrics">{(['opening','incoming','outgoing','closing'] as const).map(k=>
         <article key={k}>{k}<strong>{money(report[k])}</strong></article>)}</div>
       <div className="panel">
+        <div className="reportTools">
+        <label>Movement type<select value={type} onChange={e=>setType(e.target.value)}>
+          <option value="">All types</option><option value="deposit:">Salary credits</option>
+          <option value="wallet:">Wallet allocations</option><option value="payout:">Bank payouts</option>
+          <option value="return:">Reversals</option>
+        </select></label>
         <label>Search transactions<input type="search" value={search} placeholder="Destination or reference" onChange={e=>setSearch(e.target.value)}/></label>
+        </div>
         {!rows?.length && <p>{report.rows.length?'No matching transactions.':'No posted transactions for this period.'}</p>}
         {rows?.map(row=><details key={row.reference}>
           <summary>{row.day} · {row.description} · {row.credit==='salary'?'+':'−'}{money(row.amount_kobo)}</summary>

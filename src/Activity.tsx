@@ -22,6 +22,7 @@ export function Activity({userId,refresh}:{userId:string,refresh:()=>Promise<voi
   const [credits,setCredits] = useState<Salary[]>([])
   const [lines,setLines] = useState<Line[]>([])
   const [notes,setNotes] = useState<string[]>([])
+  const [statusFilter,setStatusFilter]=useState('')
   const [review,setReview] = useState<Review>()
   const [busy,setBusy] = useState(true)
   const [error,setError] = useState('')
@@ -73,12 +74,17 @@ export function Activity({userId,refresh}:{userId:string,refresh:()=>Promise<voi
     {error && <p role="alert">{error}</p>}
     {busy && <p role="status">Checking activity…</p>}
     {!busy && !credits.length && !error && <p>No salary payments yet.</p>}
+    {credits.length>0 && <label>Split status <select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}>
+      <option value="">All statuses</option>
+      {['successful','partially completed','failed','pending','available','additional'].map(s=><option key={s}>{s}</option>)}
+    </select></label>}
     {credits.map(row => {
       const items = lines.filter(l => l.credit_id===row.id)
       const pending = items.some(i => ['queued','pending'].includes(i.state))
       const count = items.filter(i => i.state==='succeeded').length
       const status = !items.length ? row.execution : pending ? 'pending' :
         count===items.length ? 'successful' : count ? 'partially completed' : 'failed'
+      if (statusFilter && statusFilter!==status) return null
       return <details key={row.id}>
         <summary>{new Date(row.paid_at).toLocaleDateString('en-NG',{timeZone:'Africa/Lagos'})} · {money(row.amount)} · {status}</summary>
         <p style={{overflowWrap:'anywhere'}}>{row.id} · {row.execution}</p>

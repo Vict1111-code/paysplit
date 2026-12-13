@@ -67,3 +67,5 @@ body { background:radial-gradient(ellipse 75% 44% at 18% 46%,#1a374b,transparent
 .setupActions button { font-size:13px;margin:0;padding:12px 6px }
 dialog input[name=token] { letter-spacing:.25em;font-size:19px }
 @media(max-width:390px){ .setupSteps,.setupActions { grid-template-columns:1fr } }
+dialog .summaryChoice { display:flex;align-items:center;gap:8px }
+dialog .summaryChoice input { width:18px;height:18px;margin:0 }

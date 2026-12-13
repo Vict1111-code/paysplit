@@ -46,6 +46,7 @@ function AccountDialog({ step, user, change }: {
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [email, setEmail] = useState(isAdmin ? user?.email ?? '' : '')
+  const [summaries,setSummaries]=useState(true)
   const [phone, setPhone] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -64,11 +65,11 @@ function AccountDialog({ step, user, change }: {
     if (step !== 'profile' || !client || !uid) return
     let current = true
     setBusy(true)
-    client.from('profiles').select('phone').eq('user_id', uid).maybeSingle()
+    client.from('profiles').select('phone,split_emails').eq('user_id', uid).maybeSingle()
       .then(({ data, error }) => {
         if (!current) return
         if (error) setError('Could not load your profile. Close and try again.')
-        else setPhone(data?.phone ?? '')
+        else { setPhone(data?.phone ?? ''); setSummaries(data?.split_emails ?? true) }
         setBusy(false)
       })
     return () => { current = false }
@@ -136,7 +137,7 @@ function AccountDialog({ step, user, change }: {
       } else if (uid) {
         const normalized = phoneNG(phone)
         if (!normalized) return setError('Enter a Nigerian mobile number starting with 0 or +234.')
-        const result = await client.from('profiles').upsert({ user_id: uid, country: 'NG', phone: normalized })
+        const result = await client.from('profiles').upsert({ user_id: uid, country: 'NG', phone: normalized, split_emails: summaries })
         if (result.error) throw result.error
         setPhone(normalized)
         change(null)
@@ -190,6 +191,9 @@ function AccountDialog({ step, user, change }: {
           <p>{user?.email}</p>
           <label>Country<select disabled><option>Nigeria</option></select></label>
           <label>Mobile number<input type="tel" autoComplete="tel" required value={phone} onChange={e => setPhone(e.target.value)}/></label>
+          <label className="summaryChoice"><input type="checkbox" checked={summaries}
+            onChange={e=>setSummaries(e.target.checked)}/>Email me split summaries</label>
+          <p>Security and transfer alerts stay on. Your in-app notices are always available.</p>
         </>}
         {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}

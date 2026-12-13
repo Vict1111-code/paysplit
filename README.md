@@ -1,6 +1,8 @@
 # PaySplit
 
-PaySplit helps people plan how much of each salary goes to savings and beneficiaries, and how much stays available. The first working feature is a browser-based salary planner. It uses sample amounts, saves nothing and moves no money.
+[Open the sandbox](https://paysplit-weld.vercel.app) · [Release review](docs/RELEASE_REVIEW.md) · [Tool choices](docs/TOOL_CHOICES.md)
+
+PaySplit helps people plan how much of each salary goes to savings and beneficiaries, and how much stays available. Try the browser-based salary planner without signing in. It uses sample amounts and moves no money. The hosted release has public Supabase configuration only. Server-assisted identity checks, admin operations and payment processing still require server credentials.
 
 [Product requirements](docs/PRD.md) · [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md) · [Preview code](https://github.com/Vict1111-code/paysplit/tree/feature/salary-preview)
 
@@ -45,7 +47,7 @@ Try ₦120,000. The first two rules allocate ₦12,000 and ₦100,000. Both rema
 
 The preview uses React, TypeScript and Vite. The form lives in `src/main.tsx`, styles in `src/style.css`, calculation logic in `shared/allocate.ts` and tests in `tests/allocate.test.mjs`. Amounts use integer kobo. Rates use basis points, where 100 basis points equals 1%.
 
-The planner accepts priorities 1–10, sorts equal priorities by creation time and uses the ID for identical timestamps. Account screens use Supabase Auth when configured. Owner isolation passed transactional SQL tests. End-to-end email delivery and session flows still need verification. Live KYC and collection accounts, transfer execution, live admin pay-in verification and deployment remain open. See the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) for verification steps and release criteria.
+The planner accepts priorities 1–10, sorts equal priorities by creation time and uses the ID for identical timestamps. Account screens use Supabase Auth when configured. Owner isolation passed transactional SQL tests. End-to-end email delivery and session flows still need verification. Live KYC and collection accounts, transfer execution, and live admin pay-in verification remain open. See the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) for verification steps and release criteria.
 
 ## Enable account screens
 
@@ -89,10 +91,12 @@ The [salary execution migration](supabase/migrations/20261213134546_salary_execu
 
 The first successful full NGN credit to an active dedicated sandbox account in each Lagos calendar month triggers the active rules. Additional deposits remain in the salary balance. A credit received with no active rules can be reviewed and confirmed using **Run Now** after activation. Rule changes invalidate the previous review. The payday estimate cannot trigger a transfer.
 
+Open **Transactions** to search posted entries, select inclusive Lagos dates, filter movement types and download PDF receipts or PDF and CSV statements. Opening and closing balances include all posted salary movements. Use **My profile** to opt out of split-summary email. Apply the [preferences migration](supabase/migrations/20261213143153_split_email_preferences.sql) after the admin migration on fresh databases.
+
 Open **Recent activity** to refresh results, inspect allocations, read notices and download a text record. The dashboard totals cover the full history. The activity panel displays up to 25 recent credits.
 
-## Planned deployment and safety
+## Deployment and safety
 
-Target one Vercel project with Vite at the repository root, build command `npm run build` and output directory `dist`. TypeScript functions will serve the API. Supabase will provide PostgreSQL and authentication. Confirm hosting eligibility and sandbox limits before deploying.
+The sandbox uses one Vercel project with Vite at the repository root, build command `npm run build` and output directory `dist`. TypeScript functions will serve the API. Supabase will provide PostgreSQL and authentication. Confirm hosting eligibility and sandbox limits before deploying.
 
 The preview needs no credentials. Keep local secrets in an ignored `.env` and deployment secrets in server-side environment settings. Vite exposes variables prefixed with `VITE_` to the browser. Never put service keys, SMTP credentials or identity data there. Use synthetic test identities and sandbox funds only.

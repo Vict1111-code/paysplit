@@ -4,13 +4,13 @@
 
 ## Starting point
 
-The [salary preview](https://github.com/Vict1111-code/paysplit/tree/feature/salary-preview) contains a Vite and React interface and a pure TypeScript allocation function. Nineteen tests cover allocation, priority ties, phone normalization and password validation. Type checking and production builds passed with account features disabled and with placeholder public configuration. Profile and onboarding migrations are applied. Payday planning and dashboard setup are implemented. The Dojah and HePaid adapters require live sandbox verification. SQL owner-isolation tests passed and the REST API denied anonymous access. A configured build passed. Email delivery, code verification, recovery and browser session persistence remain open. There is no deployed payment system.
+The [salary preview](https://github.com/Vict1111-code/paysplit/tree/feature/salary-preview) contains a Vite and React interface and a pure TypeScript allocation function. Twenty-two tests cover allocation, priority ties, phone normalization and password validation. Type checking and production builds passed with account features disabled and with placeholder public configuration. Profile and onboarding migrations are applied. Payday planning and dashboard setup are implemented. The Dojah and HePaid adapters require live sandbox verification. SQL owner-isolation tests passed and the REST API denied anonymous access. A configured build passed. Email delivery, code verification, recovery and browser session persistence remain open. The [hosted sandbox](https://paysplit-weld.vercel.app) serves the web interface. The payment API requires the server configuration listed in the [release review](RELEASE_REVIEW.md).
 
 The assessment allows five to seven days. The sequence below is a target, with completion measured by the exit checks. If provider access slips, document the blocked paths and demonstrate verified flows. Do not count a simulated UI response as a provider integration.
 
 ## Financial management checkpoint
 
-Wallets, targets, account resolution code, split-rule review and journal posting constraints are on the working branch. Database tests verified owner isolation, linked-wallet protection, rejection of duplicate references, salary overdrafts and unauthorized postings. A fixture-backed browser test covered wallet creation through rule activation, pause and resume. Live bank lookup and full authenticated browser integration remain unverified. The payment handler now processes signed test events, reserves pending allocations and reconciles by reference. Database tests cover replays, reversals, manual review, failed settlement and reservation protection. Provider delivery, deployed cron, email, downloadable CSV/PDF statements and admin-initiated pay-ins still require verification or implementation.
+Wallets, targets, account resolution code, split-rule review and journal posting constraints are on the working branch. Database tests verified owner isolation, linked-wallet protection, rejection of duplicate references, salary overdrafts and unauthorized postings. A fixture-backed browser test covered wallet creation through rule activation, pause and resume. Live bank lookup and full authenticated browser integration remain unverified. The payment handler now processes signed test events, reserves pending allocations and reconciles by reference. Database tests cover replays, reversals, manual review, failed settlement and reservation protection. PDF and CSV statement downloads and PDF receipts passed synthetic browser checks. Provider delivery, deployed cron, email and admin-initiated pay-ins still require end-to-end verification.
 
 ## Admin checkpoint
 
@@ -57,7 +57,7 @@ The [admin console](ADMIN.md) covers restricted access, customer search, masked 
 
 ## Release checklist
 
-- [ ] Link each FR-01–33 criterion to a passing test or a documented blocker. Record the conditional FR-11 decision.
+- [x] Link each FR-01–33 criterion to a passing test or a documented blocker. Record the conditional FR-11 decision.
 - [ ] Run unit, database, provider sandbox and browser tests. Include access denial, duplicate events, simultaneous runs, rounding, shortfalls, timeouts and reversals.
 - [ ] Review landing, onboarding, dashboard, rules, destinations, history, settings and admin on desktop and mobile. Check keyboard navigation, focus, contrast and error recovery.
 - [ ] Verify a clean build, migration, environment configuration, deployment URL and callback delivery. Check that the browser bundle contains no secrets.

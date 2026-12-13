@@ -49,8 +49,8 @@ export async function notify(db:SupabaseClient) {
   if (error) throw error
   await Promise.all(data.map(async row => {
     const claim = await db.from('notifications').update({email_state:'sending'})
-      .eq('id',row.id).eq('email_state','queued').select('id').maybeSingle()
-    if (!claim.data) return
+      .eq('id',row.id).eq('email_state','queued').select('id,email_state').maybeSingle()
+    if (claim.data?.email_state!=='sending') return
     let status = 'failed'
     try {
       const {data:{user:customer}} = await db.auth.admin.getUserById(row.user_id)
