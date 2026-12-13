@@ -4,7 +4,7 @@
 
 ## Starting point
 
-The [salary preview](https://github.com/Vict1111-code/paysplit/tree/feature/salary-preview) contains a Vite and React interface and a pure TypeScript allocation function. Seven tests cover allocation, priority ties, phone normalization and password validation. Type checking and production builds passed with account features disabled and with placeholder public configuration. The profile migrations are applied. SQL owner-isolation tests passed and the REST API denied anonymous access. A configured build passed. Email delivery, code verification, recovery and browser session persistence remain open. There is no deployed payment system.
+The [salary preview](https://github.com/Vict1111-code/paysplit/tree/feature/salary-preview) contains a Vite and React interface and a pure TypeScript allocation function. Ten tests cover allocation, priority ties, phone normalization and password validation. Type checking and production builds passed with account features disabled and with placeholder public configuration. Profile and onboarding migrations are applied. Payday planning and dashboard setup are implemented. The Dojah and HePaid adapters require live sandbox verification. SQL owner-isolation tests passed and the REST API denied anonymous access. A configured build passed. Email delivery, code verification, recovery and browser session persistence remain open. There is no deployed payment system.
 
 The assessment allows five to seven days. The sequence below is a target, with completion measured by the exit checks. If provider access slips, document the blocked paths and demonstrate verified flows. Do not count a simulated UI response as a provider integration.
 

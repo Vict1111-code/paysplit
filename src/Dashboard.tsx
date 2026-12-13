@@ -1,0 +1,130 @@
+import React, { useCallback, useEffect, useState } from 'react'
+import type { User } from '@supabase/supabase-js'
+import { client } from './client'
+import { nextPayday } from '../shared/payday.ts'
+
+type Status = {
+  state: 'started' | 'pending' | 'failed' | 'verified' | 'active'
+  method: 'bvn' | 'nin'
+  account_number: string | null
+  bank: string | null
+  account_name: string | null
+}
+
+export function Dashboard({ user, profile }: { user: User, profile: () => void }) {
+  const [data, setData] = useState<{ profile: boolean, status: Status | null, payday?: number }>()
+  const [method, setMethod] = useState('bvn')
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [link, setLink] = useState('')
+  const load = useCallback(async () => {
+    const [p, k] = await Promise.all([
+      client!.from('profiles').select('payday').eq('user_id', user.id).maybeSingle(),
+      client!.from('onboarding').select('method,state,account_number,bank,account_name')
+        .eq('user_id', user.id).maybeSingle()
+    ])
+    if (p.error || k.error) throw Error()
+    setData({ profile: !!p.data, status: k.data, payday: p.data?.payday })
+    if (k.data) setMethod(k.data.method)
+  }, [user.id])
+
+  useEffect(() => {
+    load().catch(() => setMessage('Unable to load your account. Please refresh.'))
+  }, [load])
+
+  async function act(action: 'start' | 'check' | 'payday', day?: number) {
+    setMessage('')
+    setBusy(true)
+    try {
+      if (action === 'payday') {
+        const saved = await client!.from('profiles').update({ payday: day }).eq('user_id', user.id)
+          .select('payday').single()
+        if (saved.error) throw saved.error
+        setMessage('Expected payday saved.')
+      } else {
+        const { data: { session } } = await client!.auth.getSession()
+        if (!session || session.user.id !== user.id) throw Error()
+        const response = await fetch('/api/onboarding', {
+          method: 'POST', headers: { Authorization: 'Bearer ' + session.access_token,
+            'Content-Type': 'application/json' }, body: JSON.stringify({ action, method })
+        })
+        if (!response.headers.get('content-type')?.includes('application/json')) {
+          setMessage('Verification requires the PaySplit API. Use the server-enabled sandbox.')
+          return
+        }
+        const result = await response.json()
+        setLink(result.code ? 'https://identity.dojah.io/verify/' + encodeURIComponent(result.code) : '')
+        setMessage(result.message ?? (result.state === 'pending' ? 'Verification is still in progress.' : ''))
+        if (!response.ok && !result.message) throw Error()
+      }
+      await load()
+    } catch {
+      setMessage('Unable to save or check your progress. Check your connection and try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const status = data?.status
+  const active = status?.state === 'active'
+  const verified = status?.state === 'verified'
+  const canStart = !status || status.state === 'failed'
+  const first = user.user_metadata.first_name
+  const date = data?.payday ? nextPayday(data.payday).toLocaleDateString('en-NG',
+    { timeZone: 'UTC', dateStyle: 'medium' }) : 'Not set'
+
+  return <div className="workspace">
+    <header><a className="logo" href="#dashboard"><i/>PaySplit</a>
+      <a href="#dashboard">Dashboard</a><a href="#setup">Setup</a>
+      <button onClick={profile}>My profile</button></header>
+    <div className="welcome" id="dashboard"><div>
+      <h1>Welcome{typeof first === 'string' ? ', ' + first : ''}!</h1>
+      <p>{active ? 'Your sandbox salary account is ready.' : 'Finish setting up your PaySplit account.'}</p>
+    </div></div>
+    {message && <div role="status">{message}</div>}
+    {!data ? <div>{message ? <button onClick={() => location.reload()}>Reload account</button> : 'Loading your account…'}</div> :
+    <div className="content">
+      <section className="metrics">
+        {['Salary received','Split allocation','Wallet balance','Next expected salary'].map((label, i) =>
+          <article key={label}>{label}<strong>{i === 3 ? date : active ? '—' : '₦0.00'}</strong></article>)}
+      </section>
+      <section className="panel" id="setup">
+        <small>ACCOUNT SETUP</small>
+        <h2>{!data.profile ? 'Profile basics' : active ? 'Salary account' : verified ? 'Set up your salary account' : 'Identity verification'}</h2>
+        {!data.profile ? <>
+          <p>Add your country and phone number to continue with identity verification.</p>
+          <button className="button" onClick={profile}>Complete profile →</button>
+        </> : active ? <>
+          <p>{status.bank} · {status.account_name}</p><strong>{status.account_number}</strong>{' '}
+          <button onClick={() => navigator.clipboard.writeText(status.account_number!)
+            .then(() => setMessage('Account number copied.')).catch(() => setMessage('Select the account number to copy it.'))}>Copy number</button>
+          <p>Sandbox only. Never send real money.</p>
+        </> : <>
+          <p>{verified ? 'Identity verified. Request your dedicated sandbox collection account.' :
+            'Use only provider test data. Complete your ID and liveness checks on Dojah, then return here to check your status.'}</p>
+          {status?.state === 'failed' && <p role="alert">Verification was unsuccessful. Start a new check.</p>}
+          {canStart && <fieldset><legend>Identity document</legend>
+            {['bvn','nin'].map(id => <label key={id}><input type="radio" name="method" checked={method === id}
+              disabled={busy} onChange={() => setMethod(id)}/>{id.toUpperCase()}</label>)}</fieldset>}
+          {!verified && (link ? <a className="button" href={link} target="_blank" rel="noopener noreferrer">Open Dojah ↗</a> :
+            <button className="button" disabled={busy} onClick={() => act('start')}>
+              {canStart ? 'Start verification' : 'Resume verification'}</button>)}
+          {!canStart && <button disabled={busy} onClick={() => act('check')}>
+            {verified ? 'Request salary account' : 'Check verification status'}</button>}
+        </>}
+      </section>
+      <section className="panel">
+        <small>PLANNING</small><h2>Expected payday</h2>
+        <p>This date is an estimate. Splits require a confirmed salary deposit.</p>
+        {data.profile && <form onSubmit={e => {
+          e.preventDefault()
+          act('payday', Number(new FormData(e.currentTarget).get('day')))
+        }}><label>Day of month
+          <input type="number" name="day" min="1" max="31" required defaultValue={data.payday ?? ''}/></label>
+          <button disabled={busy}>Save payday</button></form>}
+      </section>
+      <section className="panel"><h2>Recent activity</h2><p>No transactions to display.</p></section>
+      <section className="panel"><h2>Wallets</h2><p>No savings wallets yet.</p></section>
+    </div>}
+  </div>
+}

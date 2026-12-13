@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { passwordIssue, phoneNG } from '../shared/account.ts'
+import { Dashboard } from './Dashboard'
 import { client } from './client'
 
 const titles = {
@@ -10,7 +11,8 @@ const titles = {
 }
 type Step = keyof typeof titles
 
-export function Account() {
+export function Account({ children }: { children: React.ReactNode }) {
+  const [revision, refresh] = useState(0)
   const [user, setUser] = useState<User | null>(null)
   const [step, setStep] = useState<Step | null>(null)
   useEffect(() => {
@@ -21,10 +23,11 @@ export function Account() {
     return () => subscription?.data.subscription.unsubscribe()
   }, [])
   return <>
-    {user ? <button className="button" onClick={() => setStep('profile')}>My profile</button> :
-      <><button className="login" onClick={() => setStep('login')}>Login ↗</button>
-      <button className="button" onClick={() => setStep('signup')}>Get started →</button></>}
-    {step && <AccountDialog step={step} user={user} change={setStep}/>}
+    {user ? <Dashboard key={user.id + ':' + revision} user={user} profile={() => setStep('profile')}/> :
+      <><header><a className="logo" href="#home"><i/>PaySplit</a>
+      <a href="#guide">How it works</a><button className="login" onClick={() => setStep('login')}>Login ↗</button>
+      <button className="button" onClick={() => setStep('signup')}>Get started →</button></header>{children}</>}
+    {step && <AccountDialog step={step} user={user} change={next => { setStep(next); if (!next) refresh(n => n + 1) }}/>}
   </>
 }
 
@@ -93,7 +96,7 @@ function AccountDialog({ step, user, change }: {
       if (step === 'login') {
         const result = await auth.signInWithPassword({ email: address, password })
         if (result.error) return setError('Check your email and password, then try again.')
-        go('profile')
+        change(null)
       } else if (step === 'signup') {
         const first = field('first').trim()
         const last = field('last').trim()
@@ -123,7 +126,7 @@ function AccountDialog({ step, user, change }: {
         const result = await client.from('profiles').upsert({ user_id: uid, country: 'NG', phone: normalized })
         if (result.error) throw result.error
         setPhone(normalized)
-        setNotice('Profile saved. Identity verification is still required before payments.')
+        change(null)
       }
     } catch {
       setError('Could not complete this request. Check your connection and try again shortly.')
@@ -166,7 +169,7 @@ function AccountDialog({ step, user, change }: {
         {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
         <button className="button" disabled={step === 'profile' && !uid}>
-          {busy ? 'Please wait…' : code ? 'Verify code' : step === 'profile' ? 'Save profile' : step === 'forgot' ? 'Send code' : 'Confirm'}
+          {busy ? 'Please wait…' : code ? 'Verify code' : step === 'profile' ? 'Save and continue' : step === 'forgot' ? 'Send code' : 'Confirm'}
         </button>
         {code && <button value="resend" formNoValidate>Resend code</button>}
         {step === 'login' && <>

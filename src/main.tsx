@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { allocate, type Rule } from '../shared/allocate.ts'
 import { Account } from './Account'
 import './style.css'
+import './product.css'
 
 const labels = ['Emergency fund', 'Mum', 'Brother', 'Savings']
 const colors = ['#38a8fa', '#173149', '#86d3ca', '#ad9cf9', '#e7edf4']
@@ -33,16 +34,29 @@ function App() {
   const [fields, setFields] = useState(initial)
   const result = preview(fields)
   return <>
-    <header><a className="logo" href="#home"><i/>PaySplit</a>
-      <a href="#guide">How it works</a><Account/>
-    </header>
+    <Account>
     <main id="home">
       <section className="intro">
-        <small>PAYDAY PLANNER</small>
-        <h1>We automate salary partitions that ignite <em>financial clarity.</em></h1>
-        <p>Plan what goes to savings, what goes to family and what stays in your salary account.</p>
-        <a className="button" href="#salary">Try a salary split ↓</a>
+        <h1>We automate salary partitions that ignite financial clarity.</h1>
+        <a className="button" href="#planner">Try a salary split ↓</a>
       </section>
+      <div className="computer" aria-hidden="true">
+        <div className="display">
+          <div className="miniNav"><i/> PaySplit <span>Dashboard　 Transactions　 Split rules</span></div>
+          <div className="miniTitle">Good Afternoon, Paul!<small>Your salary overview</small></div>
+          <div className="miniMetrics">{['₦850,000','₦612,500','₦237,500'].map((v,i) =>
+            <div key={v}>{['Salary received','Split allocation','Available balance'][i]}<strong>{v}</strong></div>)}</div>
+          <div className="miniPlot"><section>Salary allocation<div className="bars">
+            {[35,55,45,80,67,96].map(h => <span key={h} style={{height:h+'%'}}/>)}</div></section>
+            <section>Salary partition<div className="ring"/></section></div>
+        </div>
+      </div>
+    </main>
+    <div className="demo">
+    <section id="guide"><h2>How it works</h2>
+      <p>Set aside a percentage of your salary, then choose fixed amounts for family or savings. Try the sample rules and see what stays in your account.</p>
+      <p>Rules run from top to bottom. If there’s too little left for a payment, it’s skipped. Set an amount to zero to turn it off.</p>
+    </section>
       <section id="planner" aria-label="Salary allocation preview">
         <div className="heading"><h2>Plan your split</h2><button onClick={() => setFields(initial)}>Reset example</button></div>
         <label className="salary">Monthly salary (₦)
@@ -66,10 +80,8 @@ function App() {
         </div>
         <footer>Preview only · No money moves or details are saved.</footer>
       </section>
-    </main>
-    <section id="guide"><h2>How it works</h2>
-      <p>Enter your salary, then adjust the example rules. The percentage uses the original salary. Each rule runs in order from top to bottom. If a payment won’t fit, it’s skipped and the next rule gets a turn. Set a rule to zero to turn it off.</p>
-    </section>
+    </div>
+    </Account>
   </>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

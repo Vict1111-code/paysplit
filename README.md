@@ -53,6 +53,18 @@ The planner accepts priorities 1–10, sorts equal priorities by creation time a
 
 Only the phone and country are stored in the profile table. Names are display metadata in Auth and must never grant permissions. A saved profile does not establish KYC or authorize transfers.
 
+## Customer onboarding
+
+Signed-in users can save their profile, set an expected monthly payday and resume identity verification. The next date follows the Lagos calendar and falls on the final day of shorter months. The dashboard has empty activity and wallet states until ledger integration. The laptop on the public page is an illustration.
+
+1. Apply [the onboarding migration](supabase/migrations/20261213125350_customer_onboarding.sql) after the profile migrations on fresh projects. The PaySplit sandbox already has all three. Run [the onboarding isolation test](supabase/tests/onboarding.sql) in a disposable test database.
+2. Use a server-enabled Vercel environment for the authenticated POST handler at `/api/onboarding`. Vite alone serves only the frontend. Configure the server variables listed in [.env.example](.env.example) in the hosting environment. Use the same Supabase project as the client.
+3. Publish a [Dojah EasyOnboard flow](https://docs.dojah.io/api-reference/hosted-flows-easyonboard/verification-link) requiring the selected Nigerian ID, selfie matching and liveness. Set its widget ID, sandbox app ID and sandbox secret. Use provider test identities only. The server fetches the result by stored reference and requires successful government and selfie checks. The adapter expects the selected government record to contain the unmasked ID under `bvn` or `nin`, plus `first_name` and `last_name`. Validate this mapping with the configured sandbox. Missing details block provisioning.
+4. Configure a [HePaid test secret](https://hepaid-docs.tobee.dev/api-reference/virtual-accounts/create-virtual-account). Completing verification and selecting **Check verification status** requests a sandbox account. Retry via **Request salary account** if provisioning was unavailable. The server reuses the customer-specific idempotency key. It passes the verified ID to HePaid without saving it in the database.
+5. Confirm the sandbox account reference, repeat the status request and verify a single account. Check that a different user cannot retrieve the number. No money moves through this endpoint.
+
+Provider integration tests use synthetic fixtures. Live identity checks, provider field mapping, email delivery and salary account issuance require separate end-to-end verification.
+
 ## Database verification
 
 Run [the access checks](supabase/tests/profile_access.sql) as a single transaction in a disposable Supabase test project after applying the migrations. The script creates two synthetic identities, checks owner upsert, invalid phone handling, cross-user isolation and anonymous denial, then rolls back. It does not send email or exercise the Auth service.
