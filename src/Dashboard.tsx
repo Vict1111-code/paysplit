@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { money } from '../shared/plan.ts'
+import { Activity } from './Activity'
 import { Finance } from './Finance'
 import './finance.css'
 import { client } from './client'
@@ -16,20 +17,22 @@ type Status = {
 
 export function Dashboard({ user, profile }: { user: User, profile: () => void }) {
   const [page,setPage] = useState<'dashboard'|'wallet'|'rules'>('dashboard')
-  const [data, setData] = useState<{ profile: boolean, status: Status | null, payday?: number, wallets: bigint }>()
+  const [data, setData] = useState<{ profile: boolean, status: Status | null, payday?: number, wallets: bigint, received: bigint, allocated: bigint, remaining: bigint, reserved: bigint }>()
   const [method, setMethod] = useState('bvn')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [link, setLink] = useState('')
   const load = useCallback(async () => {
-    const [p, k, balances] = await Promise.all([
+    const [p, k, balances, summary] = await Promise.all([
       client!.from('profiles').select('payday').eq('user_id', user.id).maybeSingle(),
       client!.from('onboarding').select('method,state,account_number,bank,account_name')
         .eq('user_id', user.id).maybeSingle(),
-      client!.from('wallet_balances').select('balance')
+      client!.from('wallet_balances').select('balance'),
+      client!.from('salary_summary').select('*').eq('user_id',user.id).maybeSingle()
     ])
-    if (p.error || k.error || balances.error) throw Error()
-    setData({ wallets: balances.data.reduce((sum, b) => sum + BigInt(b.balance), 0n), profile: !!p.data, status: k.data, payday: p.data?.payday })
+    if (summary.error || p.error || k.error || balances.error) throw Error()
+    setData({ received: BigInt(summary.data?.received ?? 0), allocated: BigInt(summary.data?.allocated ?? 0),
+      remaining: BigInt(summary.data?.remaining ?? 0), reserved: BigInt(summary.data?.reserved ?? 0), wallets: balances.data.reduce((sum, b) => sum + BigInt(b.balance), 0n), profile: !!p.data, status: k.data, payday: p.data?.payday })
     if (k.data) setMethod(k.data.method)
   }, [user.id])
 
@@ -97,7 +100,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
     <div className="content">
       <section className="metrics">
         {['Salary received','Split allocation','Wallet balance','Next expected salary'].map((label, i) =>
-          <article key={label}>{label}<strong>{i === 3 ? date : i === 2 ? money(data.wallets) : active ? '—' : '₦0.00'}</strong></article>)}
+          <article key={label}>{label}<strong>{i === 3 ? date : i === 2 ? money(data.wallets) : money(i===0 ? data.received : data.allocated)}</strong></article>)}
       </section>
       <section className="panel" id="setup">
         <small>ACCOUNT SETUP</small>
@@ -134,8 +137,8 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
           <input type="number" name="day" min="1" max="31" required defaultValue={data.payday ?? ''}/></label>
           <button disabled={busy}>Save payday</button></form>}
       </section>
-      <section className="panel"><h2>Recent activity</h2><p>No transactions to display.</p></section>
-      <section className="panel"><h2>Wallets</h2><button onClick={() => setPage('wallet')}>View wallets →</button></section>
+      <Activity userId={user.id} refresh={load}/>
+      <section className="panel"><h2>Available salary</h2><strong>{money(data.remaining)}</strong><p>Reserved for transfers · {money(data.reserved)}</p><h2>Wallets</h2><button onClick={() => setPage('wallet')}>View wallets →</button></section>
     </div>}</>}
   </div>
 }

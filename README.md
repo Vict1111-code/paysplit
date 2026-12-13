@@ -73,11 +73,19 @@ Apply [the financial migration](supabase/migrations/20261213130851_financial_fou
 2. Under **Split rules**, save your expected monthly salary. Create a fixed or percentage rule for a destination. Review the projected remainder, then activate it or save a draft. Active rules can be paused and resumed. Remove a linked rule before removing a destination. Wallets with financial history are retained.
 3. For beneficiaries, configure the server-only Supabase and HePaid test keys in the same environment as the onboarding API. The authenticated [bank lookup endpoint](api/beneficiaries.ts) uses the [HePaid bank directory](https://hepaid-docs.tobee.dev/api-reference/transfers/list-banks) and [name enquiry](https://hepaid-docs.tobee.dev/api-reference/transfers/resolve-bank-account). Check the resolved name before saving. The server repeats the lookup on save. To change bank details, create a new beneficiary.
 
-Amounts use integer kobo or basis points. Each journal row represents one debit and an equal credit under a unique reference. Customers cannot post entries. The journal currently covers salary, wallet and clearing movements. It does not initiate transfers. Provider settlement, reservations, execution history and reconciliation remain open.
+Amounts use integer kobo or basis points. Each journal row represents one debit and an equal credit under a unique reference. Customers cannot post entries. The journal currently covers salary, wallet and clearing movements. The payment service adds payout reservations, settlement and reversal records.
 
 ## Database verification
 
 Run [the access checks](supabase/tests/profile_access.sql) as a single transaction in a disposable Supabase test project after applying the migrations. The script creates two synthetic identities, checks owner upsert, invalid phone handling, cross-user isolation and anonymous denial, then rolls back. It does not send email or exercise the Auth service.
+
+## Payment sandbox
+
+The [salary execution migration](supabase/migrations/20261213134546_salary_execution.sql) follows the financial migration. It is already applied on PaySplit. Run the [payment checks](supabase/tests/payments.sql) in a disposable sandbox. Use the [deployment checklist](docs/SANDBOX.md) for environment settings and provider tests.
+
+The first successful full NGN credit to an active dedicated sandbox account in each Lagos calendar month triggers the active rules. Additional deposits remain in the salary balance. A credit received with no active rules can be reviewed and confirmed using **Run Now** after activation. Rule changes invalidate the previous review. The payday estimate cannot trigger a transfer.
+
+Open **Recent activity** to refresh results, inspect allocations, read notices and download a text record. The dashboard totals cover the full history. The activity panel displays up to 25 recent credits.
 
 ## Planned deployment and safety
 

@@ -1,0 +1,62 @@
+import { createClient } from '@supabase/supabase-js'
+import { signed, credit } from '../server/hepaid.js'
+import { dispatch, notify, payout } from '../server/dispatch.js'
+
+function reply(status:number, data:object={}) {
+  return Response.json(data,{status,headers:{'Cache-Control':'private, no-store'}})
+}
+
+export default {
+  async fetch(req:Request) {
+    const { VITE_SUPABASE_URL:url, SUPABASE_SECRET_KEY:secret, HEPAID_WEBHOOK_SECRET:signing,
+      HEPAID_SECRET_KEY:key, CRON_SECRET:cron } = process.env
+    if (!url || !secret) return reply(503)
+    const db = createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}})
+    const auth = req.headers.get('authorization')
+    try {
+      if (req.method==='GET') {
+        if (!cron || auth!=='Bearer '+cron) return reply(401)
+        await dispatch(db)
+        await notify(db)
+        return reply(200)
+      }
+      if (req.method!=='POST') return reply(405)
+      const signature = req.headers.get('hepaid-signature')
+      if (signature) {
+        if (!signing || !key?.startsWith('hp_test_sk_')) return reply(503)
+        const raw = new Uint8Array(await req.arrayBuffer())
+        if (!signed(raw,signature,signing)) return reply(401)
+        const event = JSON.parse(new TextDecoder().decode(raw))
+        if (!event.id || event.mode!=='Test') return reply(400)
+        if (event.type==='virtual_account.credited') {
+          const args = credit(event.id,event.data)
+          const result = await db.rpc('receive_salary',args)
+          if (result.error) return reply(503)
+          await dispatch(db,args.payment)
+        } else if (['transfer.succeeded','transfer.failed','transfer.reversed'].includes(event.type)) {
+          const ref = event.data?.reference
+          if (typeof ref!=='string' || !/^ps_[a-f0-9-]{36}$/.test(ref)) return reply(200)
+          // Reconcile against provider state, including out-of-order reversal notices.
+          await payout(db,ref.slice(3),key)
+        } else return reply(200)
+        await notify(db)
+        return reply(200)
+      }
+      if (!auth?.startsWith('Bearer ')) return reply(401)
+      const {data:{user},error} = await db.auth.getUser(auth.slice(7))
+      if (error || !user?.email_confirmed_at) return reply(401)
+      const body = await req.json()
+      if (!['preview','manual'].includes(body.action) || typeof body.id!=='string') return reply(400)
+      const result = await db.rpc('plan_credit',{ owner_id:user.id,payment:body.id,intent:body.action,
+        reviewed:body.action==='manual' ? body.plan : null })
+      if (result.error) return reply(409)
+      if (body.action==='manual') {
+        await dispatch(db,body.id)
+        await notify(db)
+      }
+      return reply(200,{plan:result.data})
+    } catch {
+      return reply(503)
+    }
+  }
+}
