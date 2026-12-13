@@ -41,16 +41,21 @@ Try ₦120,000. The first two rules allocate ₦12,000 and ₦100,000. Both rema
 
 The preview uses React, TypeScript and Vite. The form lives in `src/main.tsx`, styles in `src/style.css`, calculation logic in `shared/allocate.ts` and tests in `tests/allocate.test.mjs`. Amounts use integer kobo. Rates use basis points, where 100 basis points equals 1%.
 
-The planner accepts priorities 1–10, sorts equal priorities by creation time and uses the ID for identical timestamps. Account screens use Supabase Auth when configured. Live authentication and row isolation still need verification. KYC, collection accounts, the ledger, transfers, admin tools and deployment remain open. See the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) for verification steps and release criteria.
+The planner accepts priorities 1–10, sorts equal priorities by creation time and uses the ID for identical timestamps. Account screens use Supabase Auth when configured. Owner isolation passed transactional SQL tests. End-to-end email delivery and session flows still need verification. KYC, collection accounts, the ledger, transfers, admin tools and deployment remain open. See the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) for verification steps and release criteria.
 
 ## Enable account screens
 
-1. Select a dedicated PaySplit Supabase project. Apply [the profile migration](supabase/migrations/202612130001_profiles.sql) once in a fresh project. It creates the Nigeria-only profile table and restricts access by authenticated user ID.
+1. Select a dedicated PaySplit Supabase project. Apply [the profile migration](supabase/migrations/20261213124902_profiles.sql) once in a fresh project. It creates the Nigeria-only profile table and restricts access by authenticated user ID.
+   Apply [the trigger privilege migration](supabase/migrations/20261213125032_restrict_rls_trigger.sql) next. Both migrations are already applied on the PaySplit sandbox.
 2. Enable email and password authentication with email confirmation required. Set the email OTP length to six digits. Include `{{ .Token }}` in both the confirmation and password recovery email templates. The UI expects codes and ignores link sessions. Configure the password policy to require at least 12 characters.
 3. Copy the two variable names in [the example environment](.env.example) into an ignored local environment file. Use the project URL and public publishable key beginning with `sb_publishable_`. Restart Vite after changing values. Configure the same public variables before building on Vercel.
 4. Test sign-up, resend, invalid code, successful verification, profile save, reload, sign-out, sign-in and password recovery with authorized test accounts. Confirm that a second account cannot read or update the first profile. Check that anonymous requests cannot access profiles.
 
 Only the phone and country are stored in the profile table. Names are display metadata in Auth and must never grant permissions. A saved profile does not establish KYC or authorize transfers.
+
+## Database verification
+
+Run [the access checks](supabase/tests/profile_access.sql) as a single transaction in a disposable Supabase test project after applying the migrations. The script creates two synthetic identities, checks owner upsert, invalid phone handling, cross-user isolation and anonymous denial, then rolls back. It does not send email or exercise the Auth service.
 
 ## Planned deployment and safety
 
