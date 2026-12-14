@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {provisionWallet,parseProvisionedWallet} from '../server/hepaid-wallet.ts'
 const owner={customerId:'00000000-0000-4000-8000-000000000001',email:'fixture@example.invalid'}
-const identity={method:'bvn',number:'00000000000',name:'Synthetic Test'}
+const identity={method:'bvn',number:'98765432109',name:'Synthetic Test'}
 const ref='salary_wallet_'+owner.customerId
 const data={id:'00000000-0000-4000-8000-000000000002',reference:ref,mode:'Test',status:'Active',
  currency:'NGN',customer:{externalId:owner.customerId},link:null,balance:{available:0,inTransit:0},
