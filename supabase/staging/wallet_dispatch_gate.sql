@@ -1,6 +1,6 @@
 -- CI-only candidate. Never authorize a provider POST solely from an API client.
 -- Build a server-only, owner-locked snapshot of the local financial state.
-create function public.wallet_dispatch_snapshot(owner_id uuid)
+create function public.wallet_dispatch_snapshot_internal(owner_id uuid,ignored_funding uuid)
 returns jsonb language plpgsql security invoker set search_path='' as $$
 declare w public.salary_wallet_registry; salary numeric; savings numeric; reserved numeric;
  blocked boolean; movements jsonb; journal_rows jsonb; reservations jsonb; credit_rows jsonb;
@@ -25,7 +25,7 @@ begin
  or exists(select from public.journal j where j.user_id=owner_id)
  or exists(select from public.allocations a where a.user_id=owner_id)
  or exists(select from public.admin_payins a where a.customer=owner_id and a.state<>'failed')
- or exists(select from public.wallet_salary_funding f where f.customer=owner_id and f.state<>'cancelled' and
+ or exists(select from public.wallet_salary_funding f where f.customer=owner_id and f.id is distinct from ignored_funding and f.state<>'cancelled' and
   (f.state<>'confirmed' or not exists(select from public.wallet_direct_credit_evidence e where e.request_id=f.id)))
  or exists(select from public.wallet_credit_inbox c where c.user_id=owner_id and
   (not exists(select from public.wallet_posted_credits p where p.payment_id=c.payment_id)
@@ -56,12 +56,20 @@ begin
    case when e.kind='reversal' then 0::numeric else r.actual_fee::numeric end
    from public.wallet_payout_movement_evidence e join public.wallet_payout_reservations r on r.id=e.operation_id where r.user_id=owner_id
  ) x;
- if jsonb_array_length(movements)<>(select count(*) from public.wallet_movement_identity m where m.owner_id=wallet_dispatch_snapshot.owner_id)
+ if jsonb_array_length(movements)<>(select count(*) from public.wallet_movement_identity m where m.owner_id=wallet_dispatch_snapshot_internal.owner_id)
  then blocked:=true; end if;
  return jsonb_build_object('owner',owner_id,'wallet_id',w.wallet_id,'wallet_reference',w.wallet_reference,
   'salary',salary,'savings',savings,'reserved',reserved,'blocked',blocked,'movements',movements,
   'journal',journal_rows,'reservations',reservations,'credits',credit_rows);
 end $$;
+
+-- Existing dispatch/savings callers cannot exclude any funding operation.
+create function public.wallet_dispatch_snapshot(owner_id uuid)
+returns jsonb language sql security invoker set search_path='' as $$
+ select public.wallet_dispatch_snapshot_internal(owner_id,null)
+$$;
+revoke all on function public.wallet_dispatch_snapshot_internal(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function public.wallet_dispatch_snapshot_internal(uuid,uuid) to service_role;
 
 -- Only the trusted server calls this after reading a complete, stable statement
 -- from the expected sandbox product. No claim on stale/mismatched observations.
