@@ -115,7 +115,7 @@ try{
 
  // Exercise manual execution inside a rolled-back transaction, preserving
  // the existing automatic lifecycle test. Exact same provider evidence.
- sql(`begin; set local role service_role; do $ declare u uuid:='${owner}'; s jsonb; h jsonb;
+ sql(`begin; set local role service_role; do $manual_test$ declare u uuid:='${owner}'; s jsonb; h jsonb;
  begin
  s:=public.wallet_manual_split_snapshot(u);
  if s->>'state' is distinct from 'ready' then raise exception 'Manual review unavailable'; end if;
@@ -127,7 +127,7 @@ try{
  h:=public.wallet_split_history(u);
  if jsonb_array_length(h)<>1 or h->0->>'intent' is distinct from 'manual' or h->0->'lines'->0->>'state' is distinct from 'saved' then raise exception 'Manual history mismatch'; end if;
  if public.wallet_savings_worker_candidate(u)->>'state' is distinct from 'idle' then raise exception 'Automatic candidate remained eligible'; end if;
- end $; rollback;`)
+ end $manual_test$; rollback;`)
  const allocation=savingsAllocationPort(db,owner)
  assert.equal((await allocateVerifiedSavings(allocation,target,env,{...reads,async movements(){return []}})).state,'held')
  assert.equal(JSON.parse(roleSql('select public.wallet_savings_worker_candidate('+literal(owner)+')::text')).state,'eligible')
