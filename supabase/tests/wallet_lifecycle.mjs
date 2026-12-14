@@ -148,6 +148,11 @@ try{
  assert.equal(roleSql('select count(*) from public.wallet_split_runs where user_id='+literal(owner)),'1')
  assert.equal(roleSql('select count(*) from public.wallet_payout_reservations where user_id='+literal(owner)),'0')
  assert.equal(providerWrites,1)
+ const analytics=JSON.parse(roleSql('select public.wallet_dashboard_analytics('+literal(owner)+')::text'))
+ assert.equal(analytics.months.length,6)
+ assert.deepEqual(analytics.months.at(-1),{cycle:analytics.cycle,payments:1,gross:'100000',net:'100000',saved:'25000',sent:'0',fees:'0',rules:1,settled:1,skipped:0})
+ assert.equal(analytics.balances.spendable_kobo,'75000')
+ assert.equal(roleSql('select coalesce(public.wallet_dashboard_analytics('+literal(other)+')::text,\'null\')'),'null')
  console.log('Integrated lifecycle passed: admin review, immutable preparation, single claim, ambiguous response, recovery, one savings allocation, exact balances')
 }finally{
  for(const k of Object.keys(env)){if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k]}

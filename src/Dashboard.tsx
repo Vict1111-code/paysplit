@@ -1,3 +1,4 @@
+import {WalletAnalytics} from './WalletAnalytics'
 import {WalletSplitRuns} from './WalletSplitRuns'
 import {SalarySetup} from './SalarySetup'
 import {NativeKyc} from './NativeKyc'
@@ -25,6 +26,7 @@ type Status = {
 }
 
 export function Dashboard({ user, profile }: { user: User, profile: () => void }) {
+  const [analyticsRevision,setAnalyticsRevision]=useState(0)
   const [salarySetup,setSalarySetup]=useState(false)
   const [page,setPage] = useState<'dashboard'|'wallet'|'rules'|'transactions'>('dashboard')
   const [data, setData] = useState<{ profile: boolean, status: Status | null, payday?: number, wallets: bigint, received: bigint, allocated: bigint, remaining: bigint, reserved: bigint }>()
@@ -45,6 +47,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
     const mode=await modeResponse.json()
     if(!['legacy','frozen','wallet'].includes(mode?.mode)){setAccounting(undefined);setData(undefined);throw Error()}
     setAccounting(mode)
+    setAnalyticsRevision(n=>n+1)
     if(mode.mode==='frozen'&&mode.onboarding===true){
       const [p,k]=await Promise.all([client!.from('profiles').select('payday').eq('user_id',user.id).maybeSingle(),client!.from('onboarding').select('method,state,account_number,bank,account_name').eq('user_id',user.id).maybeSingle()])
       if(p.error||k.error)throw Error()
@@ -131,7 +134,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
     { timeZone: 'UTC', dateStyle: 'medium' }) : 'Not set'
 
   if(accounting?.mode==='wallet') return <div className="workspace"><header><a className="logo" href="#dashboard"><i/>PaySplit</a><nav>{([['dashboard','Dashboard'],['wallet','Destinations'],['rules','Split rules'],['transactions','Transactions']] as const).map(([id,label])=><button key={id} aria-pressed={page===id} onClick={()=>setPage(id)}>{label}</button>)}</nav><button onClick={profile}>My profile</button></header>
-    {page==='dashboard'?<><section className="panel"><h2>Wallet accounting</h2><button className="button" onClick={()=>setSalarySetup(true)}>Configure salary partitions</button><p>Sandbox only. Automatic internal savings require verified salary; external transfers remain held until fees are confirmed.</p><section className="metrics">{[['Spendable salary',accounting.spendable_kobo],['Savings',accounting.savings_kobo],['Reserved',accounting.reserved_kobo]].map(([label,value])=><article key={label}>{label}<strong>{typeof value==='string'&&/^\d+$/.test(value)?money(BigInt(value)):'Unavailable'}</strong></article>)}</section><button onClick={()=>load().catch(()=>setMessage('Unable to check account. Please refresh.'))}>Refresh balances</button>{message&&<p role="status">{message}</p>}</section><WalletSalaryAccount key={user.id} userId={user.id}/><WalletSplitRuns key={user.id} userId={user.id} refresh={load}/><WalletSavingsView userId={user.id}/><WalletBeneficiaryView userId={user.id}/></>:page==='transactions'?<WalletHistoryView userId={user.id}/>:<Finance key={user.id+':'+page} userId={user.id} initial={page} showRules={()=>setPage('rules')} accountingMode="wallet"/>}{salarySetup&&<SalarySetup key={user.id} userId={user.id} mode="wallet" onClose={()=>setSalarySetup(false)} onFinish={()=>{setSalarySetup(false);setPage('dashboard');void load().catch(()=>setMessage('Refresh balances to view saved plan.'))}}/>}</div>
+    {page==='dashboard'?<><WalletAnalytics key={user.id} userId={user.id} revision={analyticsRevision} onConfigure={()=>setSalarySetup(true)} onRules={()=>setPage('rules')}/><section className="panel"><p>Sandbox only. External transfers remain held until fees are confirmed.</p><button onClick={()=>load().catch(()=>setMessage('Unable to check account. Please refresh.'))}>Refresh dashboard</button>{message&&<p role="status">{message}</p>}</section><WalletSalaryAccount key={user.id} userId={user.id}/><WalletSplitRuns key={user.id} userId={user.id} refresh={load}/><WalletSavingsView userId={user.id}/><WalletBeneficiaryView userId={user.id}/></>:page==='transactions'?<WalletHistoryView userId={user.id}/>:<Finance key={user.id+':'+page} userId={user.id} initial={page} showRules={()=>setPage('rules')} accountingMode="wallet"/>}{salarySetup&&<SalarySetup key={user.id} userId={user.id} mode="wallet" onClose={()=>setSalarySetup(false)} onFinish={()=>{setSalarySetup(false);setPage('dashboard');void load().catch(()=>setMessage('Refresh balances to view saved plan.'))}}/>}</div>
   if(accounting?.mode!=='legacy'&&!enrolling)return <div className="workspace"><header><a className="logo" href="#dashboard"><i/>PaySplit</a><button onClick={profile}>My profile</button></header><section className="panel"><h2>{accounting?.mode==='frozen'?'Account temporarily restricted':'Checking account'}</h2><p>{accounting?.mode==='frozen'?'Financial activity is temporarily unavailable during account migration.':message||'Checking your accounting mode before loading financial information.'}</p><button onClick={()=>load().catch(()=>setMessage('Unable to check account. Please refresh.'))}>Refresh</button></section></div>
   return <div className="workspace">
     <header><a className="logo" href="#dashboard"><i/>PaySplit</a>
