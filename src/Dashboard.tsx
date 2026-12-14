@@ -11,7 +11,6 @@ import { nextPayday } from '../shared/payday.ts'
 type Status = {
   state: 'started' | 'pending' | 'failed' | 'verified' | 'active'
   method: 'bvn' | 'nin'
-  session_code: string | null
   account_number: string | null
   bank: string | null
   account_name: string | null
@@ -30,7 +29,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
   const load = useCallback(async () => {
     const [p, k, balances, summary] = await Promise.all([
       client!.from('profiles').select('payday').eq('user_id', user.id).maybeSingle(),
-      client!.from('onboarding').select('method,state,account_number,bank,account_name,session_code')
+      client!.from('onboarding').select('method,state,account_number,bank,account_name')
         .eq('user_id', user.id).maybeSingle(),
       client!.from('wallet_balances').select('balance'),
       client!.from('salary_summary').select('*').eq('user_id',user.id).maybeSingle()
@@ -87,17 +86,16 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
     if (!status || !['started','pending','verified'].includes(status.state)) return
     const refresh = () => {
       if (document.visibilityState !== 'visible' || inFlight.current) return
-      void load().catch(() => {})
       if (Date.now() - autoCheckedAt.current >= 30_000) {
         autoCheckedAt.current = Date.now()
         void act('check')
-      }
+      } else void load().catch(() => {})
     }
     window.addEventListener('focus', refresh)
     const timer = window.setInterval(refresh, 15000)
     return () => { window.removeEventListener('focus', refresh); window.clearInterval(timer) }
   }, [status?.state, load])
-  const awaitingEvidence = status?.state === 'pending' && !status.session_code
+  const awaitingEvidence = status?.state === 'pending'
   const active = status?.state === 'active'
   const verified = status?.state === 'verified'
   const canStart = !status || status.state === 'failed'
@@ -145,11 +143,11 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
           {canStart && <fieldset><legend>Identity document</legend>
             {['bvn','nin'].map(id => <label key={id}><input type="radio" name="method" checked={method === id}
               disabled={busy} onChange={() => setMethod(id)}/>{id.toUpperCase()}</label>)}</fieldset>}
-          {awaitingEvidence && <p role="status">Verification submitted. Waiting for provider biometric evidence. You do not need to reopen the session.</p>}
+          {awaitingEvidence && <p role="status">Verification submitted. Waiting for provider review or biometric evidence. You do not need to reopen the session.</p>}
           {!verified && !awaitingEvidence && (link ? <a className="button" href={link} target="_blank" rel="noopener noreferrer">Open Dojah ↗</a> :
             <button className="button" disabled={busy} onClick={() => act('start')}>
               {canStart ? 'Start verification' : 'Resume verification'}</button>)}
-          {canRestart && !awaitingEvidence && !verified && !canStart && <button disabled={busy} onClick={() => act('restart')}>Restart unavailable verification</button>}
+          {canRestart && !verified && !canStart && <button disabled={busy} onClick={() => act('restart')}>Restart unavailable verification</button>}
           {!canStart && <button disabled={busy} onClick={() => act('check')}>
             {verified ? 'Request salary account' : 'Check verification status'}</button>}
         </>}
