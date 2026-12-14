@@ -1,3 +1,4 @@
+import { accountingMode } from '../server/accounting-mode.js'
 import { createClient } from '@supabase/supabase-js'
 import { dojah, widgetId, serverSecret, ProviderError, type Config } from '../server/providers.js'
 import { canRestartMissing, diagnose, reconcile, transition, type Row } from '../server/kyc-lifecycle.js'
@@ -30,6 +31,8 @@ export default {
       if (error || !user?.email_confirmed_at || !user.email) return reply({}, 401)
       const body = await req.json().catch(() => null)
       if (!['start','check','restart'].includes(body?.action)) return reply({}, 400)
+      stage = 'accounting_mode'
+      if(await accountingMode(db,user.id)!=='legacy') return reply({message:'Account setup is held for wallet integration.'},409)
       stage = 'profile_read'
       const profile = await db.from('profiles').select('country').eq('user_id', user.id).maybeSingle()
       if (profile.error) throw profile.error

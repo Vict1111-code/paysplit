@@ -1,3 +1,4 @@
+import { requireLegacyAccounting } from './accounting-mode.js'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { transfer, resolvePayinRecipient, paymentDiagnostic } from './hepaid.js'
 
@@ -6,6 +7,7 @@ import { transfer, resolvePayinRecipient, paymentDiagnostic } from './hepaid.js'
 export async function checkPayin(db: SupabaseClient, id: string, key: string, submit = false) {
   const {data:run,error} = await db.from('admin_payins').select('*').eq('id',id).single()
   if (error || !run || !key.startsWith('hp_test_sk_')) throw Error('Pay-in unavailable')
+  await requireLegacyAccounting(db,run.customer)
   const reference='admin_'+id
   let outcome:string|null
   if (submit) {
@@ -18,6 +20,7 @@ export async function checkPayin(db: SupabaseClient, id: string, key: string, su
       paymentDiagnostic(reference,'payin','preflight_failed_no_submission')
       return 'failed'
     }
+    await requireLegacyAccounting(db,run.customer)
     outcome=await transfer(key,reference,run.amount,{...run,account_name:name},true)
   } else if (run.state==='failed') {
     // Historical failures lacked diagnostics. Repeat only read-only lookups

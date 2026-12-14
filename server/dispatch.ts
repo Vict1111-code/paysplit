@@ -1,3 +1,4 @@
+import { requireLegacyAccounting } from './accounting-mode.js'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createTransport } from 'nodemailer'
 import { transfer } from './hepaid.js'
@@ -6,6 +7,7 @@ export async function payout(db:SupabaseClient,id:string,key:string) {
   const {data:line,error} = await db.from('allocations').select('*').eq('id',id).single()
   if (error || line.kind!=='beneficiary') throw Error('No payout')
   if (!['queued','pending','succeeded'].includes(line.state)) return
+  await requireLegacyAccounting(db,line.user_id)
   const submit = line.state==='queued'
   if (submit) {
     const verified = await db.from('onboarding').select('state').eq('user_id',line.user_id).single()
@@ -19,6 +21,7 @@ export async function payout(db:SupabaseClient,id:string,key:string) {
     .eq('id',id).eq('state',line.state).select('id').maybeSingle()
   if (claim.error) throw claim.error
   if (!claim.data) return
+  await requireLegacyAccounting(db,line.user_id)
   const outcome = await transfer(key,'ps_'+id,line.requested,recipient.data,submit)
   if (outcome) {
     const result = await db.rpc('settle_payout',{ operation:id,outcome })

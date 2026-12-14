@@ -1,3 +1,4 @@
+import { requireLegacyAccounting } from './accounting-mode.js'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { ProviderError, reserve, type Config, type Method, type Result } from './providers.js'
 
@@ -20,6 +21,7 @@ export async function transition(db: SupabaseClient, row: Row, state: Row['state
 }
 
 export async function reconcile(db: SupabaseClient, row: Row, result: Result, email: string, env: Config) {
+  await requireLegacyAccounting(db,row.user_id)
   if (row.state === 'active' || row.state === 'failed') return row.state
   if (result.status !== 'verified') {
     // A delayed/duplicate event may not downgrade a verified account.
@@ -34,6 +36,7 @@ export async function reconcile(db: SupabaseClient, row: Row, result: Result, em
   if (row.state !== 'verified') row = await transition(db, row, 'verified', { session_code: null })
   if (!env.HEPAID_SECRET_KEY?.startsWith('hp_test_sk_')) throw new ProviderError('HEPAID_SANDBOX_CONFIG')
   // reserve uses a deterministic per-user reference and provider idempotency key.
+  await requireLegacyAccounting(db,row.user_id)
   const account = await reserve(env.HEPAID_SECRET_KEY, row.user_id, email, row.method, result.identity)
   return (await transition(db, row, 'active', account)).state
 }

@@ -19,6 +19,7 @@ type Status = {
 export function Dashboard({ user, profile }: { user: User, profile: () => void }) {
   const [page,setPage] = useState<'dashboard'|'wallet'|'rules'|'transactions'>('dashboard')
   const [data, setData] = useState<{ profile: boolean, status: Status | null, payday?: number, wallets: bigint, received: bigint, allocated: bigint, remaining: bigint, reserved: bigint }>()
+  const [accounting,setAccounting] = useState<{mode:'legacy'|'frozen'|'wallet',salary_kobo?:string,savings_kobo?:string,reserved_kobo?:string,spendable_kobo?:string}>()
   const [method, setMethod] = useState('bvn')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -27,6 +28,14 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
   const inFlight = useRef(false)
   const autoCheckedAt = useRef(0)
   const load = useCallback(async () => {
+    const {data:{session}}=await client!.auth.getSession()
+    if(!session||session.user.id!==user.id) throw Error()
+    const modeResponse=await fetch('/api/payments',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({action:'accounting'})})
+    if(!modeResponse.ok) {setAccounting(undefined);setData(undefined);throw Error()}
+    const mode=await modeResponse.json()
+    if(!['legacy','frozen','wallet'].includes(mode?.mode)){setAccounting(undefined);setData(undefined);throw Error()}
+    setAccounting(mode)
+    if(mode.mode!=='legacy'){setData(undefined);return}
     const [p, k, balances, summary] = await Promise.all([
       client!.from('profiles').select('payday').eq('user_id', user.id).maybeSingle(),
       client!.from('onboarding').select('method,state,account_number,bank,account_name')
@@ -81,7 +90,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
     }
   }
 
-  const status = data?.status
+  const status = accounting?.mode==='legacy'?data?.status:undefined
   useEffect(() => {
     if (!status || !['started','pending','verified'].includes(status.state)) return
     const refresh = () => {
@@ -103,6 +112,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
   const date = data?.payday ? nextPayday(data.payday).toLocaleDateString('en-NG',
     { timeZone: 'UTC', dateStyle: 'medium' }) : 'Not set'
 
+  if(accounting?.mode!=='legacy') return <div className="workspace"><header><a className="logo" href="#dashboard"><i/>PaySplit</a><button onClick={profile}>My profile</button></header><section className="panel"><h2>{accounting?.mode==='wallet'?'Wallet accounting':accounting?.mode==='frozen'?'Account temporarily restricted':'Checking account'}</h2><p>{accounting?.mode==='wallet'?'Wallet payment actions and transaction history are held until integration is complete.':accounting?.mode==='frozen'?'Financial activity is temporarily unavailable during account migration.':message||'Checking your accounting mode before loading financial information.'}</p>{accounting?.mode==='wallet'&&<section className="metrics">{[['Spendable salary',accounting.spendable_kobo],['Savings',accounting.savings_kobo],['Reserved',accounting.reserved_kobo]].map(([label,value])=><article key={label}>{label}<strong>{money(BigInt(value??'0'))}</strong></article>)}</section>}<button onClick={()=>load().catch(()=>setMessage('Unable to check account. Please refresh.'))}>Refresh</button></section></div>
   return <div className="workspace">
     <header><a className="logo" href="#dashboard"><i/>PaySplit</a>
       <nav>
