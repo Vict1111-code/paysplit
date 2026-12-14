@@ -55,17 +55,17 @@ $$;
 -- allocation RPC independently verifies the authoritative locked snapshot.
 create function public.wallet_savings_worker_candidate(owner_id uuid)
 returns jsonb language plpgsql security invoker set search_path='' as $$
-declare cycle date; first_payment uuid; w public.salary_wallet_registry;
+declare current_cycle date; first_payment uuid; w public.salary_wallet_registry;
 begin
  if owner_id is null or public.wallet_accounting_mode(owner_id)<>'wallet' then
   return jsonb_build_object('state','held'); end if;
  select * into w from public.salary_wallet_registry where user_id=owner_id;
  if not found then return jsonb_build_object('state','held'); end if;
- cycle:=date_trunc('month',clock_timestamp() at time zone 'Africa/Lagos')::date;
- if exists(select from public.wallet_split_runs r where r.user_id=owner_id and r.cycle=cycle)
+ current_cycle:=date_trunc('month',clock_timestamp() at time zone 'Africa/Lagos')::date;
+ if exists(select from public.wallet_split_runs r where r.user_id=owner_id and r.cycle=current_cycle)
  then return jsonb_build_object('state','idle'); end if;
  select c.payment_id into first_payment from public.wallet_credit_inbox c where c.user_id=owner_id
- and date_trunc('month',c.paid_at at time zone 'Africa/Lagos')::date=cycle
+ and date_trunc('month',c.paid_at at time zone 'Africa/Lagos')::date=current_cycle
  order by c.paid_at,c.payment_id limit 1;
  if first_payment is null then return jsonb_build_object('state','idle'); end if;
  if not exists(select from public.wallet_posted_credits p where p.payment_id=first_payment and p.user_id=owner_id)
