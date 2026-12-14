@@ -38,12 +38,16 @@ export async function provisionFreshWallet(port:OnboardingPort,owner:WalletOwner
  if(!await port.complete(wallet))throw new ProviderError('WALLET_ONBOARDING_HELD')
  return 'verified' as const
 }
-export async function completeFreshWallet(db:SupabaseClient,owner:WalletOwner,verifiedReference:string,identity:WalletIdentity,env:Config){
+export async function completeFreshWallet(db:SupabaseClient,owner:WalletOwner,verifiedReference:string,identity:WalletIdentity,env:Config,allowCreate=true){
  return provisionFreshWallet({
   async claim(){
+   if(!allowCreate){
+    const i=await db.from('wallet_onboarding_intents').select('claimed_at,kyc_reference,method').eq('user_id',owner.customerId).maybeSingle()
+    if(i.error||!i.data?.claimed_at||i.data.kyc_reference!==verifiedReference||i.data.method!==identity.method)return 'held'
+   }
    const r=await db.rpc('claim_wallet_onboarding',{owner_id:owner.customerId,verified_reference:verifiedReference,identity_method:identity.method})
    if(r.error)throw new ProviderError('WALLET_ONBOARDING_CLAIM')
-   return r.data
+   return !allowCreate&&r.data!=='recover'?'held':r.data
   },
   async complete(w){
    const r=await db.rpc('complete_wallet_onboarding',{owner_id:owner.customerId,verified_reference:verifiedReference,identity_method:identity.method,provider_wallet:w.wallet_id,banks:w.accounts})

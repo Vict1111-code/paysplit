@@ -45,6 +45,7 @@ export default {
       const table = () => db.from('onboarding')
       const { data: row, error: readError } = await table().select('*').eq('user_id', user.id).maybeSingle()
       if (readError) throw readError
+      if(typeof row?.provider_ref==='string'&&row.provider_ref.startsWith('custom_'))return reply({message:'Continue native verification in PaySplit.'},409)
       if (row?.state === 'active') return reply({ state: 'active' })
       if(mode==='legacy'&&walletConfig){
         if(body.action!=='start'||row||!['bvn','nin'].includes(body.method))return reply({message:'Existing verification requires operator review before wallet enrollment.'},409)

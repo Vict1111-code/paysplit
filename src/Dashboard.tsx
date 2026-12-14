@@ -1,3 +1,4 @@
+import {NativeKyc} from './NativeKyc'
 import {WalletSalaryAccount} from './WalletSalaryAccount'
 import {WalletBeneficiaryView} from './WalletBeneficiaryView'
 import {WalletSavingsView} from './WalletSavingsView'
@@ -162,7 +163,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
           <button onClick={() => navigator.clipboard.writeText(status.account_number!)
             .then(() => setMessage('Account number copied.')).catch(() => setMessage('Select the account number to copy it.'))}>Copy number</button>
           <p>Sandbox only. Never send real money.</p>
-        </> : <>
+        </> : <NativeKyc key={user.id} userId={user.id} onComplete={load}>
           <p>{verified ? 'Identity verified. Request your dedicated sandbox collection account.' :
             'Use only provider test data. Complete your checks on Dojah and return here; PaySplit checks the result automatically.'}</p>
           {status?.state === 'failed' && <p role="alert">Verification was unsuccessful. Start a new check.</p>}
@@ -176,7 +177,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
           {canRestart && !verified && !canStart && <button disabled={busy} onClick={() => act('restart')}>Restart unavailable verification</button>}
           {!canStart && <button disabled={busy} onClick={() => act('check')}>
             {verified ? 'Request salary account' : 'Check verification status'}</button>}
-        </>}
+        </NativeKyc>}
       </div></section>
       <section className="panel">
         <small>PLANNING</small><h2>Expected payday</h2>
