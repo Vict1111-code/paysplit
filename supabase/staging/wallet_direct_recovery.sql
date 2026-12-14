@@ -46,7 +46,7 @@ begin
   select * into strict p from public.wallet_posted_credits where payment_id=provider_id;
   if p.user_id<>f.customer or p.net_kobo<>amount_kobo
    or not exists(select from public.wallet_candidate_journal j where j.reference='deposit:'||provider_id
-    and j.payment_id=provider_id and j.user_id=f.customer and j.debit='clearing' and j.credit='salary' and j.amount_kobo=amount_kobo)
+    and j.payment_id=provider_id and j.user_id=f.customer and j.debit='clearing' and j.credit='salary' and j.amount_kobo=f.amount)
   then raise exception 'Conflicting direct credit posting' using errcode='23514'; end if;
   return provider_id;
  end if;
