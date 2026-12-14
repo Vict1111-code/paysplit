@@ -29,7 +29,7 @@ export default {
         const failed=await syncAccounts(db,key)
         await notify(db)
         const wallet=await runWalletRecoveryWorker(db)
-        return reply(failed||['held','error','lease_lost'].includes(wallet.state) ? 503 : 200,{failed,wallet:wallet.state})
+        return reply(failed||['held','error','lease_lost'].includes(wallet.state) ? 503 : 200,{failed,wallet:wallet.state,...('counts' in wallet?{wallet_batch:{counts:wallet.counts,stop:wallet.stop,elapsed_ms:wallet.elapsed_ms}}:{})})
       }
       if (req.method!=='POST') return reply(405)
       const signature = req.headers.get('hepaid-signature')

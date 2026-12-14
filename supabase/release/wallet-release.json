@@ -82,7 +82,7 @@
     },
     {
       "path": "supabase/staging/wallet_recovery_queue.sql",
-      "blob": "460a673182fbc5ca7dedc4542c33793329129f23"
+      "blob": "cf604ecdc41e21c7b67d3a22fd1356ac83392136"
     },
     {
       "path": "supabase/staging/wallet_submission_release.sql",

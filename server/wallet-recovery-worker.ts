@@ -1,5 +1,5 @@
 import type {SupabaseClient} from '@supabase/supabase-js'
-import {runRecoveryJob,runRecoveryAndSavings,workerEnabled,type Lease,type Outcome} from './wallet-recovery-job.js'
+import {runRecoveryBatch,workerBatchLimit,runRecoveryAndSavings,workerEnabled,type Lease,type Outcome} from './wallet-recovery-job.js'
 import {recoveryConfiguration,isUuid} from './wallet-route-policy.js'
 import {runWalletSavingsForOwner} from './wallet-savings-worker.js'
 import {savingsAllocationConfiguration} from './wallet-savings-allocation.js'
@@ -8,7 +8,8 @@ export async function runWalletRecoveryWorker(db:SupabaseClient){
  if(!workerEnabled(process.env.PAYSPLIT_WALLET_WORKER))return {state:'disabled' as const}
  if(!recoveryConfiguration(process.env))throw Error('Wallet recovery disabled')
  const autoSavings=savingsAllocationConfiguration(process.env)!==null
- return runRecoveryJob({
+ const limit=workerBatchLimit(process.env.PAYSPLIT_WALLET_WORKER_BATCH)
+ return runRecoveryBatch({
   async claim(){
    const r=await db.rpc('claim_wallet_recovery_owner')
    if(r.error)throw Error('Recovery queue unavailable')
@@ -24,5 +25,5 @@ export async function runWalletRecoveryWorker(db:SupabaseClient){
    if(r.error)throw Error('Recovery completion unavailable')
    return r.data===true
   }
- })
+ },limit)
 }
