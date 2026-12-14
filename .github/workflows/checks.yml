@@ -73,6 +73,10 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/staging/wallet_atomic_ledger.sql
       - name: Wallet atomic ledger regression tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_atomic_ledger.sql
+      - name: Apply candidate wallet split orchestration in isolated CI only
+        run: psql -v ON_ERROR_STOP=1 -f supabase/staging/wallet_split_orchestration.sql
+      - name: Wallet split orchestration regression tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_split_orchestration.sql
 
   configuration:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/salary-preview'
