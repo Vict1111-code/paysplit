@@ -77,6 +77,10 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/staging/wallet_split_orchestration.sql
       - name: Wallet split orchestration regression tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_split_orchestration.sql
+      - name: Apply candidate direct credit recovery in isolated CI only
+        run: psql -v ON_ERROR_STOP=1 -f supabase/staging/wallet_direct_recovery.sql
+      - name: Wallet direct credit recovery regression tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_direct_recovery.sql
 
   configuration:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/salary-preview'
