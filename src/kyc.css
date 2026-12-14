@@ -1,0 +1,12 @@
+/* Figma KYC export: light blue progress rail and white form surface. */
+.kyc-flow{display:grid;grid-template-columns:minmax(190px,1fr) minmax(0,2fr);gap:24px;align-items:stretch}
+.kyc-steps{padding:24px;background:linear-gradient(180deg,#e8f5ff,#f7fbff);border-radius:12px;color:#172637}
+.kyc-steps ol{list-style:none;padding:0;margin:24px 0;display:grid;gap:18px}
+.kyc-steps li{display:flex;gap:10px;align-items:center;color:#526678;font-size:.94rem}
+.kyc-steps li:before{content:'';width:12px;height:12px;border:2px solid #7894a8;border-radius:50%;flex:none}
+.kyc-steps li[data-done="true"]{color:#075b91;font-weight:600}
+.kyc-steps li[data-done="true"]:before{background:#147bb9;border-color:#147bb9}
+.kyc-fields{min-width:0;padding:16px 8px}
+@media(max-width:680px){.kyc-flow{grid-template-columns:1fr;gap:12px}.kyc-steps{padding:16px}.kyc-steps ol{margin:12px 0;gap:10px}.kyc-fields{padding:8px 0}}
+
+.native-kyc form{display:grid;gap:16px}.native-kyc fieldset{display:flex;flex-wrap:wrap;gap:16px}.native-kyc label{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.native-camera{max-width:400px;aspect-ratio:4/3;border-radius:16px;background:#0b1219;overflow:hidden;margin:16px 0;position:relative}.native-camera video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}.native-camera:after{content:'';position:absolute;inset:8% 22%;border:2px solid #cbeaff;border-radius:50%;pointer-events:none}.native-kyc button{margin:6px 8px 6px 0}

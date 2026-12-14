@@ -1,3 +1,4 @@
+import {NativeKyc} from './NativeKyc'
 import {WalletSalaryAccount} from './WalletSalaryAccount'
 import {WalletBeneficiaryView} from './WalletBeneficiaryView'
 import {WalletSavingsView} from './WalletSavingsView'
@@ -9,6 +10,7 @@ import { Statements } from './Statements'
 import { Activity } from './Activity'
 import { Finance } from './Finance'
 import './finance.css'
+import './kyc.css'
 import { client } from './client'
 import { nextPayday } from '../shared/payday.ts'
 
@@ -23,12 +25,13 @@ type Status = {
 export function Dashboard({ user, profile }: { user: User, profile: () => void }) {
   const [page,setPage] = useState<'dashboard'|'wallet'|'rules'|'transactions'>('dashboard')
   const [data, setData] = useState<{ profile: boolean, status: Status | null, payday?: number, wallets: bigint, received: bigint, allocated: bigint, remaining: bigint, reserved: bigint }>()
-  const [accounting,setAccounting] = useState<{mode:'legacy'|'frozen'|'wallet',salary_kobo?:string,savings_kobo?:string,reserved_kobo?:string,spendable_kobo?:string}>()
+  const [accounting,setAccounting] = useState<{mode:'legacy'|'frozen'|'wallet',salary_kobo?:string,savings_kobo?:string,reserved_kobo?:string,spendable_kobo?:string,onboarding?:boolean}>()
   const [method, setMethod] = useState('bvn')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [link, setLink] = useState('')
   const [canRestart, setCanRestart] = useState(false)
+  const [nativeKyc,setNativeKyc]=useState(false)
   const inFlight = useRef(false)
   const autoCheckedAt = useRef(0)
   const load = useCallback(async () => {
@@ -39,6 +42,13 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
     const mode=await modeResponse.json()
     if(!['legacy','frozen','wallet'].includes(mode?.mode)){setAccounting(undefined);setData(undefined);throw Error()}
     setAccounting(mode)
+    if(mode.mode==='frozen'&&mode.onboarding===true){
+      const [p,k]=await Promise.all([client!.from('profiles').select('payday').eq('user_id',user.id).maybeSingle(),client!.from('onboarding').select('method,state,account_number,bank,account_name').eq('user_id',user.id).maybeSingle()])
+      if(p.error||k.error)throw Error()
+      setData({profile:!!p.data,status:k.data,payday:p.data?.payday,wallets:0n,received:0n,allocated:0n,remaining:0n,reserved:0n})
+      if(k.data)setMethod(k.data.method)
+      setPage('dashboard');return
+    }
     if(mode.mode!=='legacy'){setData(undefined);return}
     const [p, k, balances, summary] = await Promise.all([
       client!.from('profiles').select('payday').eq('user_id', user.id).maybeSingle(),
@@ -94,9 +104,10 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
     }
   }
 
-  const status = accounting?.mode==='legacy'?data?.status:undefined
+  const enrolling=accounting?.mode==='frozen'&&accounting.onboarding===true
+  const status = accounting?.mode==='legacy'||enrolling?data?.status:undefined
   useEffect(() => {
-    if (!status || !['started','pending','verified'].includes(status.state)) return
+    if (nativeKyc || !status || !['started','pending','verified'].includes(status.state)) return
     const refresh = () => {
       if (document.visibilityState !== 'visible' || inFlight.current) return
       if (Date.now() - autoCheckedAt.current >= 30_000) {
@@ -107,7 +118,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
     window.addEventListener('focus', refresh)
     const timer = window.setInterval(refresh, 15000)
     return () => { window.removeEventListener('focus', refresh); window.clearInterval(timer) }
-  }, [status?.state, load])
+  }, [status?.state, load,nativeKyc])
   const awaitingEvidence = status?.state === 'pending'
   const active = status?.state === 'active'
   const verified = status?.state === 'verified'
@@ -118,15 +129,15 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
 
   if(accounting?.mode==='wallet') return <div className="workspace"><header><a className="logo" href="#dashboard"><i/>PaySplit</a><nav>{([['dashboard','Dashboard'],['wallet','Destinations'],['rules','Split rules'],['transactions','Transactions']] as const).map(([id,label])=><button key={id} aria-pressed={page===id} onClick={()=>setPage(id)}>{label}</button>)}</nav><button onClick={profile}>My profile</button></header>
     {page==='dashboard'?<><section className="panel"><h2>Wallet accounting</h2><p>Sandbox only. Automatic internal savings require verified salary; external transfers remain held until fees are confirmed.</p><section className="metrics">{[['Spendable salary',accounting.spendable_kobo],['Savings',accounting.savings_kobo],['Reserved',accounting.reserved_kobo]].map(([label,value])=><article key={label}>{label}<strong>{typeof value==='string'&&/^\d+$/.test(value)?money(BigInt(value)):'Unavailable'}</strong></article>)}</section><button onClick={()=>load().catch(()=>setMessage('Unable to check account. Please refresh.'))}>Refresh balances</button>{message&&<p role="status">{message}</p>}</section><WalletSalaryAccount key={user.id} userId={user.id}/><WalletSavingsView userId={user.id}/><WalletBeneficiaryView userId={user.id}/></>:page==='transactions'?<WalletHistoryView userId={user.id}/>:<Finance key={user.id+':'+page} userId={user.id} initial={page} showRules={()=>setPage('rules')} accountingMode="wallet"/>}</div>
-  if(accounting?.mode!=='legacy')return <div className="workspace"><header><a className="logo" href="#dashboard"><i/>PaySplit</a><button onClick={profile}>My profile</button></header><section className="panel"><h2>{accounting?.mode==='frozen'?'Account temporarily restricted':'Checking account'}</h2><p>{accounting?.mode==='frozen'?'Financial activity is temporarily unavailable during account migration.':message||'Checking your accounting mode before loading financial information.'}</p><button onClick={()=>load().catch(()=>setMessage('Unable to check account. Please refresh.'))}>Refresh</button></section></div>
+  if(accounting?.mode!=='legacy'&&!enrolling)return <div className="workspace"><header><a className="logo" href="#dashboard"><i/>PaySplit</a><button onClick={profile}>My profile</button></header><section className="panel"><h2>{accounting?.mode==='frozen'?'Account temporarily restricted':'Checking account'}</h2><p>{accounting?.mode==='frozen'?'Financial activity is temporarily unavailable during account migration.':message||'Checking your accounting mode before loading financial information.'}</p><button onClick={()=>load().catch(()=>setMessage('Unable to check account. Please refresh.'))}>Refresh</button></section></div>
   return <div className="workspace">
     <header><a className="logo" href="#dashboard"><i/>PaySplit</a>
-      <nav>
+      {!enrolling&&<nav>
         <button aria-pressed={page==='dashboard'} onClick={() => setPage('dashboard')}>Dashboard</button>
         <button aria-pressed={page==='transactions'} onClick={()=>setPage('transactions')}>Transactions</button>
         <button aria-pressed={page==='wallet'} onClick={() => setPage('wallet')}>Destinations</button>
         <button aria-pressed={page==='rules'} onClick={() => setPage('rules')}>Split rules</button>
-      </nav>
+      </nav>}
       <button onClick={profile}>My profile</button></header>
     {page==='transactions' ? <Statements userId={user.id}/> : page!=='dashboard' ? data?.profile ? <Finance key={page} userId={user.id} initial={page} showRules={() => setPage('rules')}/> :
       <section className="finance"><h2>Complete your profile</h2><button onClick={profile}>Add your phone number first →</button></section>
@@ -137,11 +148,12 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
     {message && <div role="status">{message}</div>}
     {!data ? <div>{message ? <button onClick={() => location.reload()}>Reload account</button> : 'Loading your account…'}</div> :
     <div className="content">
-      <section className="metrics">
+      {!enrolling&&<section className="metrics">
         {['Salary received','Split allocation','Wallet balance','Next expected salary'].map((label, i) =>
           <article key={label}>{label}<strong>{i === 3 ? date : i === 2 ? money(data.wallets) : money(i===0 ? data.received : data.allocated)}</strong></article>)}
-      </section>
-      <section className="panel" id="setup">
+      </section>}
+      <section className="panel kyc-flow" id="setup">
+        <aside className="kyc-steps" aria-label="Account verification progress"><h3>Complete KYC</h3><ol><li data-done={data.profile}>Profile Basics</li><li data-done={verified||active}>Identity Verification</li><li data-done={verified||active}>Biometrics / Liveness</li></ol><p>Identity and liveness are completed through Dojah. Verification is confirmed only by provider evidence.</p></aside><div className="kyc-fields">
         <small>ACCOUNT SETUP</small>
         <h2>{!data.profile ? 'Profile basics' : active ? 'Salary account' : verified ? 'Set up your salary account' : 'Identity verification'}</h2>
         {!data.profile ? <>
@@ -152,7 +164,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
           <button onClick={() => navigator.clipboard.writeText(status.account_number!)
             .then(() => setMessage('Account number copied.')).catch(() => setMessage('Select the account number to copy it.'))}>Copy number</button>
           <p>Sandbox only. Never send real money.</p>
-        </> : <>
+        </> : <NativeKyc key={user.id} userId={user.id} onComplete={load} onAvailability={setNativeKyc}>
           <p>{verified ? 'Identity verified. Request your dedicated sandbox collection account.' :
             'Use only provider test data. Complete your checks on Dojah and return here; PaySplit checks the result automatically.'}</p>
           {status?.state === 'failed' && <p role="alert">Verification was unsuccessful. Start a new check.</p>}
@@ -166,8 +178,8 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
           {canRestart && !verified && !canStart && <button disabled={busy} onClick={() => act('restart')}>Restart unavailable verification</button>}
           {!canStart && <button disabled={busy} onClick={() => act('check')}>
             {verified ? 'Request salary account' : 'Check verification status'}</button>}
-        </>}
-      </section>
+        </NativeKyc>}
+      </div></section>
       <section className="panel">
         <small>PLANNING</small><h2>Expected payday</h2>
         <p>This date is an estimate. Splits require a confirmed salary deposit.</p>
@@ -178,8 +190,8 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
           <input type="number" name="day" min="1" max="31" required defaultValue={data.payday ?? ''}/></label>
           <button disabled={busy}>Save payday</button></form>}
       </section>
-      <Activity active={active} userId={user.id} refresh={load}/>
-      <section className="panel"><h2>Available salary</h2><strong>{money(data.remaining)}</strong><p>Reserved for transfers · {money(data.reserved)}</p><h2>Wallets</h2><button onClick={() => setPage('wallet')}>View wallets →</button></section>
+      {!enrolling&&<><Activity active={active} userId={user.id} refresh={load}/>
+      <section className="panel"><h2>Available salary</h2><strong>{money(data.remaining)}</strong><p>Reserved for transfers · {money(data.reserved)}</p><h2>Wallets</h2><button onClick={() => setPage('wallet')}>View wallets →</button></section></>}
     </div>}</>}
   </div>
 }

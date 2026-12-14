@@ -86,7 +86,7 @@
     },
     {
       "path": "supabase/staging/wallet_submission_release.sql",
-      "blob": "dcdc7ee2e551bcdd2dbdad399263d0e71265afdd"
+      "blob": "0549dc55c7200403abbb7d368a7e6ee63d47c955"
     }
   ],
   "finalAudit": "supabase/release/wallet_release_audit.sql"

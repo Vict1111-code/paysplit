@@ -9,7 +9,7 @@ begin
  'wallet_payout_reservations','wallet_candidate_journal','wallet_split_runs',
  'wallet_direct_credit_evidence','wallet_bank_recovery_evidence',
  'wallet_payout_movement_evidence','wallet_movement_identity',
- 'wallet_accounting_modes','wallet_recovery_queue'
+ 'wallet_accounting_modes','wallet_recovery_queue','wallet_onboarding_intents'
  ] loop
   rel:=to_regclass('public.'||t);
   if rel is null or not exists(select from pg_class c where c.oid=rel and c.relrowsecurity)
@@ -52,7 +52,8 @@ begin
  'public.allocate_reconciled_wallet_savings(uuid,jsonb,timestamptz,bigint,bigint,jsonb)',
  'public.claim_reconciled_wallet_payout(uuid,jsonb,timestamptz,bigint,bigint,jsonb)',
  'public.claim_wallet_recovery_owner()','public.finish_wallet_recovery_owner(uuid,uuid,text)',
- 'public.wallet_savings_worker_candidate(uuid)','public.next_wallet_funding_recovery(uuid)','public.wallet_recovery_health()'
+ 'public.wallet_savings_worker_candidate(uuid)','public.next_wallet_funding_recovery(uuid)','public.wallet_recovery_health()',
+ 'public.begin_wallet_onboarding(uuid)','public.claim_wallet_onboarding(uuid,text,text)','public.complete_wallet_onboarding(uuid,text,text,uuid,jsonb)'
  ] loop
   if not has_function_privilege('service_role',f,'EXECUTE')
    or has_function_privilege('anon',f,'EXECUTE') or has_function_privilege('authenticated',f,'EXECUTE')

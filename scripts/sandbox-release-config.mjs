@@ -1,7 +1,7 @@
 // Offline operator configuration gate; no provider calls or remote mutations.
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)
 const projectRef=v=>typeof v==='string'&&/^[a-z0-9]{20}$/.test(v)
-const flags=['PAYSPLIT_ACCOUNTING_FENCE','PAYSPLIT_WALLET_ADMIN','PAYSPLIT_WALLET_RECOVERY','PAYSPLIT_WALLET_FUNDING','PAYSPLIT_WALLET_SUBMISSION','PAYSPLIT_WALLET_WORKER','PAYSPLIT_WALLET_AUTO_SAVINGS']
+const flags=['PAYSPLIT_ACCOUNTING_FENCE','PAYSPLIT_WALLET_ADMIN','PAYSPLIT_WALLET_ONBOARDING','PAYSPLIT_CUSTOM_KYC','PAYSPLIT_WALLET_RECOVERY','PAYSPLIT_WALLET_FUNDING','PAYSPLIT_WALLET_SUBMISSION','PAYSPLIT_WALLET_WORKER','PAYSPLIT_WALLET_AUTO_SAVINGS']
 const present=v=>typeof v==='string'&&v.trim().length>0
 export function checkSandboxRelease(env,nodeMajor){
  const failures=[],warnings=[]

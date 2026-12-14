@@ -19,7 +19,11 @@ export async function requireLegacyAccounting(db:SupabaseClient,owner:string,ena
 export async function customerAccountingSummary(db:SupabaseClient,owner:string,enabled=modeFenceEnabled()){
  const mode=await accountingMode(db,owner,enabled)
  if(!enabled||mode==='legacy')return {mode:'legacy'} as const
- if(mode==='frozen')return {mode:'frozen',state:'unavailable'} as const
+ if(mode==='frozen'){
+  const r=await db.from('wallet_onboarding_intents').select('user_id,completed_at').eq('user_id',owner).maybeSingle()
+  if(r.error)throw Error('Wallet onboarding status unavailable')
+  return {mode:'frozen',state:'unavailable',onboarding:r.data?.user_id===owner&&r.data.completed_at===null} as const
+ }
  const r=await db.rpc('accounting_balance_summary',{owner_id:owner})
  const s=r.data
  if(r.error||!s||s.mode!=='wallet'||s.state!=='available')throw Error('Accounting summary unavailable')

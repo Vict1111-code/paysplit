@@ -1,3 +1,4 @@
+import {enrolledWalletOnboarding,walletOnboardingConfiguration} from '../server/wallet-onboarding.js'
 import { accountingMode } from '../server/accounting-mode.js'
 import { createClient } from '@supabase/supabase-js'
 import { dojah, widgetId, serverSecret, ProviderError, type Config } from '../server/providers.js'
@@ -32,7 +33,10 @@ export default {
       const body = await req.json().catch(() => null)
       if (!['start','check','restart'].includes(body?.action)) return reply({}, 400)
       stage = 'accounting_mode'
-      if(await accountingMode(db,user.id)!=='legacy') return reply({message:'Account setup is held for wallet integration.'},409)
+      const mode=await accountingMode(db,user.id)
+      if(mode==='wallet')return reply({state:'verified'})
+      const walletConfig=walletOnboardingConfiguration(env)
+      if(mode==='frozen'&&(!walletConfig||!await enrolledWalletOnboarding(db,user.id)))return reply({message:'Account setup is held for wallet integration.'},409)
       stage = 'profile_read'
       const profile = await db.from('profiles').select('country').eq('user_id', user.id).maybeSingle()
       if (profile.error) throw profile.error
@@ -41,7 +45,13 @@ export default {
       const table = () => db.from('onboarding')
       const { data: row, error: readError } = await table().select('*').eq('user_id', user.id).maybeSingle()
       if (readError) throw readError
+      if(typeof row?.provider_ref==='string'&&row.provider_ref.startsWith('custom_'))return reply({message:'Continue native verification in PaySplit.'},409)
       if (row?.state === 'active') return reply({ state: 'active' })
+      if(mode==='legacy'&&walletConfig){
+        if(body.action!=='start'||row||!['bvn','nin'].includes(body.method))return reply({message:'Existing verification requires operator review before wallet enrollment.'},409)
+        const enrollment=await db.rpc('begin_wallet_onboarding',{owner_id:user.id})
+        if(enrollment.error||enrollment.data!==true)return reply({message:'Wallet enrollment is unavailable.'},409)
+      }
       const provider = dojah(env)
       if (body.action === 'start') {
         stage = 'dojah_initiate'
@@ -94,6 +104,7 @@ export default {
       const { code } = diagnose(error, stage, requestId)
       const message = code === 'DOJAH_WIDGET_CONFIG' || code === 'SUPABASE_SECRET_CONFIG' ? 'Verification server configuration is invalid.' :
         code === 'DOJAH_BIOMETRIC_EVIDENCE_MISSING' ? 'Dojah has not provided both biometric check results. Verification remains restricted.' :
+        code.startsWith('WALLET_ONBOARDING') ? 'Salary account setup is held. Check again to recover the original wallet reference.' :
         code === 'KYC_CONCURRENT_UPDATE' ? 'Verification changed. Refresh your account and check again.' :
         'Unable to confirm verification at ' + stage.replaceAll('_', ' ') + '. Please check again shortly.'
       return reply({ message, code, requestId }, code === 'KYC_CONCURRENT_UPDATE' ? 409 : 502)

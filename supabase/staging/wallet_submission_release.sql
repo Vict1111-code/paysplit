@@ -115,3 +115,74 @@ begin
  if not found then return null; end if;
  return to_jsonb(r);
 end $$;
+
+-- Fresh-wallet enrollment is explicitly separate from privileged migration of
+-- existing users. Claim once before provider POST; never store identity data.
+create table public.wallet_onboarding_intents(
+ user_id uuid primary key references public.profiles(user_id),
+ created_at timestamptz not null default clock_timestamp(),
+ claimed_at timestamptz,
+ kyc_reference text,
+ method text check(method in ('bvn','nin')),
+ completed_at timestamptz,
+ check((claimed_at is null)=(kyc_reference is null) and (claimed_at is null)=(method is null)),
+ check(completed_at is null or claimed_at is not null)
+);
+alter table public.wallet_onboarding_intents enable row level security;
+revoke all on public.wallet_onboarding_intents from public,anon,authenticated,service_role;
+grant select on public.wallet_onboarding_intents to service_role;
+create function public.begin_wallet_onboarding(owner_id uuid)
+returns boolean language plpgsql security definer set search_path='' as $$
+begin
+ if owner_id is null or current_setting('transaction_isolation')<>'read committed' then return false; end if;
+ perform pg_advisory_xact_lock(hashtextextended(owner_id::text,0));
+ if not exists(select from public.profiles p join auth.users u on u.id=p.user_id where p.user_id=owner_id and p.country='NG'
+ and u.email_confirmed_at is not null and u.deleted_at is null and (u.banned_until is null or u.banned_until<=clock_timestamp())) then return false; end if;
+ if public.wallet_accounting_mode(owner_id)='frozen' then
+  return exists(select from public.wallet_onboarding_intents where user_id=owner_id and completed_at is null);
+ end if;
+ if public.wallet_accounting_mode(owner_id)<>'legacy' or exists(select from public.onboarding where user_id=owner_id)
+ or exists(select from public.salary_wallet_registry where user_id=owner_id) then return false; end if;
+ insert into public.wallet_accounting_modes(user_id,mode) values(owner_id,'frozen');
+ insert into public.wallet_onboarding_intents(user_id) values(owner_id);
+ return true;
+end $$;
+create function public.claim_wallet_onboarding(owner_id uuid,verified_reference text,identity_method text)
+returns text language plpgsql security definer set search_path='' as $$
+declare i public.wallet_onboarding_intents;
+begin
+ if owner_id is null or current_setting('transaction_isolation')<>'read committed' then return 'held'; end if;
+ perform pg_advisory_xact_lock(hashtextextended(owner_id::text,0));
+ select * into i from public.wallet_onboarding_intents where user_id=owner_id for update;
+ if not found or i.completed_at is not null or public.wallet_accounting_mode(owner_id)<>'frozen'
+ or not exists(select from public.onboarding o where o.user_id=owner_id and o.state='verified'
+ and o.account_id is null and o.provider_ref=verified_reference and o.method=identity_method)
+ then return 'held'; end if;
+ if i.claimed_at is not null then
+  if i.kyc_reference=verified_reference and i.method=identity_method then return 'recover'; end if;
+  return 'held';
+ end if;
+ update public.wallet_onboarding_intents set claimed_at=clock_timestamp(),kyc_reference=verified_reference,method=identity_method where user_id=owner_id;
+ return 'claimed';
+end $$;
+create function public.complete_wallet_onboarding(owner_id uuid,verified_reference text,identity_method text,provider_wallet uuid,banks jsonb)
+returns boolean language plpgsql security definer set search_path='' as $$
+declare i public.wallet_onboarding_intents;
+begin
+ if owner_id is null or current_setting('transaction_isolation')<>'read committed' then return false; end if;
+ perform pg_advisory_xact_lock(hashtextextended(owner_id::text,0));
+ select * into i from public.wallet_onboarding_intents where user_id=owner_id for update;
+ if not found or i.claimed_at is null or i.kyc_reference is distinct from verified_reference or i.method is distinct from identity_method
+ or not exists(select from public.onboarding o where o.user_id=owner_id and o.state='verified' and o.account_id is null and o.provider_ref=verified_reference and o.method=identity_method)
+ then return false; end if;
+ if i.completed_at is not null then
+  return public.wallet_accounting_mode(owner_id)='wallet' and exists(select from public.salary_wallet_registry w where w.user_id=owner_id and w.wallet_id=provider_wallet and w.kyc_reference=verified_reference);
+ end if;
+ if public.wallet_accounting_mode(owner_id)<>'frozen' then return false; end if;
+ perform public.stage_salary_wallet(owner_id,provider_wallet,'salary_wallet_'||owner_id,verified_reference,banks);
+ update public.wallet_accounting_modes set mode='wallet' where user_id=owner_id;
+ update public.wallet_onboarding_intents set completed_at=clock_timestamp() where user_id=owner_id;
+ return true;
+end $$;
+revoke all on function public.begin_wallet_onboarding(uuid),public.claim_wallet_onboarding(uuid,text,text),public.complete_wallet_onboarding(uuid,text,text,uuid,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.begin_wallet_onboarding(uuid),public.claim_wallet_onboarding(uuid,text,text),public.complete_wallet_onboarding(uuid,text,text,uuid,jsonb) to service_role;

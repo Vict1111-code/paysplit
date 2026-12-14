@@ -331,3 +331,8 @@ export async function readWalletBankTransaction(key:string,transactionReference:
  const {id,reference:ref,mode,status,amount,currency,amountPaid,amountRefunded,fee,feePaidBy,paidAt,productId,organizationId,source,paymentMethod,virtualAccountId,walletId}=data
  return {id,reference:ref,mode,status,amount,currency,amountPaid,amountRefunded,fee,feePaidBy,paidAt,productId,organizationId,source,paymentMethod,virtualAccountId,walletId}
 }
+
+ // Recover the original immutable reference; never create a second wallet.
+export async function recoverProvisionedWallet(key:string,owner:WalletOwner,method:WalletIdentity['method']){
+ return parseProvisionedWallet(await call(key,'/wallets/'+encodeURIComponent(walletReference(owner)),'wallet_read'),owner,method)
+}
