@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
-import { signed,credit,confirmed,transfer,listCredits } from '../server/hepaid.ts'
+import { signed,credit,confirmed,transfer,listCredits,resolvePayinRecipient } from '../server/hepaid.ts'
 
 test('webhook signature binds exact bytes and expires after five minutes', () => {
   const key='whsec_fixture'
@@ -85,4 +85,36 @@ test('polling rejects other accounts, live data, partial payments and invalid cr
 test('a failed page cannot be reported as a successful empty poll',async t=>{
   t.mock.method(globalThis,'fetch',async()=>new Response(null,{status:403}))
   await assert.rejects(listCredits('hp_test_sk_example','owner','account'))
+})
+
+test('pay-in preflight rejects mismatches and logs only safe diagnostics', async t=>{
+  const key='hp_test_sk_fixture', ref='admin_fixture'
+  const recipient={bank_code:'035',account_number:'0000000001',account_name:'Private fixture name'}
+  const info=t.mock.method(console,'info',()=>{})
+  let response=()=>new Response(null,{status:404})
+  const fetchMock=t.mock.method(globalThis,'fetch',async()=>response())
+  assert.equal(await resolvePayinRecipient(key,ref,recipient),null)
+  response=()=>Response.json({success:true,data:{bankCode:'035',accountNumber:'0000000002',accountName:recipient.account_name}})
+  assert.equal(await resolvePayinRecipient(key,ref,recipient),null)
+  response=()=>Response.json({success:true,data:{bankCode:'035',accountNumber:recipient.account_number,accountName:recipient.account_name}})
+  assert.equal(await resolvePayinRecipient(key,ref,recipient),recipient.account_name)
+  await assert.rejects(resolvePayinRecipient('live',ref,recipient))
+  assert.equal(fetchMock.mock.callCount(),3)
+  const logs=info.mock.calls.map(c=>JSON.parse(c.arguments[0]))
+  assert.deepEqual(logs.map(l=>l.outcome),['http_error','unmatched_recipient','matched'])
+  assert.ok(!JSON.stringify(logs).includes(recipient.account_number))
+  assert.ok(!JSON.stringify(logs).includes(recipient.account_name))
+  assert.ok(!JSON.stringify(logs).includes(key))
+})
+test('transfer reference 404 is unconfirmed and never triggers POST',async t=>{
+  const info=t.mock.method(console,'info',()=>{})
+  const fetchMock=t.mock.method(globalThis,'fetch',async(url,init)=>{
+    assert.equal(init.method,'GET')
+    return new Response(null,{status:404})
+  })
+  await assert.rejects(transfer('hp_test_sk_fixture','admin_fixture',100,{},false))
+  assert.equal(fetchMock.mock.callCount(),1)
+  const log=JSON.parse(info.mock.calls[0].arguments[0])
+  assert.equal(log.outcome,'reference_not_found')
+  assert.equal(log.httpStatus,404)
 })
