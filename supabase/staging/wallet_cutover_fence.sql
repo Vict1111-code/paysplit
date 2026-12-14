@@ -173,7 +173,7 @@ begin
  select jsonb_build_object('id',f.id,'amount',f.amount,'state',f.state,
  'posted',exists(select from public.wallet_direct_credit_evidence e join public.wallet_posted_credits p
  on p.payment_id=e.payment_id and p.user_id=f.customer where e.request_id=f.id))
- into funding from public.wallet_salary_funding f where f.customer=owner_id;
+ into funding from public.wallet_salary_funding f where f.customer=owner_id and f.state<>'cancelled';
  select coalesce(jsonb_agg(jsonb_build_object('id',r.destination_id,'name',r.name,
  'destination',d.name,'kind',r.kind,'destination_kind',d.kind,'amount',r.amount,'priority',r.priority)
  order by r.priority,r.created_at,r.destination_id),'[]'::jsonb)
@@ -238,7 +238,7 @@ begin
   end if;
   return jsonb_build_object('state','conflict');
  end if;
- if exists(select from public.wallet_salary_funding where customer=owner_id) then
+ if exists(select from public.wallet_salary_funding where customer=owner_id and state<>'cancelled') then
   return jsonb_build_object('state','held'); end if;
  -- A different owner may concurrently present the same request UUID.
  insert into public.wallet_salary_funding(id,actor,customer,wallet_id,wallet_reference,review_revision,amount)
@@ -384,3 +384,36 @@ revoke insert on public.wallet_split_runs from public,anon,authenticated,service
 -- owner lock before their update, not just in the existing AFTER validator.
 create trigger lock_wallet_review_estimate before update of expected_kobo on public.profiles
  for each row execute function public.lock_wallet_review_inputs();
+
+-- Only the original preparing administrator, with a still-valid session, may
+-- cancel a never-claimed request. Same owner lock as claim and confirmation.
+-- A stale review must not prevent withdrawal; authorize via the existing
+-- admin customer operation, not the revision-dependent wallet review.
+create function public.cancel_reviewed_wallet_funding(actor_id uuid,session_key uuid,owner_id uuid,
+ request_id uuid,reason text)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare f public.wallet_salary_funding; authz jsonb;
+begin
+ if actor_id is null or session_key is null or owner_id is null or request_id is null
+ or reason is null or reason not in ('stale_review','admin_withdrawal') then return jsonb_build_object('state','invalid'); end if;
+ authz:=public.admin_console(actor_id,session_key,'customer',owner_id);
+ if authz->>'denied'='true' or authz->'profile'->>'id' is distinct from owner_id::text
+ then return jsonb_build_object('state','denied'); end if;
+ perform pg_advisory_xact_lock(hashtextextended(owner_id::text,0));
+ if public.wallet_accounting_mode(owner_id)<>'wallet' then return jsonb_build_object('state','held'); end if;
+ select * into f from public.wallet_salary_funding where id=request_id and customer=owner_id and actor=actor_id for update;
+ if not found then return jsonb_build_object('state','held'); end if;
+ if f.state='cancelled' then
+  if f.cancellation_reason is distinct from reason then return jsonb_build_object('state','conflict'); end if;
+  return jsonb_build_object('state','cancelled','id',f.id,'replay',true);
+ end if;
+ if f.state<>'ready' or f.claimed_at is not null or f.provider_payment is not null or f.provider_paid_at is not null
+ or exists(select from public.wallet_credit_inbox c where c.funding_request=f.id)
+ then return jsonb_build_object('state','held'); end if;
+ update public.wallet_salary_funding set state='cancelled',cancelled_at=clock_timestamp(),cancelled_by=actor_id,cancellation_reason=reason
+ where id=request_id and state='ready';
+ return jsonb_build_object('state','cancelled','id',request_id,'replay',false);
+end $$;
+revoke all on function public.cancel_reviewed_wallet_funding(uuid,uuid,uuid,uuid,text)
+ from public,anon,authenticated,service_role;
+grant execute on function public.cancel_reviewed_wallet_funding(uuid,uuid,uuid,uuid,text) to service_role;
