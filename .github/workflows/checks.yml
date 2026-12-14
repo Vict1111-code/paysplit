@@ -85,6 +85,10 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/staging/wallet_bank_recovery.sql
       - name: Wallet bank recovery regression tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_bank_recovery.sql
+      - name: Apply candidate payout recovery in isolated CI only
+        run: psql -v ON_ERROR_STOP=1 -f supabase/staging/wallet_payout_recovery.sql
+      - name: Wallet payout recovery regression tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_payout_recovery.sql
 
   configuration:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/salary-preview'
