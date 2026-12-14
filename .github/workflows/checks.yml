@@ -57,6 +57,10 @@ jobs:
           done
       - name: Financial database regression tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/financial.sql
+      - name: Apply candidate wallet registry in isolated CI only
+        run: psql -v ON_ERROR_STOP=1 -f supabase/staging/wallet_registry.sql
+      - name: Wallet registry regression tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_registry.sql
 
   configuration:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/salary-preview'
