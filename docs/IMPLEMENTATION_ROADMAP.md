@@ -63,3 +63,14 @@ The [admin console](ADMIN.md) covers restricted access, customer search, masked 
 - [ ] Verify a clean build, migration, environment configuration, deployment URL and callback delivery. Check that the browser bundle contains no secrets.
 - [ ] Document setup, architecture, verified tools and trade-offs in the final README and tool-choice writeup. Record remaining limitations and metric owners.
 - [ ] Record a 3–5 minute demo covering onboarding, a rule, an admin test deposit, the resulting split and a receipt. Use synthetic records only.
+
+## Functional closure plan — 14 December 2026
+Prioritize the original FR-01–33 workflow over additional infrastructure. Wallet-mode customer account details and plan editing are the first gap being closed; previously the wallet dashboard was read-only and the legacy Finance component used legacy ledger balances.
+| Priority | Product gap | Exit evidence |
+| --- | --- | --- |
+| 1 | FR-07, FR-09–17: wallet account display, destination/rule management | Owner-bound salary coordinates, wallet ledger balances, create/edit/pause/resume; browser and SQL acceptance. |
+| 2 | FR-04–07: wallet-native onboarding | Verified Dojah evidence, single durable provisioning operation, safe recovery, no competing legacy account; actual provider test. |
+| 3 | FR-18–20: wallet Run Now, split outcome and automatic trigger | Reviewed manual savings-only allocation, first verified eligible credit, exact per-rule run history, monthly idempotency; beneficiary execution held until authoritative fees. |
+| 4 | FR-21–25, FR-30–32: full dashboard/admin reporting, receipts and notifications | Compare customer/admin projections with canonical ledger; email and status tests. |
+| 5 | FR-01–33: deployed complete workflow and assessment | Real sandbox acceptance, accessibility, design parity and documented provider-dependent exceptions. |
+FR-11 remains conditional. No feature is accepted based only on a screenshot or mocked provider response. Existing candidate release/CI gates remain; separate hosted sandbox provisioning is deferred, not a new project scope. Actual provider fees, credentials, runtime isolation and approved test transactions remain release blockers.

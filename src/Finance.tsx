@@ -1,4 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
+import {walletPlanBalances} from '../shared/wallet-customer.ts'
+import type {SavingsView} from '../shared/wallet-savings.ts'
+import type {BeneficiaryReport,BeneficiaryView} from '../shared/wallet-beneficiaries.ts'
 import { client } from './client'
 import { hundredths, money, plan, reviewPlan, type BeneficiaryMovement, type Destination, type PlanRule } from '../shared/plan.ts'
 
@@ -34,17 +37,24 @@ async function bankRequest(input: object) {
   return result
 }
 
-async function readData(userId:string):Promise<Data> {
+async function walletRequest(userId:string,action:'wallet-savings'|'wallet-beneficiaries'){
+ const {data:{session}}=await db().auth.getSession()
+ if(!session||session.user.id!==userId)throw Error('Please sign in again.')
+ const response=await fetch('/api/payments',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({action})})
+ if(!response.ok)throw Error('Wallet financial data unavailable. Refresh to retry.')
+ return response.json()
+}
+async function readData(userId:string,mode:'legacy'|'wallet'):Promise<Data> {
   const [destinations,rules,balances,profile] = await Promise.all([
     db().from('destinations').select('*').eq('user_id',userId).order('created_at'),
     db().from('split_rules').select('*').eq('user_id',userId).order('priority').order('created_at'),
-    db().from('wallet_balances').select('wallet_id,balance'),
+    mode==='legacy'?db().from('wallet_balances').select('wallet_id,balance'):Promise.resolve({data:[],error:null}),
     db().from('profiles').select('expected_kobo').eq('user_id',userId).single()
   ])
   if (!destinations.data || !rules.data || !balances.data || !profile.data)
     throw Error('Unable to load the plan. Please refresh.')
   return { destinations:destinations.data, rules:rules.data, salary:profile.data.expected_kobo ?? 0,
-    balances:Object.fromEntries(balances.data.map(b => [b.wallet_id,BigInt(b.balance)])) }
+    balances:mode==='wallet'?walletPlanBalances(destinations.data,await walletRequest(userId,'wallet-savings')):Object.fromEntries(balances.data.map(b => [b.wallet_id,BigInt(b.balance)])) }
 }
 
 function Dialog({ close, children, busy }: { close:()=>void, children:React.ReactNode, busy:boolean }) {
@@ -61,7 +71,7 @@ function Dialog({ close, children, busy }: { close:()=>void, children:React.Reac
   </dialog>
 }
 
-export function Finance({ userId, initial, showRules }: { userId:string, initial:Page, showRules:()=>void }) {
+export function Finance({ userId, initial, showRules, accountingMode='legacy' }: { userId:string, initial:Page, showRules:()=>void,accountingMode?:'legacy'|'wallet' }) {
   const [page,setPage] = useState(initial)
   const [data,setData] = useState<Data>()
   const [modal,setModal] = useState<Modal>()
@@ -70,6 +80,7 @@ export function Finance({ userId, initial, showRules }: { userId:string, initial
   const [error,setError] = useState('')
   const [activity,setActivity] = useState<{posted_at:string,credit:string,amount_kobo:number}[]>([])
   const [transfers,setTransfers] = useState<BeneficiaryMovement[]>([])
+  const [walletTransfers,setWalletTransfers]=useState<BeneficiaryView>()
   const [totalSent,setTotalSent] = useState<bigint>(0n)
   const [activityLoaded,setActivityLoaded] = useState(false)
   const working = useRef(false)
@@ -80,8 +91,10 @@ export function Finance({ userId, initial, showRules }: { userId:string, initial
   const [kind,setKind] = useState<PlanRule['kind']>('fixed')
   const [search,setSearch] = useState('')
   useEffect(() => {
-    readData(userId).then(setData).catch(e => setError(e.message))
-  },[userId])
+    let active=true;setData(undefined)
+    readData(userId,accountingMode).then(d=>{if(active)setData(d)}).catch(e=>{if(active)setError(e.message)})
+    return ()=>{active=false}
+  },[userId,accountingMode])
   const destination = data?.destinations.find(d => d.id === selected)
   const rule = data?.rules.find(r => r.destination_id === selected)
   const label = (id:string) => data?.destinations.find(d => d.id === id)?.name
@@ -109,11 +122,24 @@ export function Finance({ userId, initial, showRules }: { userId:string, initial
     if (next==='activity') {
       setActivity([])
       setTransfers([])
+      setWalletTransfers(undefined)
       setTotalSent(0n)
       setActivityLoaded(false)
       void run(async () => {
         const dest = data?.destinations.find(d => d.id === id)
-        if (dest?.kind === 'beneficiary') {
+        if(accountingMode==='wallet'){
+          if(dest?.kind==='beneficiary'){
+            const report=await walletRequest(userId,'wallet-beneficiaries') as BeneficiaryReport
+            const match=report.beneficiaries.find(d=>d.id===id)
+            if(!match)throw Error('Beneficiary activity unavailable')
+            setWalletTransfers(match);setTotalSent(BigInt(match.settledKobo))
+          }else{
+            const report=await walletRequest(userId,'wallet-savings') as SavingsView
+            const match=report.destinations.find(d=>d.id===id)
+            if(!match)throw Error('Savings activity unavailable')
+            setActivity(match.recent.map(e=>({posted_at:e.postedAt,credit:'wallet',amount_kobo:Number(e.amountKobo)})))
+          }
+        } else if (dest?.kind === 'beneficiary') {
           const [history, totals] = await Promise.all([
             db().from('allocations').select('id,created_at,requested,state')
               .eq('destination_id',id).eq('user_id',userId).eq('kind','beneficiary')
@@ -137,7 +163,7 @@ export function Finance({ userId, initial, showRules }: { userId:string, initial
       void run(async () => setBanks((await bankRequest({action:'banks'})).banks))
   }
   async function saved(nextId?:string) {
-    const fresh = await readData(userId)
+    const fresh = await readData(userId,accountingMode)
     setData(fresh)
     open(nextId ? 'rule' : undefined,nextId)
   }
@@ -217,6 +243,7 @@ export function Finance({ userId, initial, showRules }: { userId:string, initial
         onClick={() => open(isRule ? 'rule' : page)}>+ {isRule ? 'New rule' : page==='wallet' ? 'New wallet' : 'Add beneficiary'}</button>
     </div>
     {!modal && issue}
+    {accountingMode==='wallet'&&<p>Planning changes do not move funds. Active beneficiary rules hold automatic allocation until transfer fee policy is verified.</p>}
     {isRule ? <>
       <form className="income" onSubmit={e => {
         e.preventDefault()
@@ -286,7 +313,7 @@ export function Finance({ userId, initial, showRules }: { userId:string, initial
           <button type="button" disabled={busy} onClick={() => open('rule',selected)}>{rule ? 'Edit linked rule' : 'Create rule'}</button>
           <h3>Recent activity (up to 25 records)</h3>
           {busy ? <p>Loading…</p> : !activityLoaded ? null : destination?.kind === 'beneficiary' ?
-            transfers.length ? transfers.map(a => <p key={a.id}>{new Date(a.created_at).toLocaleDateString('en-NG')} · {money(BigInt(a.requested))} · {a.state}</p>) : <p>No transfer attempts yet.</p>
+            accountingMode==='wallet' ? (walletTransfers?.recent.length?walletTransfers.recent.map(a=><p key={a.id}>{a.claimedAt?new Date(a.claimedAt).toLocaleDateString('en-NG'):'Not claimed'} · {money(BigInt(a.principalKobo))} · {a.state}</p>):<p>No recorded payout operations.</p>) : transfers.length ? transfers.map(a => <p key={a.id}>{new Date(a.created_at).toLocaleDateString('en-NG')} · {money(BigInt(a.requested))} · {a.state}</p>) : <p>No transfer attempts yet.</p>
             : activity.length ? activity.map((a,i) => <p key={i}>{new Date(a.posted_at).toLocaleDateString('en-NG')} · {a.credit==='wallet' ? '+' : '−'}{money(a.amount_kobo)}</p>) : <p>No posted movements yet.</p>}
         </> : editing ? <>
           <label>Name<input name="name" required maxLength={64} defaultValue={destination?.name}/></label>
