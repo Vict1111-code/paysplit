@@ -71,7 +71,7 @@ function Dialog({ close, children, busy }: { close:()=>void, children:React.Reac
   </dialog>
 }
 
-export function Finance({ userId, initial, showRules, accountingMode='legacy' }: { userId:string, initial:Page, showRules:()=>void,accountingMode?:'legacy'|'wallet' }) {
+export function Finance({ userId, initial, showRules, accountingMode='legacy',setup=false }: { userId:string, initial:Page, showRules:()=>void,accountingMode?:'legacy'|'wallet',setup?:boolean }) {
   const [page,setPage] = useState(initial)
   const [data,setData] = useState<Data>()
   const [modal,setModal] = useState<Modal>()
@@ -245,7 +245,7 @@ export function Finance({ userId, initial, showRules, accountingMode='legacy' }:
     {!modal && issue}
     {accountingMode==='wallet'&&<p>Planning changes do not move funds. Active beneficiary rules hold automatic allocation until transfer fee policy is verified.</p>}
     {isRule ? <>
-      <form className="income" onSubmit={e => {
+      {!setup&&<form className="income" onSubmit={e => {
         e.preventDefault()
         const input = new FormData(e.currentTarget).get('salary')
         void run(async () => {
@@ -258,7 +258,7 @@ export function Finance({ userId, initial, showRules, accountingMode='legacy' }:
         <label>Expected salary (₦)<input name="salary" inputMode="decimal" required defaultValue={salary ? salary/100 : ''}/></label>
         <button disabled={busy}>Save estimate</button>
         {preview && <span>Estimated remainder <strong>{money(preview.remaining)}</strong></span>}
-      </form>
+      </form>}
       {!salary && <p>Save your expected salary to preview and activate rules. You can save drafts at any time.</p>}
       {!available.length && <p>Add another destination to create a new rule. Each destination has one rule.</p>}
       <div className="tabs">{['all','active','paused','draft'].map(f =>
@@ -274,7 +274,7 @@ export function Finance({ userId, initial, showRules, accountingMode='legacy' }:
           <button disabled={busy} onClick={() => open('delete rule',r.destination_id)}>Delete</button>
         </article>)}
     </> : <>
-      <div className="tabs">{(['wallet','beneficiary'] as Kind[]).map(k =>
+      <div className="tabs">{!setup&&(['wallet','beneficiary'] as Kind[]).map(k =>
         <button key={k} aria-pressed={page===k} onClick={() => {setPage(k); setSearch('')}}>
           {k==='wallet' ? 'Wallets' : 'Beneficiaries'}</button>)}
         <input type="search" aria-label="Search destinations" placeholder="Search by name" value={search} onChange={e => setSearch(e.target.value)}/>
@@ -289,7 +289,7 @@ export function Finance({ userId, initial, showRules, accountingMode='legacy' }:
             {d.target_kobo && <><progress value={Number(balance)} max={d.target_kobo} aria-label="Savings progress"/>Target {money(d.target_kobo)}</>}
           </> : <div>{d.bank} · ••••{d.account_number?.slice(-4)}<br/>{d.account_name}</div>}
           <p>{d.note}</p>
-          <button onClick={() => open('rule',d.id)}>{linked ? 'Edit rule · '+value(linked) : '+ Create rule'}</button>
+          {!setup&&<button onClick={() => open('rule',d.id)}>{linked ? 'Edit rule · '+value(linked) : '+ Create rule'}</button>}
            <div><button disabled={busy} onClick={() => open('activity',d.id)}>Activity</button>
             <button onClick={() => open(d.kind,d.id)}>Edit</button>
             <button onClick={() => open('remove destination',d.id)}>Remove</button></div>
@@ -332,7 +332,7 @@ export function Finance({ userId, initial, showRules, accountingMode='legacy' }:
           <label>{modal==='wallet' ? 'Description' : 'Narration'} (optional)<input name="note" maxLength={160} defaultValue={destination?.note}/></label>
           {needsLookup ? <button className="button" value="resolve">Verify account</button> : <>
             <button className="button" value="save">Save</button>
-            {!rule && <button value="next">Save and create split rule</button>}
+            {!setup&&!rule && <button value="next">Save and create split rule</button>}
           </>}
         </> : modal==='rule' ? <>
           <div hidden={!!review}>
