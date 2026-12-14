@@ -2,7 +2,7 @@
 // No network, production credentials, actual Supabase endpoint, or browser.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {walletAdminOperation} from '../../server/wallet-admin.ts'
+import {createAdminHandler} from '../../server/admin-http.ts'
 import {submitReviewedWalletFunding,walletFundingPort} from '../../server/wallet-funding.ts'
 import {recoverClaimedFunding,directRecoveryPort} from '../../server/wallet-direct-recovery.ts'
 import {matchDirectWalletCredit} from '../../server/hepaid-wallet.ts'
@@ -48,7 +48,21 @@ const db={
 const old={...process.env}
 Object.assign(process.env,env)
 try{
- const admin=(op,payload={},a=actor,s=session)=>walletAdminOperation(db,a,s,op,owner,payload)
+ // Real HTTP Request/Response handler with a simulated token verifier.
+ const token=(a,s)=>'fixture.'+Buffer.from(JSON.stringify({sub:a,session_id:s})).toString('base64url')+'.fixture'
+ const accepted=new Map([[token(actor,session),actor],[token(owner,session),owner],[token(actor,id(99)),actor]])
+ const handler=createAdminHandler({
+  env:()=>({...env,VITE_SUPABASE_URL:'https://fixture.invalid',SUPABASE_SECRET_KEY:'fixture'}),
+  client:()=>({...db,auth:{async getUser(t){const a=accepted.get(t);return {data:{user:a?{id:a,email_confirmed_at:'verified'}:null},error:a?null:Error('invalid token')}}}}),
+  async checkPayin(){throw Error('Legacy provider action forbidden')},
+  async syncAccount(){throw Error('Legacy sync forbidden')}
+ })
+ const admin=async(op,payload={},a=actor,s=session)=>{
+  const response=await handler.fetch(new Request('https://fixture.invalid/api/admin',{method:'POST',
+   headers:{Authorization:'Bearer '+token(a,s),'Content-Type':'application/json'},body:JSON.stringify({operation:op,target:owner,payload})}))
+  assert.equal(response.headers.get('cache-control'),'private, no-store')
+  return {status:response.status,body:await response.json()}
+ }
  assert.equal((await admin('wallet_review',{},owner,session)).status,403)
  assert.equal((await admin('wallet_review',{},actor,id(99))).status,403)
  const view=(await admin('wallet_review')).body

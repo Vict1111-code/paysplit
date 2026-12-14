@@ -1,0 +1,67 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createAdminHandler} from '../server/admin-http.ts'
+const id=n=>'ad000000-0000-4000-8000-'+String(n).padStart(12,'0')
+const actor=id(1),session=id(2),owner=id(3),wallet=id(4),requestId=id(5)
+const env={VITE_SUPABASE_URL:'https://fixture.invalid',SUPABASE_SECRET_KEY:'fixture',PAYSPLIT_WALLET_ADMIN:'true',PAYSPLIT_ACCOUNTING_FENCE:'true'}
+const token=(claims={sub:actor,session_id:session})=>'fixture.'+Buffer.from(JSON.stringify(claims)).toString('base64url')+'.fixture'
+function fixture(overrides={}){
+ const calls=[]
+ const handler=createAdminHandler({
+  env:()=>({...env,...overrides.env}),
+  client:()=>({auth:{async getUser(t){calls.push(['auth',t]);return overrides.auth??{data:{user:{id:actor,email_confirmed_at:'yes'}},error:null}}},
+   async rpc(name,args){calls.push([name,args]);return overrides.rpc??{data:{state:'review_only',customer:owner,funding_enabled:false},error:null}}}),
+  async checkPayin(){throw Error('Provider submission forbidden')},async syncAccount(){throw Error('Sync forbidden')}
+ })
+ const send=async({method='POST',bearer=token(),body={operation:'wallet_review',target:owner}}={})=>{
+  const headers={'Content-Type':'application/json'}
+  if(bearer!==null)headers.Authorization='Bearer '+bearer
+  const r=await handler.fetch(new Request('https://fixture.invalid/api/admin',{method,headers,...(method==='GET'?{}:{body:typeof body==='string'?body:JSON.stringify(body)})}))
+  assert.equal(r.headers.get('cache-control'),'private, no-store')
+  return {status:r.status,body:await r.json()}
+ }
+ return {calls,send}
+}
+test('method, missing token, rejected token and unverified email do not reach RPC',async()=>{
+ const f=fixture()
+ assert.equal((await f.send({method:'GET'})).status,405)
+ assert.equal((await f.send({bearer:null})).status,401)
+ assert.equal(f.calls.length,0)
+ for(const auth of [{data:{user:null},error:Error('denied')},{data:{user:{id:actor,email_confirmed_at:null}},error:null}]){
+  const bad=fixture({auth});assert.equal((await bad.send()).status,401);assert.equal(bad.calls.length,1)
+ }
+})
+test('verified token claims must identify the same actor and UUID session',async()=>{
+ const f=fixture()
+ for(const bearer of ['broken',token({sub:id(9),session_id:session}),token({sub:actor}),token({sub:actor,session_id:'bad'})])
+  assert.equal((await f.send({bearer})).status,401)
+ assert.ok(f.calls.every(([name])=>name==='auth'))
+})
+test('malformed JSON, invalid payload, unknown operation and wallet submit rejected',async()=>{
+ const f=fixture()
+ for(const body of ['{',null,[],{operation:'wallet_review',target:'invalid'},{operation:'wallet_review',target:owner,payload:null},{operation:'wallet_submit',target:owner},{operation:'wallet_prepare',target:owner,payload:{amount:1.1}}])
+  assert.equal((await f.send({body})).status,400)
+ assert.ok(f.calls.every(([name])=>name==='auth'))
+})
+test('actor/session taken only from verified identity; disabled wallet admin never calls RPC',async()=>{
+ const f=fixture()
+ assert.equal((await f.send({body:{operation:'wallet_review',target:owner,actor_id:id(9),session_key:id(9),payload:{actor_id:id(9)}}})).status,200)
+ assert.deepEqual(f.calls[1],['review_wallet_funding',{actor_id:actor,session_key:session,owner_id:owner}])
+ const d=fixture({env:{PAYSPLIT_WALLET_ADMIN:'false'}})
+ assert.deepEqual(await d.send(),{status:200,body:{state:'disabled'}})
+ assert.equal(d.calls.length,1)
+})
+test('database denial and conflict mapped to HTTP; no raw errors disclosed',async()=>{
+ const denied=fixture({rpc:{data:{state:'denied'},error:null}})
+ assert.equal((await denied.send()).status,403)
+ const conflict=fixture({rpc:{data:{state:'review_changed'},error:null}})
+ const body={operation:'wallet_prepare',target:owner,payload:{id:requestId,wallet,revision:'a'.repeat(64),amount:10000}}
+ assert.equal((await conflict.send({body})).status,409)
+ const error=fixture({rpc:{data:null,error:{message:'private error'}}})
+ assert.deepEqual(await error.send(),{status:503,body:{}})
+})
+test('legacy overview remains routed through existing admin RPC',async()=>{
+ const f=fixture({rpc:{data:{customers:[]},error:null}})
+ assert.deepEqual(await f.send({body:{operation:'overview'}}),{status:200,body:{customers:[]}})
+ assert.equal(f.calls[1][0],'admin_console')
+})
