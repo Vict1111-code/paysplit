@@ -1,7 +1,7 @@
 export type WalletAdminRule={id:string,name:string,destination:string,kind:'fixed'|'percentage',destination_kind:'wallet'|'beneficiary',amount:number,priority:number}
 export type WalletAdminReview={state:'review_only',customer:string,wallet_id:string,wallet_reference:string,review_revision:string,
- banks:{bank:string,bank_code:string,suffix:string}[],funding_enabled:false,
- funding_request:null|{id:string,amount:number,state:'ready'|'submitting'|'confirmed',posted:boolean,can_cancel:boolean},rules:WalletAdminRule[]}
+ banks:{bank:string,bank_code:string,suffix:string}[],funding_enabled:false,funding_cycle:string,
+ funding_request:null|{id:string,amount:number,state:'ready'|'submitting'|'confirmed',posted:boolean,can_cancel:boolean,cycle:string},rules:WalletAdminRule[]}
 export type WalletAdminView=WalletAdminReview|{state:'disabled'|'held'}
 export type WalletPrepare={id:string,wallet:string,revision:string,amount:number}
 export type WalletCancellationReason='stale_review'|'admin_withdrawal'

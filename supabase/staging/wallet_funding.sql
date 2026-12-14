@@ -12,7 +12,9 @@ create table public.wallet_salary_funding (
  state text not null default 'ready' check(state in ('ready','submitting','confirmed','cancelled')),
  provider_payment uuid unique,
  provider_paid_at timestamptz,
+ funding_cycle date not null default (date_trunc('month',clock_timestamp() at time zone 'Africa/Lagos')::date),
  created_at timestamptz not null default clock_timestamp(),
+ check(extract(day from funding_cycle)=1),
  claimed_at timestamptz,
  cancelled_at timestamptz,
  cancelled_by uuid references auth.users(id),
@@ -23,8 +25,9 @@ create table public.wallet_salary_funding (
  or (state='submitting' and claimed_at is not null and provider_payment is null and provider_paid_at is null)
  or (state='confirmed' and claimed_at is not null and provider_payment is not null and provider_paid_at is not null))
 );
--- Until a later atomic ingestion transition exists, confirmed also blocks new pay-ins.
-create unique index wallet_funding_unresolved on public.wallet_salary_funding(customer) where state<>'cancelled';
+-- One noncancelled request per Lagos month, plus one live claim across months.
+create unique index wallet_funding_cycle on public.wallet_salary_funding(customer,funding_cycle) where state<>'cancelled';
+create unique index wallet_funding_unresolved on public.wallet_salary_funding(customer) where state in ('ready','submitting');
 alter table public.wallet_salary_funding enable row level security;
 revoke all on public.wallet_salary_funding from public,anon,authenticated,service_role;
 grant select,insert on public.wallet_salary_funding to service_role;
