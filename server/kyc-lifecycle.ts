@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { ProviderError, reserve, type Config, type Method, type Result } from './providers.ts'
+import { ProviderError, reserve, type Config, type Method, type Result } from './providers.js'
 
 export type Row = {
   user_id: string; provider_ref: string; method: Method
