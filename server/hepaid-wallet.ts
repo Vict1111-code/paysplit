@@ -18,15 +18,15 @@ function validId(v: unknown): v is string {
   return typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)
 }
 export class WalletProviderError extends Error {
-  readonly stage: 'wallet_read' | 'wallet_credit'
+  readonly stage: 'wallet_read' | 'wallet_credit' | 'wallet_provision'
   readonly httpStatus?: number
-  constructor(stage: 'wallet_read' | 'wallet_credit', httpStatus?: number) {
-    super(stage === 'wallet_credit' ? 'Credit outcome unconfirmed; reconcile original reference' : 'Wallet unavailable')
+  constructor(stage: 'wallet_read' | 'wallet_credit' | 'wallet_provision', httpStatus?: number) {
+    super(stage === 'wallet_credit' ? 'Credit outcome unconfirmed; reconcile original reference' : stage === 'wallet_provision' ? 'Wallet provisioning unconfirmed; reconcile original reference' : 'Wallet unavailable')
     this.stage = stage
     this.httpStatus = httpStatus
   }
 }
-async function call(key: string, path: string, stage: 'wallet_read' | 'wallet_credit', body?: object, idem?: string): Promise<unknown> {
+async function call(key: string, path: string, stage: 'wallet_read' | 'wallet_credit' | 'wallet_provision', body?: object, idem?: string): Promise<unknown> {
   testKey(key)
   try {
     const headers: Record<string,string> = { Authorization: 'Bearer '+key, 'Content-Type':'application/json' }
@@ -86,4 +86,52 @@ export async function creditWallet(key: string, target: WalletTarget, request: W
   const data = await call(key,'/wallets/'+encodeURIComponent(target.reference)+'/credits','wallet_credit',
     {reference:request.reference,amount:request.amount,narration:request.narration},request.reference)
   return parseWalletCredit(data,target,request)
+}
+
+export type WalletIdentity = { method:'bvn'|'nin', number:string, name:string }
+export type WalletOwner = { customerId:string, email:string }
+function walletReference(owner:WalletOwner) {
+  if (!validId(owner.customerId) || typeof owner.email!=='string' ||
+      !/^[^@\s]+@[^@\s]+$/.test(owner.email) || owner.email.length>254)
+    throw Error('Invalid wallet owner')
+  return 'salary_wallet_'+owner.customerId
+}
+export function parseProvisionedWallet(data:unknown,owner:WalletOwner,method:WalletIdentity['method']) {
+  const ref=walletReference(owner)
+  if (!object(data) || !validId(data.id)) throw new WalletProviderError('wallet_provision')
+  const target={id:data.id,reference:ref,customerId:owner.customerId}
+  const balances=parseWallet(data,target)
+  // Staging is not migration: an existing funded wallet requires separate reconciliation.
+  if (balances.available!==0 || balances.inTransit!==0 || !object(data.fundingAccount) ||
+      data.fundingAccount.identityType !== (method==='bvn'?'Bvn':'Nin') ||
+      !Array.isArray(data.fundingAccount.accounts) || !data.fundingAccount.accounts.length)
+    throw new WalletProviderError('wallet_provision')
+  const accounts=data.fundingAccount.accounts.map((bank:unknown)=>{
+    if (!object(bank) || typeof bank.bankCode!=='string' || !bank.bankCode.trim() ||
+        typeof bank.bankName!=='string' || !bank.bankName.trim() ||
+        typeof bank.accountNumber!=='string' || !/^\d{10}$/.test(bank.accountNumber) ||
+        typeof bank.accountName!=='string' || !bank.accountName.trim())
+      throw new WalletProviderError('wallet_provision')
+    return {bank_code:bank.bankCode,bank:bank.bankName,account_number:bank.accountNumber,account_name:bank.accountName}
+  })
+  if (new Set(accounts.map(a=>a.bank_code+':'+a.account_number)).size!==accounts.length)
+    throw new WalletProviderError('wallet_provision')
+  // A funding-account UUID is not part of the documented wallet response.
+  // Keep the provider wallet ID, reference and bank coordinates separately.
+  return {wallet_id:target.id,wallet_reference:ref,customer_id:owner.customerId,accounts}
+}
+// Server-only: identity must come from an authoritative KYC result for owner.
+// Do not log or persist raw identity numbers. No phone: no HePaid app linking.
+export async function provisionWallet(key:string,owner:WalletOwner,identity:WalletIdentity) {
+  testKey(key)
+  const ref=walletReference(owner)
+  if (!['bvn','nin'].includes(identity.method) || typeof identity.number!=='string' ||
+      !/^\d{11}$/.test(identity.number) || typeof identity.name!=='string' ||
+      !identity.name.trim() || identity.name.length>200) throw Error('Invalid verified identity')
+  const data=await call(key,'/wallets','wallet_provision',{
+    reference:ref,currency:'NGN',
+    customer:{externalId:owner.customerId,email:owner.email,name:identity.name},
+    identity:{type:identity.method==='bvn'?'Bvn':'Nin',number:identity.number}
+  },ref)
+  return parseProvisionedWallet(data,owner,identity.method)
 }
