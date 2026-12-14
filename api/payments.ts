@@ -1,3 +1,4 @@
+import {recoverSignedWalletCredit,recoverSignedWalletPayout,recoverOwnWalletOperation} from '../server/wallet-recovery-routes.js'
 import { accountingMode, customerAccountingSummary, modeFenceEnabled, requireLegacyAccounting } from '../server/accounting-mode.js'
 import { syncAccount, syncAccounts } from '../server/credits.js'
 import { createClient } from '@supabase/supabase-js'
@@ -43,15 +44,18 @@ export default {
           if (result.error) return reply(503)
           await dispatch(db,args.payment)
         } else if(event.type==='wallet.credited') {
-          // Wallet ingest is not active yet; do not acknowledge as processed.
-          return reply(503)
+          await recoverSignedWalletCredit(db,event)
+          return reply(200)
         } else if (['transfer.succeeded','transfer.failed','transfer.reversed'].includes(event.type)) {
           const ref = event.data?.reference
           if (typeof ref==='string' && /^admin_[a-f0-9-]{36}$/.test(ref)) {
             await checkPayin(db,ref.slice(6),key)
             return reply(200)
           }
-          if (typeof ref==='string' && /^wallet_payout_[a-f0-9-]{36}$/.test(ref)) return reply(503)
+          if (typeof ref==='string' && /^wallet_payout_[a-f0-9-]{36}$/.test(ref)) {
+            await recoverSignedWalletPayout(db,ref.slice('wallet_payout_'.length))
+            return reply(200)
+          }
           if (typeof ref!=='string' || !/^ps_[a-f0-9-]{36}$/.test(ref)) return reply(200)
           // Reconcile against provider state, including out-of-order reversal notices.
           await payout(db,ref.slice(3),key)
@@ -64,7 +68,13 @@ export default {
       if (error || !user?.email_confirmed_at) return reply(401)
       const body = await req.json()
       if(body.action==='accounting') return reply(200,await customerAccountingSummary(db,user.id))
-      if(await accountingMode(db,user.id)!=='legacy') return reply(409,{code:'ACCOUNTING_MODE_HELD'})
+      const mode=await accountingMode(db,user.id)
+      if(body.action==='wallet-recover') {
+        if(mode!=='wallet') return reply(409,{code:'ACCOUNTING_MODE_HELD'})
+        const result=await recoverOwnWalletOperation(db,user.id,body)
+        return reply(result.state==='reconciliation_required'?202:200,result)
+      }
+      if(mode!=='legacy') return reply(409,{code:'ACCOUNTING_MODE_HELD'})
       if (body.action==='sync') {
         if (!key?.startsWith('hp_test_sk_')) return reply(503)
         const confirmed=await syncAccount(db,key,user.id)
