@@ -1,8 +1,10 @@
+import { accountingMode, requireLegacyAccounting } from './accounting-mode.js'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { listCredits } from './hepaid.js'
 import { dispatch } from './dispatch.js'
 
 export async function syncAccount(db:SupabaseClient,key:string,userId:string) {
+  await requireLegacyAccounting(db,userId)
   const account = await db.from('onboarding').select('account_id')
     .eq('user_id',userId).eq('state','active').maybeSingle()
   if (account.error || !account.data?.account_id) throw Error('Active account required')
@@ -34,7 +36,9 @@ export async function syncAccounts(db:SupabaseClient,key:string) {
     const {data,error}=await db.from('onboarding').select('user_id').eq('state','active')
       .order('user_id').range(offset,offset+9)
     if (error) throw error
-    const results=await Promise.allSettled(data.map(row=>syncAccount(db,key,row.user_id)))
+    const results=await Promise.allSettled(data.map(async row=>{
+      if(await accountingMode(db,row.user_id)==='legacy') await syncAccount(db,key,row.user_id)
+    }))
     failed+=results.filter(r=>r.status==='rejected').length
     if (data.length<10) return failed
   }

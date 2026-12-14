@@ -1,3 +1,4 @@
+import { accountingMode, customerAccountingSummary, modeFenceEnabled, requireLegacyAccounting } from '../server/accounting-mode.js'
 import { syncAccount, syncAccounts } from '../server/credits.js'
 import { createClient } from '@supabase/supabase-js'
 import { signed, credit } from '../server/hepaid.js'
@@ -33,15 +34,24 @@ export default {
         if (!event.id || event.mode!=='Test') return reply(400)
         if (event.type==='virtual_account.credited') {
           const args = credit(event.id,event.data)
+          if(modeFenceEnabled()){
+            const owner=await db.from('onboarding').select('user_id').eq('account_id',args.account).maybeSingle()
+            if(owner.error||!owner.data) return reply(503)
+            await requireLegacyAccounting(db,owner.data.user_id)
+          }
           const result = await db.rpc('receive_salary',args)
           if (result.error) return reply(503)
           await dispatch(db,args.payment)
+        } else if(event.type==='wallet.credited') {
+          // Wallet ingest is not active yet; do not acknowledge as processed.
+          return reply(503)
         } else if (['transfer.succeeded','transfer.failed','transfer.reversed'].includes(event.type)) {
           const ref = event.data?.reference
           if (typeof ref==='string' && /^admin_[a-f0-9-]{36}$/.test(ref)) {
             await checkPayin(db,ref.slice(6),key)
             return reply(200)
           }
+          if (typeof ref==='string' && /^wallet_payout_[a-f0-9-]{36}$/.test(ref)) return reply(503)
           if (typeof ref!=='string' || !/^ps_[a-f0-9-]{36}$/.test(ref)) return reply(200)
           // Reconcile against provider state, including out-of-order reversal notices.
           await payout(db,ref.slice(3),key)
@@ -53,6 +63,8 @@ export default {
       const {data:{user},error} = await db.auth.getUser(auth.slice(7))
       if (error || !user?.email_confirmed_at) return reply(401)
       const body = await req.json()
+      if(body.action==='accounting') return reply(200,await customerAccountingSummary(db,user.id))
+      if(await accountingMode(db,user.id)!=='legacy') return reply(409,{code:'ACCOUNTING_MODE_HELD'})
       if (body.action==='sync') {
         if (!key?.startsWith('hp_test_sk_')) return reply(503)
         const confirmed=await syncAccount(db,key,user.id)
