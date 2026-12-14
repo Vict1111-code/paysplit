@@ -1,0 +1,103 @@
+// CI-only cross-layer acceptance. Real PostgreSQL RPCs; simulated provider.
+// No network, production credentials, actual Supabase endpoint, or browser.
+import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
+import {walletAdminOperation} from '../../server/wallet-admin.ts'
+import {submitReviewedWalletFunding,walletFundingPort} from '../../server/wallet-funding.ts'
+import {recoverClaimedFunding,directRecoveryPort} from '../../server/wallet-direct-recovery.ts'
+import {matchDirectWalletCredit} from '../../server/hepaid-wallet.ts'
+import {allocateVerifiedSavings,savingsAllocationPort} from '../../server/wallet-savings-allocation.ts'
+
+assert.equal(process.env.CI,'true','CI only')
+assert.equal(process.env.PAYSPLIT_ISOLATED_LIFECYCLE,'true','Explicit isolated test flag required')
+assert.equal(process.env.PGDATABASE,'paysplit_ci')
+assert.equal(process.env.PGHOST,'127.0.0.1')
+globalThis.fetch=async()=>{throw Error('Network requests forbidden in lifecycle test')}
+const id=n=>'af000000-0000-4000-8000-'+String(n).padStart(12,'0')
+const owner=id(1),actor=id(2),other=id(3),session=id(4),otherSession=id(5),wallet=id(6),requestId=id(8),payment=id(9),movementId=id(10)
+const target={id:wallet,customerId:owner,reference:'salary_wallet_'+owner}
+const product={productId:id(11),organizationId:id(12)}
+const env={PAYSPLIT_WALLET_ADMIN:'true',PAYSPLIT_ACCOUNTING_FENCE:'true',PAYSPLIT_WALLET_RECOVERY:'true',PAYSPLIT_WALLET_FUNDING:'true',PAYSPLIT_WALLET_AUTO_SAVINGS:'true',HEPAID_SECRET_KEY:'hp_test_sk_fixture',HEPAID_PRODUCT_ID:product.productId,HEPAID_ORGANIZATION_ID:product.organizationId}
+const sql=statement=>execFileSync('psql',['-X','-qAt','-v','ON_ERROR_STOP=1','-c',statement],{encoding:'utf8'}).trim()
+const literal=v=>v===null?'NULL':typeof v==='number'&&Number.isSafeInteger(v)?String(v):"'"+(typeof v==='string'?v:JSON.stringify(v)).replaceAll("'","''")+"'"
+const roleSql=statement=>sql('set role service_role; '+statement)
+assert.equal(sql('select current_database()'),'paysplit_ci')
+execFileSync('psql',['-X','-qAt','-v','ON_ERROR_STOP=1','-f','supabase/tests/wallet_lifecycle_fixture.sql'],{stdio:'ignore'})
+const allowed=new Set(['review_wallet_funding','prepare_reviewed_wallet_funding','claim_reviewed_wallet_funding','confirm_wallet_funding','recover_and_post_wallet_credit','wallet_savings_allocation_snapshot','allocate_reconciled_wallet_savings'])
+const db={
+ async rpc(name,args){
+  assert.ok(allowed.has(name))
+  assert.ok(Object.keys(args).every(k=>/^[a-z_]+$/.test(k)))
+  const inputs=Object.entries(args).map(([k,v])=>k+'=>'+literal(v)).join(',')
+  try{
+   const raw=roleSql('select coalesce(to_jsonb(public.'+name+'('+inputs+'))::text,\'null\')')
+   return {data:JSON.parse(raw),error:null}
+  }catch(e){throw Error('Fixture RPC failed: '+name,{cause:e})}
+ },
+ from(table){
+  assert.equal(table,'wallet_salary_funding')
+  return {select(columns){
+   assert.equal(columns,'id,customer,wallet_id,wallet_reference,reference,amount,narration,state,provider_payment')
+   return {eq(key,value){assert.equal(key,'id');assert.equal(value,requestId);return {async maybeSingle(){
+    const raw=roleSql('select row_to_json(f)::text from (select '+columns+' from public.wallet_salary_funding where id='+literal(requestId)+') f')
+    return {data:raw?JSON.parse(raw):null,error:null}
+   }}}}
+  }}
+ }
+}
+const old={...process.env}
+Object.assign(process.env,env)
+try{
+ const admin=(op,payload={},a=actor,s=session)=>walletAdminOperation(db,a,s,op,owner,payload)
+ assert.equal((await admin('wallet_review',{},owner,session)).status,403)
+ assert.equal((await admin('wallet_review',{},actor,id(99))).status,403)
+ const view=(await admin('wallet_review')).body
+ assert.equal(view.state,'review_only')
+ assert.equal(view.customer,owner)
+ assert.equal(view.banks[0].suffix,'0091')
+ assert.equal(view.funding_request,null)
+ const draft={id:requestId,wallet,revision:view.review_revision,amount:100000}
+ assert.equal((await admin('wallet_prepare',{...draft,revision:'0'.repeat(64)})).status,409)
+ assert.equal((await admin('wallet_prepare',draft)).body.state,'ready')
+ assert.equal((await admin('wallet_prepare',draft)).body.replay,true)
+ assert.equal((await admin('wallet_prepare',{...draft,amount:100001})).status,409)
+ assert.equal((await admin('wallet_review')).body.funding_request.state,'ready')
+ let providerWrites=0
+ const paid=new Date().toISOString()
+ const receipt={payment,reference:'salary_credit_'+requestId,wallet:target.reference,amount_kobo:100000,paid}
+ const movement={id:movementId,type:'Credit',reference:receipt.reference,amount:100000,fee:0,balanceAfter:100000,createdAt:paid}
+ const provider={async verify(){return product},async credit(key,t,r){
+  assert.equal(key,env.HEPAID_SECRET_KEY);assert.deepEqual(t,target);assert.equal(r.reference,receipt.reference);assert.equal(r.amount,100000)
+  providerWrites++
+  throw Error('Simulated provider applied credit but response was lost')
+ }}
+ assert.equal((await submitReviewedWalletFunding(walletFundingPort(db,other,otherSession,requestId),requestId,env,provider)).state,'not_claimed')
+ assert.equal(providerWrites,0)
+ assert.equal((await submitReviewedWalletFunding(walletFundingPort(db,actor,session,requestId),requestId,env,provider)).state,'unconfirmed')
+ assert.equal((await submitReviewedWalletFunding(walletFundingPort(db,actor,session,requestId),requestId,env,provider)).state,'not_claimed')
+ assert.equal(providerWrites,1)
+ assert.equal((await admin('wallet_review')).body.funding_request.state,'submitting')
+ assert.equal(roleSql('select count(*) from public.wallet_candidate_journal where user_id='+literal(owner)),'0')
+ const recovery={async verify(){return product},async recover(){return receipt},async movements(){return [movement]},match:matchDirectWalletCredit}
+ const port=directRecoveryPort(db,requestId)
+ assert.equal((await recoverClaimedFunding(port,env.HEPAID_SECRET_KEY,product,{...recovery,async movements(){return []}})).state,'reconciliation_required')
+ assert.equal((await admin('wallet_review')).body.funding_request.posted,false)
+ assert.equal((await recoverClaimedFunding(port,env.HEPAID_SECRET_KEY,product,recovery)).state,'posted')
+ assert.equal((await recoverClaimedFunding(port,env.HEPAID_SECRET_KEY,product,recovery)).state,'posted')
+ const posted=(await admin('wallet_review')).body.funding_request
+ assert.equal(posted.state,'confirmed');assert.equal(posted.posted,true)
+ const reads={async verify(){return product},async balance(){return {available:100000,inTransit:0}},async movements(){return [movement]}}
+ const allocation=savingsAllocationPort(db,owner)
+ assert.equal((await allocateVerifiedSavings(allocation,target,env,{...reads,async movements(){return []}})).state,'held')
+ assert.equal((await allocateVerifiedSavings(allocation,target,env,reads)).state,'executed')
+ assert.equal((await allocateVerifiedSavings(allocation,target,env,reads)).state,'already_allocated')
+ const summary=JSON.parse(roleSql('select public.accounting_balance_summary('+literal(owner)+')::text'))
+ assert.deepEqual({salary:summary.salary_kobo,savings:summary.savings_kobo,reserved:summary.reserved_kobo,spendable:summary.spendable_kobo},{salary:'75000',savings:'25000',reserved:'0',spendable:'75000'})
+ assert.equal(roleSql('select count(*) from public.wallet_candidate_journal where user_id='+literal(owner)),'2')
+ assert.equal(roleSql('select count(*) from public.wallet_split_runs where user_id='+literal(owner)),'1')
+ assert.equal(roleSql('select count(*) from public.wallet_payout_reservations where user_id='+literal(owner)),'0')
+ assert.equal(providerWrites,1)
+ console.log('Integrated lifecycle passed: admin review, immutable preparation, single claim, ambiguous response, recovery, one savings allocation, exact balances')
+}finally{
+ for(const k of Object.keys(env)){if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k]}
+}
