@@ -1,10 +1,10 @@
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {walletAdminInput,walletAdminEnabled} from '../shared/wallet-admin.ts'
 // Called only after the bearer token is verified. RPCs recheck the admin session.
-export async function walletAdminOperation(db:SupabaseClient,actor:string,session:string,operation:unknown,target:unknown,payload:unknown){
+export async function walletAdminOperation(db:SupabaseClient,actor:string,session:string,operation:unknown,target:unknown,payload:unknown,env:Record<string,string|undefined>=process.env){
  let input:ReturnType<typeof walletAdminInput>
  try{input=walletAdminInput(operation,target,payload)}catch{return {status:400,body:{state:'invalid'}}}
- if(!walletAdminEnabled(process.env))return {status:200,body:{state:'disabled'}}
+ if(!walletAdminEnabled(env))return {status:200,body:{state:'disabled'}}
  const args={actor_id:actor,session_key:session,owner_id:input.owner}
  if(input.operation==='wallet_review'){
   const r=await db.rpc('review_wallet_funding',args)
