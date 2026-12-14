@@ -18,15 +18,15 @@ function validId(v: unknown): v is string {
   return typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)
 }
 export class WalletProviderError extends Error {
-  readonly stage: 'wallet_read' | 'wallet_credit' | 'wallet_provision'
+  readonly stage: 'wallet_read' | 'wallet_credit' | 'wallet_provision' | 'wallet_payout' | 'recipient_read'
   readonly httpStatus?: number
-  constructor(stage: 'wallet_read' | 'wallet_credit' | 'wallet_provision', httpStatus?: number) {
-    super(stage === 'wallet_credit' ? 'Credit outcome unconfirmed; reconcile original reference' : stage === 'wallet_provision' ? 'Wallet provisioning unconfirmed; reconcile original reference' : 'Wallet unavailable')
+  constructor(stage: 'wallet_read' | 'wallet_credit' | 'wallet_provision' | 'wallet_payout' | 'recipient_read', httpStatus?: number) {
+    super(stage === 'wallet_credit' ? 'Credit outcome unconfirmed; reconcile original reference' : stage === 'wallet_provision' ? 'Wallet provisioning unconfirmed; reconcile original reference' : stage === 'wallet_payout' ? 'Payout outcome unconfirmed; reconcile original reference' : stage === 'recipient_read' ? 'Recipient unavailable' : 'Wallet unavailable')
     this.stage = stage
     this.httpStatus = httpStatus
   }
 }
-async function call(key: string, path: string, stage: 'wallet_read' | 'wallet_credit' | 'wallet_provision', body?: object, idem?: string): Promise<unknown> {
+async function call(key: string, path: string, stage: 'wallet_read' | 'wallet_credit' | 'wallet_provision' | 'wallet_payout' | 'recipient_read', body?: object, idem?: string): Promise<unknown> {
   testKey(key)
   try {
     const headers: Record<string,string> = { Authorization: 'Bearer '+key, 'Content-Type':'application/json' }
@@ -134,4 +134,66 @@ export async function provisionWallet(key:string,owner:WalletOwner,identity:Wall
     identity:{type:identity.method==='bvn'?'Bvn':'Nin',number:identity.number}
   },ref)
   return parseProvisionedWallet(data,owner,identity.method)
+}
+
+export type WalletPayoutRequest = {
+ reference:string, amount:number, narration:string, recipient:{bankCode:string,accountNumber:string,accountName:string},
+ reservedFee:number
+}
+function checkPayout(target:WalletTarget,request:WalletPayoutRequest) {
+ reference(request.reference)
+ reference(target.reference)
+ if(!validId(target.id)||!validId(target.customerId)||target.reference!=='salary_wallet_'+target.customerId||
+   !nonnegative(request.amount)||request.amount<100||request.amount>10000000000||
+   !nonnegative(request.reservedFee)||!Number.isSafeInteger(request.amount+request.reservedFee)||
+   typeof request.narration!=='string'||!request.narration.trim()||request.narration.length>100||
+   typeof request.recipient?.bankCode!=='string'||!request.recipient.bankCode.trim()||request.recipient.bankCode.length>20||
+   typeof request.recipient.accountNumber!=='string'||!/^\d{10}$/.test(request.recipient.accountNumber)||
+   typeof request.recipient.accountName!=='string'||!request.recipient.accountName.trim()||request.recipient.accountName.length>200)
+  throw Error('Invalid wallet payout request')
+}
+export function parseWalletPayout(data:unknown,target:WalletTarget,request:WalletPayoutRequest) {
+ checkPayout(target,request)
+ if(!object(data)||!validId(data.id)||data.reference!==request.reference||
+    data.sourceWallet!==target.reference||data.batchReference!==null||data.mode!=='Test'||data.currency!=='NGN'||
+    data.amount!==request.amount||!nonnegative(data.fee)||
+    !Number.isSafeInteger(request.amount+data.fee)||data.narration!==request.narration||
+    !object(data.recipient)||data.recipient.bankCode!==request.recipient.bankCode||
+    data.recipient.accountNumber!==request.recipient.accountNumber||data.recipient.accountName!==request.recipient.accountName||
+    typeof data.createdAt!=='string'||!Number.isFinite(Date.parse(data.createdAt)))
+  throw new WalletProviderError('wallet_payout')
+ const status=data.status
+ if(status!=='Pending'&&status!=='Processing'&&status!=='Succeeded'&&status!=='Failed'&&status!=='Reversed')
+  throw new WalletProviderError('wallet_payout')
+ // A fee above the local reservation is still real provider evidence. Return
+ // it as a reconciliation exception, not a fabricated failure or refund.
+ return {payment:data.id,reference:request.reference,sourceWallet:target.reference,
+  amount:request.amount,fee:data.fee,status,feeExceedsReservation:data.fee>request.reservedFee}
+}
+// reservedFee must come from a reviewed, authoritative fee policy and a
+// durable reservation. It is NOT a provider-side maximum-fee parameter.
+// Caller must claim the immutable operation exactly once before submission.
+// No automatic retries; an uncertain result must be reconciled by GET.
+export async function submitWalletPayout(key:string,target:WalletTarget,request:WalletPayoutRequest) {
+ testKey(key)
+ checkPayout(target,request)
+ const wallet=await readWallet(key,target)
+ if(wallet.available<request.amount+request.reservedFee) throw Error('Insufficient provider wallet balance')
+ const query=new URLSearchParams({currency:'NGN',bankCode:request.recipient.bankCode,accountNumber:request.recipient.accountNumber})
+ const recipient=await call(key,'/banks/resolve?'+query,'recipient_read')
+ if(!object(recipient)||recipient.bankCode!==request.recipient.bankCode||
+   recipient.accountNumber!==request.recipient.accountNumber||recipient.accountName!==request.recipient.accountName)
+  throw new WalletProviderError('recipient_read')
+ const data=await call(key,'/transfers','wallet_payout',{
+  reference:request.reference,amount:request.amount,currency:'NGN',narration:request.narration,
+  recipient:request.recipient,sourceWallet:target.reference
+ },request.reference)
+ return parseWalletPayout(data,target,request)
+}
+export async function reconcileWalletPayout(key:string,target:WalletTarget,request:WalletPayoutRequest) {
+ testKey(key)
+ checkPayout(target,request)
+ // Reconciliation must remain available even if the wallet later becomes
+ // linked or closed, so do not require a new active-wallet preflight.
+ return parseWalletPayout(await call(key,'/transfers/'+encodeURIComponent(request.reference),'wallet_payout'),target,request)
 }
