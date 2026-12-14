@@ -25,7 +25,7 @@ begin
  or exists(select from public.journal j where j.user_id=owner_id)
  or exists(select from public.allocations a where a.user_id=owner_id)
  or exists(select from public.admin_payins a where a.customer=owner_id and a.state<>'failed')
- or exists(select from public.wallet_salary_funding f where f.customer=owner_id and
+ or exists(select from public.wallet_salary_funding f where f.customer=owner_id and f.state<>'cancelled' and
   (f.state<>'confirmed' or not exists(select from public.wallet_direct_credit_evidence e where e.request_id=f.id)))
  or exists(select from public.wallet_credit_inbox c where c.user_id=owner_id and
   (not exists(select from public.wallet_posted_credits p where p.payment_id=c.payment_id)

@@ -196,11 +196,33 @@ begin
   raise exception 'rollback fixture' using errcode='P0002';
  exception when no_data_found then null; end;
  if (select state from public.wallet_salary_funding where id=req)<>'ready' then raise exception 'Premature claim'; end if;
+ -- Cancel a never-claimed request, preserve history, and require a new ID.
+ if public.cancel_reviewed_wallet_funding(u,s,u,req,'admin_withdrawal')->>'state' is distinct from 'denied'
+ or public.cancel_reviewed_wallet_funding(a,gen_random_uuid(),u,req,'admin_withdrawal')->>'state' is distinct from 'denied'
+ then raise exception 'Unauthorized cancellation'; end if;
+ if public.cancel_reviewed_wallet_funding(a,s,u,req,'stale_review')->>'state' is distinct from 'cancelled'
+ or public.claim_reviewed_wallet_funding(a,s,req) is not null
+ then raise exception 'Cancelled request remained claimable'; end if;
+ if public.cancel_reviewed_wallet_funding(a,s,u,req,'stale_review')->>'replay' is distinct from 'true'
+ or public.cancel_reviewed_wallet_funding(a,s,u,req,'admin_withdrawal')->>'state' is distinct from 'conflict'
+ then raise exception 'Cancellation replay mismatch'; end if;
+ if not exists(select from public.wallet_salary_funding f where f.id=req and f.state='cancelled' and f.cancelled_by=a
+ and f.cancelled_at is not null and f.cancellation_reason='stale_review' and f.claimed_at is null)
+ then raise exception 'Cancellation history lost'; end if;
+ if public.review_wallet_funding(a,s,u)->'funding_request' is distinct from 'null'::jsonb
+ then raise exception 'Cancelled request blocks review'; end if;
+ c:=public.review_wallet_funding(a,s,u);
+ if public.prepare_reviewed_wallet_funding(a,s,u,req,(c->>'wallet_id')::uuid,c->>'review_revision',10000)->>'state' is distinct from 'cancelled'
+ then raise exception 'Cancelled ID reused'; end if;
+ req:=gen_random_uuid();
+ if public.prepare_reviewed_wallet_funding(a,s,u,req,(c->>'wallet_id')::uuid,c->>'review_revision',10000)->>'state' is distinct from 'ready'
+ then raise exception 'Replacement preparation blocked'; end if;
  c:=public.claim_reviewed_wallet_funding(a,s,req);
  if c->>'id' is distinct from req::text or c->>'customer' is distinct from u::text
  or c->>'amount' is distinct from '10000' or c->>'reference' is distinct from 'salary_credit_'||req::text
  then raise exception 'Wrong claim'; end if;
  if public.claim_reviewed_wallet_funding(a,s,req) is not null then raise exception 'Double claim'; end if;
+ if public.cancel_reviewed_wallet_funding(a,s,u,req,'admin_withdrawal')->>'state' is distinct from 'held' then raise exception 'Claimed request cancelled'; end if;
  begin
   update public.wallet_salary_funding set state='ready',claimed_at=null where id=req;
   raise exception 'Direct state reset accepted';
@@ -211,6 +233,7 @@ begin
  exception when check_violation then null; end;
  if (select state from public.wallet_salary_funding where id=req)<>'submitting' then raise exception 'Ambiguity released'; end if;
  perform public.confirm_wallet_funding(req,p,'salary_credit_'||req,'salary_wallet_'||u,10000,paid);
+ if public.cancel_reviewed_wallet_funding(a,s,u,req,'admin_withdrawal')->>'state' is distinct from 'held' then raise exception 'Confirmed request cancelled'; end if;
  if exists(select from public.wallet_credit_inbox where funding_request=req) then raise exception 'Receipt prematurely posted'; end if;
  if public.recover_and_post_wallet_credit(req,p,'salary_credit_'||req,'salary_wallet_'||u,10000,paid,m,'salary_credit_'||req,10000,0) is distinct from p then
   raise exception 'Recovery path broken'; end if;

@@ -9,17 +9,22 @@ create table public.wallet_salary_funding (
  reference text generated always as ('salary_credit_'||id::text) stored unique,
  amount bigint not null check(amount between 1 and 999999999999),
  narration text not null default 'PaySplit sandbox salary funding' check(narration='PaySplit sandbox salary funding'),
- state text not null default 'ready' check(state in ('ready','submitting','confirmed')),
+ state text not null default 'ready' check(state in ('ready','submitting','confirmed','cancelled')),
  provider_payment uuid unique,
  provider_paid_at timestamptz,
  created_at timestamptz not null default clock_timestamp(),
  claimed_at timestamptz,
- check((state='ready' and claimed_at is null and provider_payment is null and provider_paid_at is null)
+ cancelled_at timestamptz,
+ cancelled_by uuid references auth.users(id),
+ cancellation_reason text check(cancellation_reason in ('stale_review','admin_withdrawal')),
+ check((state='cancelled' and cancelled_at is not null and cancelled_by is not null and cancellation_reason is not null)
+ or (state<>'cancelled' and cancelled_at is null and cancelled_by is null and cancellation_reason is null)),
+ check((state in ('ready','cancelled') and claimed_at is null and provider_payment is null and provider_paid_at is null)
  or (state='submitting' and claimed_at is not null and provider_payment is null and provider_paid_at is null)
  or (state='confirmed' and claimed_at is not null and provider_payment is not null and provider_paid_at is not null))
 );
 -- Until a later atomic ingestion transition exists, confirmed also blocks new pay-ins.
-create unique index wallet_funding_unresolved on public.wallet_salary_funding(customer);
+create unique index wallet_funding_unresolved on public.wallet_salary_funding(customer) where state<>'cancelled';
 alter table public.wallet_salary_funding enable row level security;
 revoke all on public.wallet_salary_funding from public,anon,authenticated,service_role;
 grant select,insert on public.wallet_salary_funding to service_role;
