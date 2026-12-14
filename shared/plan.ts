@@ -47,3 +47,16 @@ export function plan(salary: number, rows: PlanRule[]) {
   })
   return allocate(BigInt(salary),rules)
 }
+
+/** The preview and DB constraint must reject aggregate rates even when rounding hides over-allocation. */
+export function reviewPlan(salary: number, rows: PlanRule[]) {
+  const result = plan(salary, rows)
+  const activeRate = rows.filter(r => r.status === 'active' && r.kind === 'percentage')
+    .reduce((total,r) => total + r.amount, 0)
+  return { ...result, valid: activeRate <= 10000 && result.allocations.every(a => a.status === 'planned') }
+}
+
+export type BeneficiaryMovement = {
+  id: string, created_at: string, requested: number | string,
+  state: 'skipped' | 'queued' | 'pending' | 'succeeded' | 'failed' | 'reversed'
+}

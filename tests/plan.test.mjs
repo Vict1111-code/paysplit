@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { hundredths, money, plan } from '../shared/plan.ts'
+import { hundredths, money, plan, reviewPlan } from '../shared/plan.ts'
 
 test('parse naira and percentages without floating point rounding', () => {
   assert.equal(hundredths('19.99'),1999)
@@ -20,4 +20,14 @@ test('planned split separates draft and paused rules and honors timestamp order'
   ])
   assert.deepEqual(result.allocations.map(a => a.id),['z','a'])
   assert.equal(result.remaining,2000n)
+})
+
+test('review rejects excessive aggregate percentage despite rounding and zero allocations', () => {
+  const base = { kind:'percentage',priority:1,status:'active',created_at:'2026-12-13T09:00:00Z' }
+  const a = {...base,destination_id:'a',amount:5500}
+  const b = {...base,destination_id:'b',amount:5500}
+  assert.equal(reviewPlan(3,[a,b]).valid,false)
+  assert.equal(reviewPlan(1,[a]).valid,false)
+  assert.equal(reviewPlan(10000,[a,{...b,status:'paused'}]).valid,true)
+  assert.equal(reviewPlan(10000,[a,{...b,amount:4500}]).valid,true)
 })
