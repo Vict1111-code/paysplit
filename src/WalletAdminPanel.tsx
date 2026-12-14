@@ -38,7 +38,8 @@ export function WalletAdminPanel({owner,request}:{owner:string,request:Request})
     <p>Confirm preparation of {money(draft.amount)} for {ready.wallet_reference}. This does not move funds.</p>
     <p>Request ID · {draft.id}</p>
     <button className="button" disabled={busy} onClick={()=>void run(async()=>{
-     await request('wallet_prepare',owner,draft)
+     const result=await request<{state:string,id?:string}>('wallet_prepare',owner,draft)
+     if(result.id!==draft.id||!['ready','submitting','confirmed'].includes(result.state))throw Error('Preparation not confirmed')
      await refresh()
      setMessage('Preparation recorded. No payment was submitted.')
     })}>Confirm preparation</button>
