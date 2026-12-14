@@ -176,5 +176,54 @@ do $$ begin
  then raise exception 'Unreviewed funding bypass'; end if;
 end $$;
 
+
+-- The prepared request exists, but only a fresh matching review can claim it.
+set local role service_role;
+do $$
+declare a uuid:='e1000000-0000-4000-8000-000000000010';
+ s uuid:='e1000000-0000-4000-8000-000000000011';
+ u uuid:='e1000000-0000-4000-8000-000000000001';
+ req uuid; c jsonb; p uuid:=gen_random_uuid(); m uuid:=gen_random_uuid(); paid timestamptz:=clock_timestamp();
+begin
+ select id into strict req from public.wallet_salary_funding where customer=u;
+ if public.claim_reviewed_wallet_funding(u,s,req) is not null
+ or public.claim_reviewed_wallet_funding(a,gen_random_uuid(),req) is not null
+ then raise exception 'Unauthorized claim'; end if;
+ -- Roll back a changed revision after checking that the claim is held.
+ begin
+  insert into public.destinations(user_id,kind,name,category) values(u,'wallet','Stale fixture','Savings');
+  if public.claim_reviewed_wallet_funding(a,s,req) is not null then raise exception 'Stale claim accepted'; end if;
+  raise exception 'rollback fixture' using errcode='P0002';
+ exception when no_data_found then null; end;
+ if (select state from public.wallet_salary_funding where id=req)<>'ready' then raise exception 'Premature claim'; end if;
+ c:=public.claim_reviewed_wallet_funding(a,s,req);
+ if c->>'id' is distinct from req::text or c->>'customer' is distinct from u::text
+ or c->>'amount' is distinct from '10000' or c->>'reference' is distinct from 'salary_credit_'||req::text
+ then raise exception 'Wrong claim'; end if;
+ if public.claim_reviewed_wallet_funding(a,s,req) is not null then raise exception 'Double claim'; end if;
+ begin
+  update public.wallet_salary_funding set state='ready',claimed_at=null where id=req;
+  raise exception 'Direct state reset accepted';
+ exception when insufficient_privilege then null; end;
+ begin
+  perform public.confirm_wallet_funding(req,p,'salary_credit_'||req,'salary_wallet_'||u,9999,paid);
+  raise exception 'Wrong receipt accepted';
+ exception when check_violation then null; end;
+ if (select state from public.wallet_salary_funding where id=req)<>'submitting' then raise exception 'Ambiguity released'; end if;
+ perform public.confirm_wallet_funding(req,p,'salary_credit_'||req,'salary_wallet_'||u,10000,paid);
+ if exists(select from public.wallet_credit_inbox where funding_request=req) then raise exception 'Receipt prematurely posted'; end if;
+ if public.recover_and_post_wallet_credit(req,p,'salary_credit_'||req,'salary_wallet_'||u,10000,paid,m,'salary_credit_'||req,10000,0) is distinct from p then
+  raise exception 'Recovery path broken'; end if;
+ if public.recover_and_post_wallet_credit(req,p,'salary_credit_'||req,'salary_wallet_'||u,10000,paid,m,'salary_credit_'||req,10000,0) is distinct from p then
+  raise exception 'Recovery replay broken'; end if;
+end $$;
+reset role;
+do $$ begin
+ if has_function_privilege('authenticated','public.claim_reviewed_wallet_funding(uuid,uuid,uuid)','EXECUTE')
+ or has_function_privilege('anon','public.claim_reviewed_wallet_funding(uuid,uuid,uuid)','EXECUTE')
+ or has_column_privilege('service_role','public.wallet_salary_funding','state','UPDATE')
+ then raise exception 'Claim bypass privilege'; end if;
+end $$;
+
 select 'wallet cutover fence checks passed' as result;
 rollback;

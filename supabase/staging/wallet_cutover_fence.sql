@@ -245,3 +245,57 @@ grant execute on function public.prepare_reviewed_wallet_funding(uuid,uuid,uuid,
 revoke execute on function public.prepare_wallet_funding(uuid,uuid,uuid,uuid,uuid,text,bigint),
  public.claim_wallet_funding(uuid,uuid,uuid) from public,anon,authenticated,service_role;
 revoke insert on public.wallet_salary_funding from public,anon,authenticated,service_role;
+
+
+-- CI-only reviewed claim. The provider identity is verified by the trusted
+-- server before this RPC. A claim is never a provider receipt or a credit.
+create function public.claim_reviewed_wallet_funding(actor_id uuid,session_key uuid,request_id uuid)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare f public.wallet_salary_funding; review jsonb;
+begin
+ if actor_id is null or session_key is null or request_id is null then return null; end if;
+ select * into f from public.wallet_salary_funding where id=request_id and actor=actor_id;
+ if not found or f.state<>'ready' then return null; end if;
+ -- Review obtains the same owner lock as preparation and rule changes.
+ review:=public.review_wallet_funding(actor_id,session_key,f.customer);
+ if review->>'state' is distinct from 'review_only' then return null; end if;
+ select * into strict f from public.wallet_salary_funding where id=request_id for update;
+ if f.state<>'ready' or f.actor<>actor_id
+ or review->>'wallet_id' is distinct from f.wallet_id::text
+ or review->>'wallet_reference' is distinct from f.wallet_reference
+ or review->>'review_revision' is distinct from f.review_revision
+ or exists(select from public.admin_payins where customer=f.customer and state<>'failed')
+ or exists(select from public.salary_credits where user_id=f.customer)
+ or exists(select from public.journal where user_id=f.customer)
+ or exists(select from public.allocations where user_id=f.customer)
+ then return null; end if;
+ update public.wallet_salary_funding set state='submitting',claimed_at=clock_timestamp()
+ where id=request_id and actor=actor_id and state='ready' returning * into f;
+ if not found then return null; end if;
+ return jsonb_build_object('id',f.id,'customer',f.customer,'wallet_id',f.wallet_id,
+ 'wallet_reference',f.wallet_reference,'reference',f.reference,'amount',f.amount,'narration',f.narration);
+end $$;
+revoke all on function public.claim_reviewed_wallet_funding(uuid,uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function public.claim_reviewed_wallet_funding(uuid,uuid,uuid) to service_role;
+-- Restrict state writes to the claim/confirmation functions. Recovery still
+-- calls confirmation, which retains its receipt checks and idempotent replay.
+create or replace function public.confirm_wallet_funding(request_id uuid,payment_id uuid,payment_reference text,
+ payment_wallet text,amount_kobo bigint,paid_at timestamptz)
+returns void language plpgsql security definer set search_path='' as $$
+declare r public.wallet_salary_funding;
+begin
+ select * into strict r from public.wallet_salary_funding where id=request_id;
+ perform pg_advisory_xact_lock(hashtextextended(r.customer::text,0));
+ select * into strict r from public.wallet_salary_funding where id=request_id for update;
+ if payment_id is null or paid_at is null or r.reference is distinct from payment_reference
+ or r.wallet_reference is distinct from payment_wallet or r.amount is distinct from amount_kobo
+ then raise exception 'Unmatched provider receipt' using errcode='23514'; end if;
+ if r.state='confirmed' and r.provider_payment=payment_id and r.provider_paid_at=paid_at then return; end if;
+ if r.state<>'submitting' then raise exception 'Invalid confirmation transition' using errcode='23514'; end if;
+ update public.wallet_salary_funding set state='confirmed',provider_payment=payment_id,provider_paid_at=paid_at where id=request_id;
+end $$;
+-- The recovery transaction needs a row lock after direct UPDATE is revoked.
+-- Existing service-only EXECUTE grants and exact evidence checks are retained.
+alter function public.recover_and_post_wallet_credit(uuid,uuid,text,text,bigint,timestamptz,uuid,text,bigint,bigint) security definer;
+revoke update(state,claimed_at,provider_payment,provider_paid_at) on public.wallet_salary_funding
+ from public,anon,authenticated,service_role;
