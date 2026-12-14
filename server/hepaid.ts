@@ -36,19 +36,76 @@ export function confirmed(result:Transfer, reference:string, amount:number, to:R
   return ['Succeeded','Failed','Reversed'].includes(result.status) ? result.status.toLowerCase() : null
 }
 
+// Log only stable application references, fixed outcomes and HTTP status.
+// Do not log provider messages, response bodies, identity data or credentials.
+export function paymentDiagnostic(reference:string,stage:string,outcome:string,httpStatus?:number) {
+  console.info(JSON.stringify({event:'hepaid_diagnostic',reference,stage,outcome,httpStatus}))
+}
+
+export async function resolvePayinRecipient(key:string, reference:string, to:Recipient) {
+  if (!key.startsWith('hp_test_sk_')) throw Error('Sandbox only')
+  const query = new URLSearchParams({currency:'NGN',bankCode:to.bank_code,accountNumber:to.account_number})
+  let response:Response
+  try {
+    response=await fetch('https://hepaid-be-dev-14573850302.europe-west1.run.app/v1/banks/resolve?'+query,{
+      headers:{Authorization:'Bearer '+key},redirect:'error',signal:AbortSignal.timeout(8000)
+    })
+  } catch {
+    paymentDiagnostic(reference,'recipient_lookup','network_error')
+    return null
+  }
+  if (!response.ok) {
+    paymentDiagnostic(reference,'recipient_lookup','http_error',response.status)
+    return null
+  }
+  const result=await response.json().catch(()=>null)
+  const account=result?.data
+  if (result?.success!==true) {
+    paymentDiagnostic(reference,'recipient_lookup','provider_rejected',response.status)
+    return null
+  }
+  if (account?.bankCode!==to.bank_code || account?.accountNumber!==to.account_number ||
+      typeof account?.accountName!=='string' || !account.accountName.trim()) {
+    paymentDiagnostic(reference,'recipient_lookup','unmatched_recipient',response.status)
+    return null
+  }
+  paymentDiagnostic(reference,'recipient_lookup','matched',response.status)
+  return account.accountName as string
+}
+
 export async function transfer(key:string, reference:string, amount:number, to:Recipient, submit:boolean) {
   if (!key.startsWith('hp_test_sk_')) throw Error('Sandbox only')
   const url = 'https://hepaid-be-dev-14573850302.europe-west1.run.app/v1/transfers'
-  const response = await fetch(submit ? url : url+'/'+encodeURIComponent(reference), {
-    method:submit ? 'POST' : 'GET', redirect:'error', signal:AbortSignal.timeout(8000),
-    headers:{ Authorization:'Bearer '+key, 'Content-Type':'application/json', 'Idempotency-Key':reference },
-    body:submit ? JSON.stringify({ reference, amount, currency:'NGN', narration:reference.startsWith('admin_') ? 'PaySplit sandbox salary' : 'PaySplit salary allocation',
-      recipient:{bankCode:to.bank_code, accountName:to.account_name, accountNumber:to.account_number} }) : undefined
-  })
-  if (!response.ok) throw Error('Check transfer status')
-  const result = await response.json()
-  if (result.success!==true) throw Error('Unknown transfer status')
-  return confirmed(result.data,reference,amount,to)
+  const stage=submit?'transfer_submit':'transfer_lookup'
+  let response:Response
+  try {
+    response = await fetch(submit ? url : url+'/'+encodeURIComponent(reference), {
+      method:submit ? 'POST' : 'GET', redirect:'error', signal:AbortSignal.timeout(8000),
+      headers:{ Authorization:'Bearer '+key, 'Content-Type':'application/json', 'Idempotency-Key':reference },
+      body:submit ? JSON.stringify({ reference, amount, currency:'NGN', narration:reference.startsWith('admin_') ? 'PaySplit sandbox salary' : 'PaySplit salary allocation',
+        recipient:{bankCode:to.bank_code, accountName:to.account_name, accountNumber:to.account_number} }) : undefined
+    })
+  } catch {
+    paymentDiagnostic(reference,stage,'network_error')
+    throw Error('Check transfer status')
+  }
+  if (!response.ok) {
+    paymentDiagnostic(reference,stage,response.status===404 && !submit?'reference_not_found':'http_error',response.status)
+    throw Error('Check transfer status')
+  }
+  const result=await response.json().catch(()=>null)
+  if (result?.success!==true) {
+    paymentDiagnostic(reference,stage,'provider_rejected',response.status)
+    throw Error('Unknown transfer status')
+  }
+  let outcome:string|null
+  try { outcome=confirmed(result.data,reference,amount,to) }
+  catch {
+    paymentDiagnostic(reference,stage,'unmatched_transfer',response.status)
+    throw Error('Unmatched transfer')
+  }
+  paymentDiagnostic(reference,stage,outcome??'nonterminal',response.status)
+  return outcome
 }
 
 // Fetch only the dedicated account created for this customer. The account UUID
