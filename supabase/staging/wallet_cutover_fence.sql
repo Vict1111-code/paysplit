@@ -279,6 +279,23 @@ revoke all on function public.claim_reviewed_wallet_funding(uuid,uuid,uuid) from
 grant execute on function public.claim_reviewed_wallet_funding(uuid,uuid,uuid) to service_role;
 -- Restrict state writes to the claim/confirmation functions. Recovery still
 -- calls confirmation, which retains its receipt checks and idempotent replay.
-alter function public.confirm_wallet_funding(uuid,uuid,text,text,bigint,timestamptz) security definer;
+create or replace function public.confirm_wallet_funding(request_id uuid,payment_id uuid,payment_reference text,
+ payment_wallet text,amount_kobo bigint,paid_at timestamptz)
+returns void language plpgsql security definer set search_path='' as $$
+declare r public.wallet_salary_funding;
+begin
+ select * into strict r from public.wallet_salary_funding where id=request_id;
+ perform pg_advisory_xact_lock(hashtextextended(r.customer::text,0));
+ select * into strict r from public.wallet_salary_funding where id=request_id for update;
+ if payment_id is null or paid_at is null or r.reference is distinct from payment_reference
+ or r.wallet_reference is distinct from payment_wallet or r.amount is distinct from amount_kobo
+ then raise exception 'Unmatched provider receipt' using errcode='23514'; end if;
+ if r.state='confirmed' and r.provider_payment=payment_id and r.provider_paid_at=paid_at then return; end if;
+ if r.state<>'submitting' then raise exception 'Invalid confirmation transition' using errcode='23514'; end if;
+ update public.wallet_salary_funding set state='confirmed',provider_payment=payment_id,provider_paid_at=paid_at where id=request_id;
+end $$;
+-- The recovery transaction needs a row lock after direct UPDATE is revoked.
+-- Existing service-only EXECUTE grants and exact evidence checks are retained.
+alter function public.recover_and_post_wallet_credit(uuid,uuid,text,text,bigint,timestamptz,uuid,text,bigint,bigint) security definer;
 revoke update(state,claimed_at,provider_payment,provider_paid_at) on public.wallet_salary_funding
  from public,anon,authenticated,service_role;
