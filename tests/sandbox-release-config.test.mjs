@@ -1,0 +1,19 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {checkSandboxRelease} from '../scripts/sandbox-release-config.mjs'
+const ref='abcdefghijklmnopqrst',shared='bcdefghijklmnopqrstu'
+const id=n=>'af000000-0000-4000-8000-'+String(n).padStart(12,'0')
+const env={PAYSPLIT_EXPECTED_SANDBOX_PROJECT_REF:ref,PAYSPLIT_SHARED_PROJECT_REF:shared,VITE_SUPABASE_URL:'https://'+ref+'.supabase.co',VITE_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture',SUPABASE_SECRET_KEY:'sb_secret_fixture',HEPAID_SECRET_KEY:'hp_test_sk_fixture',HEPAID_PRODUCT_ID:id(1),HEPAID_ORGANIZATION_ID:id(2),CRON_SECRET:'x'.repeat(32)}
+test('offline baseline accepts distinct configured target, reports optional integration gaps',()=>{
+ const r=checkSandboxRelease(env,24);assert.equal(r.state,'offline_configuration_pass');assert.ok(r.warnings.includes('signed_hepaid_callback_unconfigured'))
+ assert.ok(!JSON.stringify(r).includes(env.SUPABASE_SECRET_KEY));assert.ok(!JSON.stringify(r).includes(ref))
+})
+test('shared or mismatched target, wrong runtime and credential classes fail closed',()=>{
+ for(const [changes,node] of [[{PAYSPLIT_SHARED_PROJECT_REF:ref},24],[{VITE_SUPABASE_URL:'https://'+shared+'.supabase.co'},24],[{},26],[{VITE_SUPABASE_PUBLISHABLE_KEY:'sb_secret_fixture'},24],[{HEPAID_SECRET_KEY:'hp_live_sk_fixture'},24],[{HEPAID_PRODUCT_ID:''},24],[{CRON_SECRET:'short'},24],[{PAYSPLIT_EXPECTED_SANDBOX_PROJECT_REF:undefined},24]]){
+  assert.equal(checkSandboxRelease({...env,...changes},node).state,'held')
+ }
+})
+test('enabled or malformed flags block baseline, invalid batch held',()=>{
+ for(const value of ['true','maybe',''])assert.equal(checkSandboxRelease({...env,PAYSPLIT_WALLET_SUBMISSION:value},24).state,'held')
+ assert.equal(checkSandboxRelease({...env,PAYSPLIT_WALLET_WORKER_BATCH:'6'},24).state,'held')
+})
