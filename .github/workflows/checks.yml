@@ -65,6 +65,10 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/staging/wallet_funding.sql
       - name: Wallet funding regression tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_funding.sql
+      - name: Apply candidate wallet credit inbox in isolated CI only
+        run: psql -v ON_ERROR_STOP=1 -f supabase/staging/wallet_credit_inbox.sql
+      - name: Wallet credit inbox regression tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_credit_inbox.sql
 
   configuration:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/salary-preview'
