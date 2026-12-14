@@ -118,6 +118,8 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_monthly_fixture.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_monthly_cycles.sql
+      - name: Apply final wallet submission privilege fence in isolated CI only
+        run: psql -v ON_ERROR_STOP=1 -f supabase/staging/wallet_submission_release.sql
       - name: Reconciled wallet funding claim acceptance
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_funding_gate_fixture.sql

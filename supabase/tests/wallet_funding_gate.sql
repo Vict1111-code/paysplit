@@ -29,7 +29,8 @@ begin
 end $$;
 reset role;
 do $$ begin
- if has_function_privilege('authenticated','public.claim_reconciled_wallet_funding(uuid,uuid,uuid,uuid,jsonb,timestamptz,bigint,bigint,jsonb)','EXECUTE')
+ if has_function_privilege('service_role','public.claim_reviewed_wallet_funding(uuid,uuid,uuid)','EXECUTE')
+ or has_function_privilege('authenticated','public.claim_reconciled_wallet_funding(uuid,uuid,uuid,uuid,jsonb,timestamptz,bigint,bigint,jsonb)','EXECUTE')
  or has_function_privilege('anon','public.wallet_funding_submission_snapshot(uuid,uuid,uuid,uuid)','EXECUTE') then raise exception 'Public funding gate access'; end if;
 end $$;
 rollback;

@@ -6,6 +6,7 @@ export function WalletAdminPanel({owner,request}:{owner:string,request:Request})
  const [view,setView]=useState<WalletAdminView>()
  const [draft,setDraft]=useState<WalletPrepare>()
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('')
+ const [submitting,setSubmitting]=useState(false)
  const [cancelling,setCancelling]=useState(false)
  const [reason,setReason]=useState<WalletCancellationReason>('stale_review')
  const guard=useRef(false)
@@ -18,7 +19,7 @@ export function WalletAdminPanel({owner,request}:{owner:string,request:Request})
  }
  async function refresh(){
   const next=await request<WalletAdminView>('wallet_review',owner)
-  setView(next);setCancelling(false)
+  setView(next);setCancelling(false);setSubmitting(false)
   // Retain the original ID after an uncertain preparation if a fresh review
   // still has no request and the reviewed identity is unchanged.
   if(!needsRefresh||next.state!=='review_only'||next.funding_request||
@@ -28,7 +29,7 @@ export function WalletAdminPanel({owner,request}:{owner:string,request:Request})
  const ready=view?.state==='review_only'?view:undefined
  return <section className="panel">
   <h2>Wallet salary funding (staged)</h2>
-  <p>Review a wallet and prepare an immutable sandbox request. Payment submission is not available here.</p>
+  <p>Review a wallet and prepare an immutable sandbox request. Submission is available only when explicitly enabled and reconciled.</p>
   <button disabled={busy} onClick={()=>void run(refresh)}>{view?'Refresh wallet review':'Review wallet account'}</button>
   {message&&<p role="status">{message}</p>}
   {view?.state==='disabled'&&<p>Wallet administration is disabled.</p>}
@@ -43,7 +44,7 @@ export function WalletAdminPanel({owner,request}:{owner:string,request:Request})
    <h3>Funding status</h3>
    {ready.funding_cycle&&<p>Current funding cycle · {ready.funding_cycle.slice(0,7)} (WAT)</p>}<p>{walletAdminMessage(ready.funding_request)}</p>
    {ready.funding_request&&<p>Request {ready.funding_request.id} · {money(ready.funding_request.amount)} · {ready.funding_request.state}{ready.funding_request.cycle&&' · Cycle '+ready.funding_request.cycle.slice(0,7)}</p>}
-   {ready.funding_request?.state==='ready'&&ready.funding_request.can_cancel&&(
+   {ready.funding_request?.state==='ready'&&ready.funding_request.can_cancel&&!submitting&&(
     cancelling?<div>
      <p>Cancel this unclaimed funding request? The original record remains in the audit history. No refund or transfer occurs.</p>
      <label>Cancellation reason<select value={reason} disabled={busy||needsRefresh} onChange={e=>setReason(e.target.value as WalletCancellationReason)}>
@@ -62,6 +63,23 @@ export function WalletAdminPanel({owner,request}:{owner:string,request:Request})
      })}>Confirm cancellation</button>
      <button disabled={busy||needsRefresh} onClick={()=>setCancelling(false)}>Keep request</button>
     </div>:<button disabled={busy||needsRefresh} onClick={()=>{setReason('stale_review');setCancelling(true)}}>Cancel prepared request</button>
+   )}
+   {ready.submission_enabled&&ready.funding_request?.state==='ready'&&ready.funding_request.can_submit&&!cancelling&&(
+    submitting?<div>
+     <p>Confirm sandbox submission of {money(ready.funding_request.amount)} for {ready.wallet_reference} · {ready.funding_request.cycle}. A provider credit may occur. This does not confirm ledger posting.</p>
+     {needsRefresh&&<p role="alert">Refresh authoritative status. Do not retry an unresolved submission.</p>}
+     <button disabled={busy||needsRefresh} onClick={()=>void run(async()=>{
+      const q={id:ready.funding_request!.id,wallet:ready.wallet_id,revision:ready.review_revision,amount:ready.funding_request!.amount,cycle:ready.funding_request!.cycle,confirm:true}
+      setNeedsRefresh(true)
+      const result=await request<{state:string,id?:string}>('wallet_submit',owner,q)
+      if(result.id!==q.id||!['confirmed','unconfirmed'].includes(result.state))throw Error('Submission outcome unavailable')
+      const next=await request<WalletAdminView>('wallet_review',owner)
+      if(next.state!=='review_only'||next.funding_request?.id!==q.id||next.funding_request.state==='ready')throw Error('Submission status unavailable')
+      setView(next);setSubmitting(false);setNeedsRefresh(false)
+      setMessage('Submission status refreshed. Ledger posting requires verified statement evidence.')
+     })}>Confirm sandbox submission</button>
+     <button disabled={busy||needsRefresh} onClick={()=>setSubmitting(false)}>Keep prepared request</button>
+    </div>:<button disabled={busy||needsRefresh} onClick={()=>setSubmitting(true)}>Review sandbox submission</button>
    )}
    {!ready.funding_request&&(draft?<div>
     <p>Confirm preparation of {money(draft.amount)} for {ready.wallet_reference}. This does not move funds.</p>

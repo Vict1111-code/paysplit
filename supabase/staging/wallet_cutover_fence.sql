@@ -207,7 +207,8 @@ begin
  w.kyc_reference,bank_identity,review->>'revision',rules_identity,destinations_identity)::text,'UTF8')),'hex');
  -- Status and rules are read under the same owner lock as the fingerprint.
  select jsonb_build_object('id',f.id,'amount',f.amount,'state',f.state,'cycle',f.funding_cycle,
- 'can_cancel',f.actor=actor_id and f.state='ready','posted',public.wallet_funding_is_posted(f.id))
+ 'can_cancel',f.actor=actor_id and f.state='ready',
+ 'can_submit',f.actor=actor_id and f.state='ready' and f.funding_cycle=cycle and f.review_revision=revision,'posted',public.wallet_funding_is_posted(f.id))
  into funding from public.wallet_salary_funding f where f.customer=owner_id
  and public.wallet_funding_blocks_cycle(f.id,cycle)
  order by (f.state<>'confirmed' or not public.wallet_funding_is_posted(f.id)) desc,f.funding_cycle,f.id limit 1;

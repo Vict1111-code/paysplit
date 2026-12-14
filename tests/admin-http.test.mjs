@@ -11,6 +11,7 @@ function fixture(overrides={}){
   env:()=>({...env,...overrides.env}),
   client:()=>({auth:{async getUser(t){calls.push(['auth',t]);return overrides.auth??{data:{user:{id:actor,email_confirmed_at:'yes'}},error:null}}},
    async rpc(name,args){calls.push([name,args]);return overrides.rpc??{data:{state:'review_only',customer:owner,funding_enabled:false},error:null}}}),
+  submitFunding:overrides.submitFunding,
   async checkPayin(){throw Error('Provider submission forbidden')},async syncAccount(){throw Error('Sync forbidden')}
  })
  const send=async({method='POST',bearer=token(),body={operation:'wallet_review',target:owner}}={})=>{
@@ -75,4 +76,22 @@ test('cancellation is gated and binds original actor, owner, request and reason'
  const blocked=fixture({rpc:{data:{state:'held'},error:null}});assert.equal((await blocked.send({body})).status,409)
  const wrong=fixture({rpc:{data:{state:'cancelled',id:id(99),replay:false},error:null}});assert.equal((await wrong.send({body})).status,503)
  const disabled=fixture({env:{PAYSPLIT_WALLET_ADMIN:'false'}});assert.equal((await disabled.send({body})).body.state,'disabled');assert.equal(disabled.calls.length,1)
+})
+
+test('submission confirmation is disabled by default and binds every reviewed field',async()=>{
+ const cycle='2026-12-01',revision='a'.repeat(64)
+ const body={operation:'wallet_submit',target:owner,payload:{id:requestId,wallet,revision,amount:10000,cycle,confirm:true}}
+ const config={PAYSPLIT_WALLET_SUBMISSION:'true',PAYSPLIT_WALLET_FUNDING:'true',PAYSPLIT_WALLET_RECOVERY:'true',HEPAID_SECRET_KEY:'hp_test_sk_fixture',HEPAID_PRODUCT_ID:id(10),HEPAID_ORGANIZATION_ID:id(11)}
+ let submissions=0
+ const submitFunding=async(db,a,s,u,q,e)=>{submissions++;assert.equal(a,actor);assert.equal(s,session);assert.equal(u,owner);assert.deepEqual(q,body.payload);return {state:'unconfirmed'}}
+ const data={state:'review_only',customer:owner,wallet_id:wallet,review_revision:revision,funding_cycle:cycle,funding_request:{id:requestId,amount:10000,cycle,state:'ready',can_submit:true}}
+ const disabled=fixture({submitFunding})
+ assert.equal((await disabled.send({body})).status,503);assert.equal(disabled.calls.length,1)
+ const valid=fixture({env:config,submitFunding,rpc:{data,error:null}})
+ for(const change of [{confirm:false},{amount:10001},{wallet:id(98)},{revision:'b'.repeat(64)},{cycle:'2027-01-01'}]){
+  const r=await valid.send({body:{...body,payload:{...body.payload,...change}}});assert.ok([400,409].includes(r.status))
+ }
+ assert.equal(submissions,0)
+ assert.deepEqual(await valid.send({body}),{status:202,body:{state:'unconfirmed',id:requestId}})
+ assert.equal(submissions,1)
 })

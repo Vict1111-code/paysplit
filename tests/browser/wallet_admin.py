@@ -11,9 +11,9 @@ with sync_playwright() as p:
     browser = p.chromium.launch(headless=True)
     context = browser.new_context(viewport={"width": 390, "height": 844}, service_workers="block")
     page = context.new_page()
-    errors, external, prepares, cancels = [], [], [], []
+    errors, external, prepares, cancels, submits = [], [], [], [], []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    state = {"mode": "disabled", "funding": None, "failure": None, "revision": REV}
+    state = {"mode": "disabled", "funding": None, "failure": None, "revision": REV, "submission": False}
     def route_request(route):
         req = route.request
         if not req.url.startswith(BASE + "/"):
@@ -34,7 +34,7 @@ with sync_playwright() as p:
             send({"state":"review_only","customer":body["target"],"wallet_id":WALLET,
                   "wallet_reference":"salary_wallet_"+body["target"],"review_revision":state["revision"],
                   "banks":[{"bank":"Fixture Bank","bank_code":"035","suffix":"0091"}],
-                  "funding_enabled":False,"funding_request":state["funding"],
+                  "funding_enabled":False,"submission_enabled":state["submission"],"funding_cycle":"2026-12-01","funding_request":state["funding"],
                   "rules":[{"id":"fixture","name":"Savings","destination":"Emergency","kind":"percentage",
                             "destination_kind":"wallet","amount":2500,"priority":1}]})
         elif op == "wallet_prepare":
@@ -55,6 +55,13 @@ with sync_playwright() as p:
                 send({},503)
                 return
             send({"state":"ready","id":q["id"],"replay":False})
+        elif op == "wallet_submit":
+            q = body["payload"]
+            submits.append(q)
+            assert body["target"] == OWNER and q["confirm"] is True
+            assert q["id"] == state["funding"]["id"] and q["amount"] == state["funding"]["amount"]
+            state["funding"]["state"] = "submitting"
+            send({"state":"unconfirmed","id":q["id"]},202)
         elif op == "wallet_cancel":
             q = body["payload"]
             cancels.append(q)
@@ -116,8 +123,19 @@ with sync_playwright() as p:
     expect(page.get_by_text("Prepared only. No funds have moved.")).to_be_visible()
     expect(confirm).to_have_count(0)
     expect(amount).to_have_count(0)
-    state["funding"]["state"] = "submitting"
+    expect(page.get_by_role("button",name="Review sandbox submission")).to_have_count(0)
+    state["submission"] = True
+    state["funding"]["can_submit"] = True
+    state["funding"]["cycle"] = "2026-12-01"
     refresh.click()
+    page.get_by_role("button",name="Review sandbox submission").click()
+    page.get_by_role("button",name="Keep prepared request").click()
+    assert submits == []
+    page.get_by_role("button",name="Review sandbox submission").click()
+    page.get_by_role("button",name="Confirm sandbox submission").click()
+    expect(page.get_by_text("Submission status refreshed.",exact=False)).to_be_visible()
+    assert len(submits) == 1
+    expect(page.get_by_role("button",name="Review sandbox submission")).to_have_count(0)
     expect(page.get_by_text("Submission unresolved; do not retry",exact=False)).to_be_visible()
     state["funding"]["state"] = "confirmed"
     refresh.click()
