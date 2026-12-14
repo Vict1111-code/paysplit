@@ -89,16 +89,12 @@ export async function recoverWalletOwnerBatch(db:SupabaseClient,owner:string):Pr
   const r=await recoverAndPostBankTopUp(key,target,product,topup.reference,{...bankReads,movements:cached},bankRecoveryPort(db))
   if(r.state!=='posted')held=true
  }
- const funding=await db.from('wallet_salary_funding').select('id').eq('customer',owner).in('state',['submitting','confirmed']).order('created_at').limit(1)
+ const funding=await db.rpc('next_wallet_funding_recovery',{owner_id:owner})
  if(funding.error)throw Error('Funding queue unavailable')
- if(funding.data?.[0]){
-  const id=funding.data[0].id
-  const e=await db.from('wallet_direct_credit_evidence').select('request_id').eq('request_id',id).maybeSingle()
-  if(e.error)throw Error('Funding evidence unavailable')
-  if(!e.data){
-   const r=await recoverClaimedFunding(directRecoveryPort(db,id),key,product,{...fundingReads,movements:cached})
-   if(r.state!=='posted')held=true
-  }
+ if(funding.data!==null){
+  if(!isUuid(funding.data))throw Error('Invalid recovery request')
+  const r=await recoverClaimedFunding(directRecoveryPort(db,funding.data),key,product,{...fundingReads,movements:cached})
+  if(r.state!=='posted')held=true
  }
  const pending=await db.from('wallet_payout_reservations').select('id').eq('user_id',owner).in('state',['submitting','pending','processing']).order('claimed_at').limit(1)
  if(pending.error)throw Error('Payout queue unavailable')

@@ -40,3 +40,43 @@ end $$;
 revoke all on function public.claim_wallet_recovery_owner(),public.finish_wallet_recovery_owner(uuid,uuid,text)
  from public,anon,authenticated,service_role;
 grant execute on function public.claim_wallet_recovery_owner(),public.finish_wallet_recovery_owner(uuid,uuid,text) to service_role;
+
+-- Select the oldest unresolved request, not the oldest historical receipt.
+-- Fully posted historical funding must not starve recovery of new months.
+create function public.next_wallet_funding_recovery(owner_id uuid)
+returns uuid language sql stable security invoker set search_path='' as $$
+ select f.id from public.wallet_salary_funding f
+ where f.customer=owner_id and f.state in ('submitting','confirmed')
+ and not public.wallet_funding_is_posted(f.id)
+ and public.wallet_accounting_mode(owner_id)='wallet'
+ order by f.created_at,f.id limit 1
+$$;
+-- Cheap advisory eligibility check, not financial authorization. The
+-- allocation RPC independently verifies the authoritative locked snapshot.
+create function public.wallet_savings_worker_candidate(owner_id uuid)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare cycle date; first_payment uuid; w public.salary_wallet_registry;
+begin
+ if owner_id is null or public.wallet_accounting_mode(owner_id)<>'wallet' then
+  return jsonb_build_object('state','held'); end if;
+ select * into w from public.salary_wallet_registry where user_id=owner_id;
+ if not found then return jsonb_build_object('state','held'); end if;
+ cycle:=date_trunc('month',clock_timestamp() at time zone 'Africa/Lagos')::date;
+ if exists(select from public.wallet_split_runs r where r.user_id=owner_id and r.cycle=cycle)
+ then return jsonb_build_object('state','idle'); end if;
+ select c.payment_id into first_payment from public.wallet_credit_inbox c where c.user_id=owner_id
+ and date_trunc('month',c.paid_at at time zone 'Africa/Lagos')::date=cycle
+ order by c.paid_at,c.payment_id limit 1;
+ if first_payment is null then return jsonb_build_object('state','idle'); end if;
+ if not exists(select from public.wallet_posted_credits p where p.payment_id=first_payment and p.user_id=owner_id)
+ then return jsonb_build_object('state','held'); end if;
+ if not exists(select from public.split_rules r where r.user_id=owner_id and r.status='active')
+ then return jsonb_build_object('state','idle'); end if;
+ if exists(select from public.split_rules r left join public.destinations d on d.user_id=r.user_id and d.id=r.destination_id
+ where r.user_id=owner_id and r.status='active' and d.kind is distinct from 'wallet')
+ then return jsonb_build_object('state','beneficiary_held'); end if;
+ return jsonb_build_object('state','eligible','owner',owner_id,'wallet_id',w.wallet_id,'wallet_reference',w.wallet_reference);
+end $$;
+revoke all on function public.next_wallet_funding_recovery(uuid),public.wallet_savings_worker_candidate(uuid)
+ from public,anon,authenticated,service_role;
+grant execute on function public.next_wallet_funding_recovery(uuid),public.wallet_savings_worker_candidate(uuid) to service_role;

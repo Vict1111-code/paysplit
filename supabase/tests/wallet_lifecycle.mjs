@@ -2,6 +2,7 @@
 // No network, production credentials, actual Supabase endpoint, or browser.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
+import {runRecoveryAndSavings} from '../../server/wallet-recovery-job.ts'
 import {createAdminHandler} from '../../server/admin-http.ts'
 import {submitReconciledFunding,reconciledFundingPort} from '../../server/wallet-reconciled-funding.ts'
 import {recoverClaimedFunding,directRecoveryPort} from '../../server/wallet-direct-recovery.ts'
@@ -113,7 +114,17 @@ try{
  const reads={async verify(){return product},async balance(){return {available:100000,inTransit:0}},async movements(){return [movement]}}
  const allocation=savingsAllocationPort(db,owner)
  assert.equal((await allocateVerifiedSavings(allocation,target,env,{...reads,async movements(){return []}})).state,'held')
- assert.equal((await allocateVerifiedSavings(allocation,target,env,reads)).state,'executed')
+ assert.equal(JSON.parse(roleSql('select public.wallet_savings_worker_candidate('+literal(owner)+')::text')).state,'eligible')
+ let allocationAttempts=0
+ const job={async recover(o){assert.equal(o,owner);return 'complete'},async allocate(o){
+  assert.equal(o,owner);allocationAttempts++;return allocateVerifiedSavings(allocation,target,env,reads)
+ }}
+ assert.equal(await runRecoveryAndSavings(owner,false,job),'complete')
+ assert.equal(await runRecoveryAndSavings(owner,true,{...job,async recover(){return 'held'}}),'held')
+ assert.equal(allocationAttempts,0)
+ assert.equal(await runRecoveryAndSavings(owner,true,job),'complete')
+ assert.equal(allocationAttempts,1)
+ assert.equal(JSON.parse(roleSql('select public.wallet_savings_worker_candidate('+literal(owner)+')::text')).state,'idle')
  assert.equal((await allocateVerifiedSavings(allocation,target,env,reads)).state,'already_allocated')
  const summary=JSON.parse(roleSql('select public.accounting_balance_summary('+literal(owner)+')::text'))
  assert.deepEqual({salary:summary.salary_kobo,savings:summary.savings_kobo,reserved:summary.reserved_kobo,spendable:summary.spendable_kobo},{salary:'75000',savings:'25000',reserved:'0',spendable:'75000'})

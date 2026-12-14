@@ -27,10 +27,12 @@ begin
  values(historical,a,u,w,'salary_wallet_'||u,r->>'review_revision',100000,prev,paid,'submitting',paid);
  if public.prepare_reviewed_wallet_funding(a,s,u,fresh,w,r->>'review_revision',100000)->>'state' is distinct from 'held'
  then raise exception 'Unresolved historical submission missed'; end if;
+ if public.next_wallet_funding_recovery(u) is distinct from historical then raise exception 'Unresolved recovery candidate missed'; end if;
  perform public.confirm_wallet_funding(historical,p,'salary_credit_'||historical,'salary_wallet_'||u,100000,paid);
  if public.prepare_reviewed_wallet_funding(a,s,u,fresh,w,r->>'review_revision',100000)->>'state' is distinct from 'held'
  then raise exception 'Receipt alone released cycle'; end if;
  perform public.recover_and_post_wallet_credit(historical,p,'salary_credit_'||historical,'salary_wallet_'||u,100000,paid,m,'salary_credit_'||historical,100000,0);
+ if public.next_wallet_funding_recovery(u) is not null then raise exception 'Posted history still selected'; end if;
  r:=public.review_wallet_funding(a,s,u);
  if r->'funding_request' is distinct from 'null'::jsonb then raise exception 'Posted historical funding still blocks current view'; end if;
  if public.prepare_reviewed_wallet_funding(a,s,u,fresh,w,r->>'review_revision',100000)->>'state' is distinct from 'ready'
@@ -42,6 +44,7 @@ begin
  -- A provider payment prepared earlier but paid this month must still block.
  insert into public.wallet_salary_funding(id,actor,customer,wallet_id,wallet_reference,review_revision,amount,funding_cycle,created_at,state,claimed_at)
  values(late,a,u,w,'salary_wallet_'||u,r->>'review_revision',100000,older,paid-interval '1 month','submitting',paid-interval '1 month');
+ if public.next_wallet_funding_recovery(u) is distinct from late then raise exception 'Historical posting starves new recovery'; end if;
  p:=gen_random_uuid();m:=gen_random_uuid();paid:=clock_timestamp();
  perform public.recover_and_post_wallet_credit(late,p,'salary_credit_'||late,'salary_wallet_'||u,100000,paid,m,'salary_credit_'||late,100000,0);
  r:=public.review_wallet_funding(a,s,u);
