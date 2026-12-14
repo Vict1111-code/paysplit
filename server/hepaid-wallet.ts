@@ -197,3 +197,128 @@ export async function reconcileWalletPayout(key:string,target:WalletTarget,reque
  // linked or closed, so do not require a new active-wallet preflight.
  return parseWalletPayout(await call(key,'/transfers/'+encodeURIComponent(request.reference),'wallet_payout'),target,request)
 }
+
+export type ProductIdentity={productId:string,organizationId:string}
+export async function verifyWalletProduct(key:string,expected:ProductIdentity) {
+ testKey(key)
+ if(!validId(expected.productId)||!validId(expected.organizationId))throw Error('Expected product required')
+ const data=await call(key,'/product','wallet_read')
+ if(!object(data)||data.mode!=='Test'||data.keyKind!=='Secret'||data.productId!==expected.productId||
+    data.organizationId!==expected.organizationId)throw Error('Unmatched sandbox product')
+ return expected
+}
+const movementTypes=['TopUp','Withdrawal','WithdrawalReturned','WithdrawalReversed','Adjustment','Credit',
+ 'MoveIn','MoveOut','Payment','PaymentRefund','TransferIn','TransferOut','PersonCredit','WalletCredit'] as const
+type MovementType=typeof movementTypes[number]
+export type WalletMovement={id:string,type:MovementType,amount:number,fee:number,balanceAfter:number,reference:string|null,createdAt:string}
+function timestamp(v:unknown):v is string {
+ return typeof v==='string'&&Number.isFinite(Date.parse(v))&&/(Z|[+-]\d{2}:\d{2})$/.test(v)
+}
+export function parseWalletMovement(data:unknown):WalletMovement {
+ if(!object(data)||!validId(data.id)||typeof data.type!=='string'||
+ !movementTypes.includes(data.type as MovementType)||typeof data.amount!=='number'||!Number.isSafeInteger(data.amount)||
+ !nonnegative(data.fee)||!nonnegative(data.balanceAfter)||!timestamp(data.createdAt)||
+ !(data.reference===null||typeof data.reference==='string'&&/^[A-Za-z0-9_.:-]{1,100}$/.test(data.reference)))
+ throw Error('Invalid statement movement')
+ const type=data.type as MovementType
+ if((['TopUp','Credit','WithdrawalReturned','WithdrawalReversed'].includes(type)&&data.amount<=0)||
+ (type==='Withdrawal'&&(data.amount>=0||data.fee>=-data.amount))||
+ (type==='Credit'&&data.fee!==0))throw Error('Invalid statement direction or fee')
+ // Sender, description and metadata are not needed for reconciliation.
+ return {id:data.id,type,amount:data.amount,fee:data.fee,balanceAfter:data.balanceAfter,reference:data.reference,createdAt:data.createdAt}
+}
+async function readWalletPages<T extends {id:string,createdAt:string}>(key:string,path:string,parse:(v:unknown)=>T) {
+ const pageSize=100,limit=50
+ let expectedTotal:number|undefined
+ const all:T[]=[],seen=new Set<string>()
+ for(let page=1;page<=limit;page++){
+  const data=await call(key,path+(path.includes('?')?'&':'?')+'page='+page+'&pageSize='+pageSize,'wallet_read')
+  if(!object(data)||data.page!==page||data.pageSize!==pageSize||!nonnegative(data.totalCount)||
+  data.totalCount>limit*pageSize||!Array.isArray(data.items))throw Error('Invalid statement page')
+  if(expectedTotal===undefined)expectedTotal=data.totalCount
+  if(expectedTotal!==data.totalCount||data.items.length!==Math.min(pageSize,Math.max(0,expectedTotal-all.length)))
+    throw Error('Changing or incomplete history')
+  for(const raw of data.items){
+   const row=parse(raw)
+   if(seen.has(row.id)||all.length&&Date.parse(row.createdAt)>Date.parse(all[all.length-1].createdAt))
+    throw Error('Duplicate or unordered history')
+   seen.add(row.id);all.push(row)
+  }
+  if(all.length===expectedTotal)return all
+ }
+ throw Error('History limit exceeded')
+}
+// BalanceAfter is documented as post-movement balance. Check adjacency using
+// signed amounts, without assuming it equals available or available+inTransit.
+export function checkMovementChain(rows:readonly WalletMovement[]){
+ for(let i=0;i+1<rows.length;i++){
+  if(BigInt(rows[i+1].balanceAfter)+BigInt(rows[i].amount)!==BigInt(rows[i].balanceAfter))
+   throw Error('Broken statement balance chain')
+ }
+}
+export async function listWalletMovements(key:string,target:WalletTarget){
+ const before=await readWallet(key,target)
+ const path='/wallets/'+encodeURIComponent(reference(target.reference))+'/transactions'
+ const first=await readWalletPages(key,path,parseWalletMovement)
+ checkMovementChain(first)
+ const second=await readWalletPages(key,path,parseWalletMovement)
+ checkMovementChain(second)
+ if(JSON.stringify(first)!==JSON.stringify(second))throw Error('Statement changed during read')
+ const after=await readWallet(key,target)
+ if(before.available!==after.available||before.inTransit!==after.inTransit)throw Error('Wallet balance changed during statement read')
+ // Two matching reads reduce offset-pagination races; not absolute proof of
+ // statement completeness, opening balance, or permission to initiate payments.
+ return first
+}
+export async function recoverWalletCredit(key:string,target:WalletTarget,request:WalletCreditRequest){
+ testKey(key);checkRequest(request)
+ await readWallet(key,target)
+ const data=await call(key,'/wallet-credits/'+encodeURIComponent(reference(request.reference)),'wallet_credit')
+ return parseWalletCredit(data,target,request)
+}
+export type WalletCreditHistoryEntry={id:string,reference:string,wallet:string,sourceWallet:string|null,batchReference:string|null,amount:number,createdAt:string}
+export async function listWalletCredits(key:string,target:WalletTarget){
+ await readWallet(key,target)
+ return readWalletPages(key,'/wallet-credits?wallet='+encodeURIComponent(reference(target.reference)),(data):WalletCreditHistoryEntry=>{
+  if(!object(data)||!validId(data.id)||typeof data.reference!=='string'||data.wallet!==target.reference||
+   data.currency!=='NGN'||!nonnegative(data.amount)||data.amount===0||!timestamp(data.createdAt)||
+   !(data.sourceWallet===null||typeof data.sourceWallet==='string')||
+   !(data.batchReference===null||typeof data.batchReference==='string'))throw Error('Invalid wallet credit history')
+  return {id:data.id,reference:reference(data.reference),wallet:target.reference,sourceWallet:data.sourceWallet,
+   batchReference:data.batchReference,amount:data.amount,createdAt:data.createdAt}
+ })
+}
+// The list endpoint is product-wide; do not return other wallets' recipients
+// or persist their metadata. Reconcile individual operations by exact GET.
+export async function listWalletTransferReferences(key:string,target:WalletTarget){
+ await readWallet(key,target)
+ const rows=await readWalletPages(key,'/transfers',data=>{
+  if(!object(data)||!validId(data.id)||typeof data.reference!=='string'||!timestamp(data.createdAt)||
+   data.mode!=='Test'||data.currency!=='NGN'||!(data.sourceWallet===null||typeof data.sourceWallet==='string')||
+   !['Pending','Processing','Succeeded','Failed','Reversed'].includes(String(data.status))||
+   !nonnegative(data.amount)||!nonnegative(data.fee))throw Error('Invalid transfer history')
+  return {id:data.id,reference:reference(data.reference),createdAt:data.createdAt,sourceWallet:data.sourceWallet,
+    status:String(data.status),amount:data.amount,fee:data.fee}
+ })
+ return rows.filter(r=>r.sourceWallet===target.reference)
+}
+// Direct credit receipt states the received amount (no fee); require a matching
+// statement Credit entry, never an unrelated balance increase or movement ID.
+export function matchDirectWalletCredit(rows:readonly WalletMovement[],receipt:ReturnType<typeof parseWalletCredit>){
+ const matches=rows.filter(r=>r.reference===receipt.reference)
+ if(matches.length!==1||matches[0].type!=='Credit'||matches[0].amount!==receipt.amount_kobo||matches[0].fee!==0)
+  throw Error('Direct credit movement unconfirmed')
+ return {payment:receipt.payment,movement:matches[0].id,reference:receipt.reference,net_kobo:receipt.amount_kobo,fee_kobo:0}
+}
+// Only statement-backed reversal evidence releases principal. A returned
+// withdrawal is a failure refund, not a bank reversal; never conflate them.
+export function matchWalletReversal(rows:readonly WalletMovement[],request:WalletPayoutRequest,actualFee:number){
+ if(!nonnegative(actualFee)||!nonnegative(request.amount)||request.amount===0)throw Error('Invalid reversal request')
+ const matches=rows.filter(r=>r.reference===request.reference)
+ const withdrawal=matches.filter(r=>r.type==='Withdrawal'),reversal=matches.filter(r=>r.type==='WithdrawalReversed')
+ if(matches.length!==2||withdrawal.length!==1||reversal.length!==1||
+ BigInt(withdrawal[0].amount)!==-(BigInt(request.amount)+BigInt(actualFee))||withdrawal[0].fee!==actualFee||
+ reversal[0].amount!==request.amount||Date.parse(reversal[0].createdAt)<Date.parse(withdrawal[0].createdAt))
+ throw Error('Unmatched reversal statement')
+ return {withdrawal:withdrawal[0].id,reversal:reversal[0].id,retainedFee:actualFee}
+}
