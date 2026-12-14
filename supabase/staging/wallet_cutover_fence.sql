@@ -128,3 +128,45 @@ revoke all on function public.wallet_accounting_mode(uuid),public.validate_walle
  from public,anon,authenticated,service_role;
 grant execute on function public.wallet_accounting_mode(uuid),public.guard_accounting_write(),
  public.guard_legacy_account_attachment(),public.accounting_balance_summary(uuid) to service_role;
+
+
+-- Separate privileged review of the staged wallet, never authority to submit
+-- money. Existing admin_console provides session authorization and auditing.
+-- This projection is server-only and never exposes full bank account numbers.
+create function public.review_wallet_funding(actor_id uuid,session_key uuid,owner_id uuid)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare review jsonb; w public.salary_wallet_registry; bank_count integer;
+ banks jsonb; bank_identity jsonb; revision text;
+begin
+ if actor_id is null or session_key is null or owner_id is null then
+  return jsonb_build_object('state','denied'); end if;
+ review:=public.admin_console(actor_id,session_key,'customer',owner_id);
+ if review->>'denied'='true' then return jsonb_build_object('state','denied'); end if;
+ perform pg_advisory_xact_lock(hashtextextended(owner_id::text,0));
+ if public.wallet_accounting_mode(owner_id)<>'wallet' then
+  return jsonb_build_object('state','held'); end if;
+ if not exists(select from auth.users u join public.onboarding o on o.user_id=u.id
+  join public.profiles p on p.user_id=u.id
+  where u.id=owner_id and u.email_confirmed_at is not null and u.deleted_at is null
+  and (u.banned_until is null or u.banned_until<=clock_timestamp())
+  and o.state='verified' and o.account_id is null)
+ then return jsonb_build_object('state','held'); end if;
+ select * into w from public.salary_wallet_registry where user_id=owner_id;
+ if not found or not exists(select from public.onboarding o where o.user_id=owner_id
+  and o.provider_ref=w.kyc_reference) then return jsonb_build_object('state','held'); end if;
+ select count(*)::integer,
+  jsonb_agg(jsonb_build_object('bank',b.bank,'bank_code',b.bank_code,'suffix',right(b.account_number,4))
+   order by b.bank_code,b.account_number),
+  jsonb_agg(to_jsonb(b) order by b.bank_code,b.account_number)
+ into bank_count,banks,bank_identity from public.salary_wallet_bank_accounts b where b.user_id=owner_id;
+ if bank_count not between 1 and 10 or review->>'revision' is null
+ then return jsonb_build_object('state','held'); end if;
+ -- Fingerprint is an informational revision, not a signed capability or
+ -- execution authorization. Preparation/claim must later rebind it atomically.
+ revision:=md5(jsonb_build_array(owner_id,w.wallet_id,w.wallet_reference,w.kyc_reference,bank_identity,review->>'revision')::text);
+ return jsonb_build_object('state','review_only','customer',owner_id,'wallet_id',w.wallet_id,
+  'wallet_reference',w.wallet_reference,'banks',banks,'review_revision',revision,
+  'funding_enabled',false);
+end $$;
+revoke all on function public.review_wallet_funding(uuid,uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function public.review_wallet_funding(uuid,uuid,uuid) to service_role;
