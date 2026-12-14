@@ -145,10 +145,10 @@ returns boolean language sql stable security invoker set search_path='' as $$
   join public.wallet_movement_identity m on m.movement_id=e.movement_id and m.owner_id=f.customer
    and m.kind='direct_credit' and m.evidence_id=p.payment_id
   join public.wallet_candidate_journal j on j.payment_id=p.payment_id and j.user_id=f.customer
-   and j.debit='clearing' and j.credit='salary' and j.amount_kobo=f.amount
-  where f.id=request_id and f.state='confirmed' and c.source='admin' and c.user_id=f.customer
+   and j.reference='deposit:'||p.payment_id and j.debit='clearing' and j.credit='salary' and j.amount_kobo=f.amount
+  where f.id=wallet_funding_is_posted.request_id and f.state='confirmed' and c.source='admin' and c.user_id=f.customer
   and c.wallet_id=f.wallet_id and c.wallet_reference=f.wallet_reference
-  and c.gross_kobo=f.amount and c.net_kobo=f.amount and c.paid_at=f.provider_paid_at
+  and c.gross_kobo=f.amount and c.net_kobo is null and c.fee_kobo is null and c.fee_payer is null and c.paid_at=f.provider_paid_at
   and p.net_kobo=f.amount and e.reference=f.reference and e.net_kobo=f.amount
  )
 $$;
