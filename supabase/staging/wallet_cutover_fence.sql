@@ -299,3 +299,69 @@ end $$;
 alter function public.recover_and_post_wallet_credit(uuid,uuid,text,text,bigint,timestamptz,uuid,text,bigint,bigint) security definer;
 revoke update(state,claimed_at,provider_payment,provider_paid_at) on public.wallet_salary_funding
  from public,anon,authenticated,service_role;
+
+
+-- CI-only: bind the allocation inputs and exact financial evidence to a
+-- single owner-locked snapshot. This is server-only, never a client payload.
+create function public.wallet_savings_allocation_snapshot(owner_id uuid)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare base jsonb; rules jsonb; period date; first_payment uuid;
+begin
+ perform pg_advisory_xact_lock(hashtextextended(owner_id::text,0));
+ if public.wallet_accounting_mode(owner_id)<>'wallet' then return null; end if;
+ base:=public.wallet_dispatch_snapshot(owner_id);
+ period:=date_trunc('month',clock_timestamp() at time zone 'Africa/Lagos')::date;
+ select c.payment_id into first_payment from public.wallet_credit_inbox c
+ where c.user_id=owner_id and date_trunc('month',c.paid_at at time zone 'Africa/Lagos')::date=period
+ order by c.paid_at,c.payment_id limit 1;
+ select coalesce(jsonb_agg(jsonb_build_object('rule',to_jsonb(r),'destination',to_jsonb(d)) order by r.destination_id),'[]'::jsonb)
+ into rules from public.split_rules r left join public.destinations d
+ on d.user_id=r.user_id and d.id=r.destination_id
+ where r.user_id=owner_id and r.status='active';
+ return base||jsonb_build_object('allocation_cycle',period,'first_payment',first_payment,'active_rules',rules);
+end $$;
+
+-- A stable, zero-opening provider statement and exact local evidence are
+-- required. No client-supplied payment ID or fee quote; earliest current
+-- month credit selected under the lock. No provider write occurs.
+create function public.allocate_reconciled_wallet_savings(owner_id uuid,reviewed jsonb,observed_at timestamptz,
+ provider_available bigint,provider_in_transit bigint,statement_movements jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare current_snapshot jsonb; payment uuid; period date; result jsonb;
+begin
+ if owner_id is null or observed_at is null or observed_at>clock_timestamp()
+ or observed_at<clock_timestamp()-interval '30 seconds' or provider_available is null or provider_available<0
+ or provider_in_transit is distinct from 0::bigint then return jsonb_build_object('state','held'); end if;
+ perform pg_advisory_xact_lock(hashtextextended(owner_id::text,0));
+ current_snapshot:=public.wallet_savings_allocation_snapshot(owner_id);
+ if current_snapshot is null or reviewed is distinct from current_snapshot
+ or current_snapshot->>'blocked' is distinct from 'false'
+ or statement_movements is distinct from current_snapshot->'movements'
+ or provider_available::numeric is distinct from (current_snapshot->>'salary')::numeric+(current_snapshot->>'savings')::numeric
+ then return jsonb_build_object('state','held'); end if;
+ payment:=(current_snapshot->>'first_payment')::uuid;
+ period:=(current_snapshot->>'allocation_cycle')::date;
+ if payment is null then return jsonb_build_object('state','no_credit'); end if;
+ if not exists(select from public.wallet_posted_credits p where p.payment_id=payment and p.user_id=owner_id)
+ or exists(select from public.wallet_credit_inbox c where c.payment_id=payment and c.paid_at>clock_timestamp())
+ then return jsonb_build_object('state','held'); end if;
+ if exists(select from public.wallet_split_runs r where r.user_id=owner_id and r.cycle=period)
+ then return jsonb_build_object('state','already_allocated'); end if;
+ if exists(select from jsonb_array_elements(current_snapshot->'active_rules') as x(value)
+ where x.value->'destination'->>'kind' is distinct from 'wallet')
+ then return jsonb_build_object('state','beneficiary_held'); end if;
+ if jsonb_array_length(current_snapshot->'active_rules')=0 then return jsonb_build_object('state','no_rules'); end if;
+ result:=public.execute_wallet_split(owner_id,payment,'automatic','{}'::jsonb);
+ -- Do not return the raw plan (it is a server-side audit record).
+ return jsonb_build_object('state',result->>'state','payment',payment);
+end $$;
+revoke all on function public.wallet_savings_allocation_snapshot(uuid),
+ public.allocate_reconciled_wallet_savings(uuid,jsonb,timestamptz,bigint,bigint,jsonb)
+ from public,anon,authenticated,service_role;
+grant execute on function public.wallet_savings_allocation_snapshot(uuid),
+ public.allocate_reconciled_wallet_savings(uuid,jsonb,timestamptz,bigint,bigint,jsonb) to service_role;
+-- The unrestricted candidate supports manual and beneficiary allocations.
+-- Neither is authorized after the accounting fence until separately reviewed.
+revoke execute on function public.execute_wallet_split(uuid,uuid,text,jsonb,jsonb)
+ from public,anon,authenticated,service_role;
+revoke insert on public.wallet_split_runs from public,anon,authenticated,service_role;
