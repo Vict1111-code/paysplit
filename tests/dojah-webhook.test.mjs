@@ -1,8 +1,34 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
-import { signedDojah, parseDojah } from '../server/dojah-webhook.ts'
-import { canRestartMissing, reconcile } from '../server/kyc-lifecycle.ts'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+// Exercise emitted JavaScript, not only native TypeScript execution.
+// Keep the temp output below the repository so Node can resolve dependencies.
+const root = fileURLToPath(new URL('../', import.meta.url))
+const out = mkdtempSync(join(root, '.kyc-runtime-'))
+test.after(() => rmSync(out, { recursive: true, force: true }))
+execFileSync(process.execPath, [
+  join(root, 'node_modules/typescript/bin/tsc'),
+  '--target', 'ES2022', '--module', 'ESNext',
+  '--moduleResolution', 'Bundler', '--strict', '--skipLibCheck',
+  '--rootDir', root, '--outDir', out,
+  'api/onboarding.ts', 'api/webhooks/dojah.ts'
+], { cwd: root, stdio: 'inherit' })
+const emitted = path => import(pathToFileURL(join(out, path)).href)
+const { signedDojah, parseDojah } = await emitted('server/dojah-webhook.js')
+const { canRestartMissing, reconcile } = await emitted('server/kyc-lifecycle.js')
+
+test('compiled API entrypoints load and reject unsupported or unauthorized requests', async () => {
+  const { default: onboarding } = await emitted('api/onboarding.js')
+  const { default: webhook } = await emitted('api/webhooks/dojah.js')
+  assert.equal((await onboarding.fetch(new Request('https://example.invalid/api/onboarding'))).status, 405)
+  assert.equal((await webhook.fetch(new Request('https://example.invalid/api/webhooks/dojah'))).status, 405)
+  assert.equal((await onboarding.fetch(new Request('https://example.invalid/api/onboarding', { method: 'POST' }))).status, 401)
+})
 
 const env = { DOJAH_WIDGET_ID: '0123456789abcdef01234567' }
 const secret = 'synthetic-test-secret'
