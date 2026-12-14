@@ -2,7 +2,7 @@
 import type {SupabaseClient} from '@supabase/supabase-js'
 import type {WalletTarget,WalletMovement,ProductIdentity} from './hepaid-wallet.js'
 import type {WalletBalance} from './wallet-reconciliation.js'
-import {normalizeDispatchStatement} from './wallet-dispatch-gate.ts'
+import {normalizeDispatchStatement} from './wallet-dispatch-gate.js'
 type Snapshot={owner:string,wallet_id:string,wallet_reference:string,blocked:boolean,movements:unknown[],salary:number,savings:number,reserved:number,active_rules:unknown[],first_payment:string|null,allocation_cycle:string}
 type Port={snapshot:()=>Promise<Snapshot|null>,allocate:(snapshot:Snapshot,observedAt:string,available:number,inTransit:number,movements:unknown[])=>Promise<unknown>}
 type Reads={verify:(key:string,expected:ProductIdentity)=>Promise<ProductIdentity>,balance:(key:string,target:WalletTarget)=>Promise<WalletBalance>,movements:(key:string,target:WalletTarget)=>Promise<WalletMovement[]>}

@@ -1,0 +1,2 @@
+# Vercel API runtime regression
+Verified preview logs for c549b37: POST /api/payments cold-start exited 1 because compiled server/wallet-analytics.js imported missing shared/wallet-analytics.ts. Use emitted .js import specifiers across API dependency graph. Native source tests and read-only preflight use a scoped local resolver; deployed entrypoints do not. Cold-start test compiles without extension rewriting, launches plain Node without loader and rejects external network. No hosted DB changes or payment flag activation. Validate replacement Git preview after CI.

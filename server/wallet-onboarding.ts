@@ -1,7 +1,7 @@
 import type {SupabaseClient} from '@supabase/supabase-js'
-import {verifyWalletProduct,provisionWallet,recoverProvisionedWallet,readWallet,listWalletMovements,type WalletOwner,type WalletIdentity} from './hepaid-wallet.ts'
-import {recoveryConfiguration} from './wallet-route-policy.ts'
-import {ProviderError,type Config} from './providers.ts'
+import {verifyWalletProduct,provisionWallet,recoverProvisionedWallet,readWallet,listWalletMovements,type WalletOwner,type WalletIdentity} from './hepaid-wallet.js'
+import {recoveryConfiguration} from './wallet-route-policy.js'
+import {ProviderError,type Config} from './providers.js'
 export function walletOnboardingConfiguration(env:Config){
  const flag=env.PAYSPLIT_WALLET_ONBOARDING
  if(flag===undefined||flag==='false')return null

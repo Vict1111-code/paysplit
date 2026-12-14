@@ -1,4 +1,4 @@
-import { lagosDay } from './admin.ts'
+import { lagosDay } from './admin.js'
 
 export type Posting = {
   reference:string

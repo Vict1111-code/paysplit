@@ -1,6 +1,6 @@
 import type {SupabaseClient} from '@supabase/supabase-js'
-import {fundingConfiguration} from './wallet-funding.ts'
-import {walletAdminInput,walletAdminEnabled,type WalletSubmit} from '../shared/wallet-admin.ts'
+import {fundingConfiguration} from './wallet-funding.js'
+import {walletAdminInput,walletAdminEnabled,type WalletSubmit} from '../shared/wallet-admin.js'
 export type SubmitFunding=(db:SupabaseClient,actor:string,session:string,owner:string,confirmation:WalletSubmit,env:Record<string,string|undefined>)=>Promise<{state:string}>
 function submissionEnabled(env:Record<string,string|undefined>){
  if(env.PAYSPLIT_WALLET_SUBMISSION!=='true'||env.PAYSPLIT_WALLET_ADMIN!=='true')return false

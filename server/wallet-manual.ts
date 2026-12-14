@@ -1,8 +1,8 @@
 import type {SupabaseClient} from '@supabase/supabase-js'
-import {manualReview} from '../shared/wallet-manual.ts'
-import {recoveryConfiguration,isUuid} from './wallet-route-policy.ts'
-import {claimWithReconciliation} from './wallet-dispatch-gate.ts'
-import {verifyWalletProduct,readWallet,listWalletMovements} from './hepaid-wallet.ts'
+import {manualReview} from '../shared/wallet-manual.js'
+import {recoveryConfiguration,isUuid} from './wallet-route-policy.js'
+import {claimWithReconciliation} from './wallet-dispatch-gate.js'
+import {verifyWalletProduct,readWallet,listWalletMovements} from './hepaid-wallet.js'
 export function manualConfig(env:Record<string,string|undefined>){
  if(env.PAYSPLIT_WALLET_MANUAL===undefined||env.PAYSPLIT_WALLET_MANUAL==='false')return null
  if(env.PAYSPLIT_WALLET_MANUAL!=='true')throw Error('Manual configuration invalid')
