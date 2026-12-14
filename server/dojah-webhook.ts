@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { ProviderError, widgetId, type Checks, type Config } from './providers.js'
+import { ProviderError, widgetId, type Checks, type Config } from './providers.ts'
 
 export function signedDojah(raw: Uint8Array, signature: string, secret: string) {
   if (!secret || !/^[a-fA-F0-9]{64}$/.test(signature)) return false

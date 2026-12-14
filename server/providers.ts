@@ -14,9 +14,13 @@ export type Checks = {
 }
 
 export class ProviderError extends Error {
-  constructor(public code: string, public httpStatus?: number) {
+  code: string
+  httpStatus?: number
+  constructor(code: string, httpStatus?: number) {
     super(code)
     this.name = 'ProviderError'
+    this.code = code
+    this.httpStatus = httpStatus
   }
 }
 
