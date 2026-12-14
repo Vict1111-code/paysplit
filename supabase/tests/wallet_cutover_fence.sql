@@ -285,5 +285,25 @@ do $$ begin
  then raise exception 'Unsafe savings execution permissions'; end if;
 end $$;
 
+
+-- Administrator view shows prepared/confirmed/posted states without bank secrets.
+set local role service_role;
+do $$
+declare a uuid:='e1000000-0000-4000-8000-000000000010';
+ s uuid:='e1000000-0000-4000-8000-000000000011';
+ u uuid:='e1000000-0000-4000-8000-000000000001'; r jsonb;
+begin
+ r:=public.review_wallet_funding(a,s,u);
+ if r->>'state' is distinct from 'review_only'
+ or r->'funding_request'->>'state' is distinct from 'confirmed'
+ or r->'funding_request'->>'posted' is distinct from 'true'
+ or r->'funding_request'->>'amount' is distinct from '10000'
+ or jsonb_array_length(r->'rules')<>1
+ or r->'rules'->0->>'destination_kind' is distinct from 'wallet'
+ or r->'rules'->0 ? 'account_number' or r->'banks'->0 ? 'account_number'
+ then raise exception 'Unsafe or incomplete admin wallet projection'; end if;
+end $$;
+reset role;
+
 select 'wallet cutover fence checks passed' as result;
 rollback;

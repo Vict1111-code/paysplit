@@ -136,7 +136,7 @@ grant execute on function public.wallet_accounting_mode(uuid),public.guard_accou
 create function public.review_wallet_funding(actor_id uuid,session_key uuid,owner_id uuid)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare review jsonb; w public.salary_wallet_registry; bank_count integer;
- banks jsonb; bank_identity jsonb; revision text; rules_identity jsonb; destinations_identity jsonb;
+ banks jsonb; bank_identity jsonb; revision text; rules_identity jsonb; destinations_identity jsonb; funding jsonb; displayed_rules jsonb;
 begin
  if actor_id is null or session_key is null or owner_id is null then
   return jsonb_build_object('state','denied'); end if;
@@ -169,9 +169,19 @@ begin
  into destinations_identity from public.destinations d where d.user_id=owner_id;
  revision:=encode(sha256(convert_to(jsonb_build_array(owner_id,w.wallet_id,w.wallet_reference,
  w.kyc_reference,bank_identity,review->>'revision',rules_identity,destinations_identity)::text,'UTF8')),'hex');
+ -- Status and rules are read under the same owner lock as the fingerprint.
+ select jsonb_build_object('id',f.id,'amount',f.amount,'state',f.state,
+ 'posted',exists(select from public.wallet_direct_credit_evidence e join public.wallet_posted_credits p
+ on p.payment_id=e.payment_id and p.user_id=f.customer where e.request_id=f.id))
+ into funding from public.wallet_salary_funding f where f.customer=owner_id;
+ select coalesce(jsonb_agg(jsonb_build_object('id',r.destination_id,'name',r.name,
+ 'destination',d.name,'kind',r.kind,'destination_kind',d.kind,'amount',r.amount,'priority',r.priority)
+ order by r.priority,r.created_at,r.destination_id),'[]'::jsonb)
+ into displayed_rules from public.split_rules r join public.destinations d
+ on d.id=r.destination_id and d.user_id=r.user_id where r.user_id=owner_id and r.status='active';
  return jsonb_build_object('state','review_only','customer',owner_id,'wallet_id',w.wallet_id,
   'wallet_reference',w.wallet_reference,'banks',banks,'review_revision',revision,
-  'funding_enabled',false);
+  'funding_enabled',false,'funding_request',funding,'rules',displayed_rules);
 end $$;
 revoke all on function public.review_wallet_funding(uuid,uuid,uuid) from public,anon,authenticated,service_role;
 grant execute on function public.review_wallet_funding(uuid,uuid,uuid) to service_role;
