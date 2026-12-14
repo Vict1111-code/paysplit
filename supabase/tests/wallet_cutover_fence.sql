@@ -227,6 +227,8 @@ end $$;
 
 
 -- Synthetic reconciled automatic allocation; both credits are already posted.
+-- Active rules require a valid expected salary in the existing plan constraint.
+update public.profiles set expected_kobo=10000 where user_id='e1000000-0000-4000-8000-000000000001';
 insert into public.split_rules(user_id,destination_id,name,priority,kind,amount,status)
  select d.user_id,d.id,'Savings fixture',1,'fixed',2000,'active' from public.destinations d
  where d.user_id='e1000000-0000-4000-8000-000000000001' and d.name='Review fixture';
