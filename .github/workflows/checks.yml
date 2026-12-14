@@ -206,6 +206,7 @@ jobs:
             sleep 1
           done
           python tests/browser/wallet_admin.py
+          python tests/browser/native_kyc.py
 
   configuration:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/salary-preview'
