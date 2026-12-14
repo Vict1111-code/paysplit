@@ -460,3 +460,46 @@ end $$;
 revoke all on function public.cancel_reviewed_wallet_funding(uuid,uuid,uuid,uuid,text)
  from public,anon,authenticated,service_role;
 grant execute on function public.cancel_reviewed_wallet_funding(uuid,uuid,uuid,uuid,text) to service_role;
+
+-- Funding has a different reconciliation precondition from payout: exclude
+-- exactly its own never-claimed request, never any other financial blocker.
+create function public.wallet_funding_submission_snapshot(actor_id uuid,session_key uuid,owner_id uuid,request_id uuid)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare review jsonb; f public.wallet_salary_funding; snap jsonb;
+begin
+ review:=public.review_wallet_funding(actor_id,session_key,owner_id);
+ if review->>'state' is distinct from 'review_only' then return null; end if;
+ select * into f from public.wallet_salary_funding where id=request_id and customer=owner_id and actor=actor_id;
+ if not found or f.state<>'ready' or f.funding_cycle is distinct from (review->>'funding_cycle')::date
+ or f.review_revision is distinct from review->>'review_revision'
+ or f.wallet_id::text is distinct from review->>'wallet_id'
+ or f.wallet_reference is distinct from review->>'wallet_reference'
+ or exists(select from public.wallet_salary_funding x where x.customer=owner_id and x.id<>f.id
+  and public.wallet_funding_blocks_cycle(x.id,f.funding_cycle))
+ then return null; end if;
+ snap:=public.wallet_dispatch_snapshot_internal(owner_id,request_id);
+ return snap||jsonb_build_object('request',f.id,'amount',f.amount,'revision',f.review_revision,'cycle',f.funding_cycle);
+end $$;
+
+create function public.claim_reconciled_wallet_funding(actor_id uuid,session_key uuid,owner_id uuid,request_id uuid,
+ reviewed jsonb,observed_at timestamptz,provider_available bigint,provider_in_transit bigint,statement_movements jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare snap jsonb;
+begin
+ if owner_id is null or observed_at is null or observed_at>clock_timestamp()
+ or observed_at<clock_timestamp()-interval '30 seconds' or provider_available is null or provider_available<0
+ or provider_in_transit is distinct from 0::bigint then return null; end if;
+ perform pg_advisory_xact_lock(hashtextextended(owner_id::text,0));
+ snap:=public.wallet_funding_submission_snapshot(actor_id,session_key,owner_id,request_id);
+ if observed_at<clock_timestamp()-interval '30 seconds' or snap is null or reviewed is distinct from snap
+ or snap->>'blocked' is distinct from 'false' or statement_movements is distinct from snap->'movements'
+ or provider_available::numeric is distinct from (snap->>'salary')::numeric+(snap->>'savings')::numeric
+ then return null; end if;
+ return public.claim_reviewed_wallet_funding(actor_id,session_key,request_id);
+end $$;
+revoke all on function public.wallet_funding_submission_snapshot(uuid,uuid,uuid,uuid),
+ public.claim_reconciled_wallet_funding(uuid,uuid,uuid,uuid,jsonb,timestamptz,bigint,bigint,jsonb)
+ from public,anon,authenticated,service_role;
+grant execute on function public.wallet_funding_submission_snapshot(uuid,uuid,uuid,uuid),
+ public.claim_reconciled_wallet_funding(uuid,uuid,uuid,uuid,jsonb,timestamptz,bigint,bigint,jsonb)
+ to service_role;
