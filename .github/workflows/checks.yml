@@ -132,6 +132,49 @@ jobs:
         env:
           PAYSPLIT_ISOLATED_LIFECYCLE: 'true'
 
+  wallet_release_candidate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: paysplit_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: paysplit_ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validate and generate immutable release candidate
+        run: node scripts/build-wallet-release.mjs > /tmp/wallet-release.sql
+      - name: Bootstrap disposable PostgreSQL 17 and baseline
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/ci_bootstrap.sql
+          for migration in supabase/migrations/*.sql; do
+            psql -v ON_ERROR_STOP=1 -f "$migration"
+          done
+      - name: Install candidate atomically with final privilege and empty-state audit
+        run: psql -X -v ON_ERROR_STOP=1 --single-transaction -f /tmp/wallet-release.sql
+      - name: Verify final schema through integrated lifecycle (simulated provider)
+        run: node supabase/tests/wallet_lifecycle.mjs
+        env:
+          PAYSPLIT_ISOLATED_LIFECYCLE: 'true'
+
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
