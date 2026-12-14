@@ -133,10 +133,45 @@ grant execute on function public.wallet_accounting_mode(uuid),public.guard_accou
 -- Separate privileged review of the staged wallet, never authority to submit
 -- money. Existing admin_console provides session authorization and auditing.
 -- This projection is server-only and never exposes full bank account numbers.
+-- An acknowledged provider receipt is not sufficient to release a historical
+-- funding slot. Require its exact posted inbox, journal and movement evidence.
+create function public.wallet_funding_is_posted(request_id uuid)
+returns boolean language sql stable security invoker set search_path='' as $$
+ select exists(
+  select from public.wallet_salary_funding f
+  join public.wallet_credit_inbox c on c.funding_request=f.id and c.payment_id=f.provider_payment
+  join public.wallet_posted_credits p on p.payment_id=c.payment_id and p.user_id=f.customer
+  join public.wallet_direct_credit_evidence e on e.request_id=f.id and e.payment_id=p.payment_id
+  join public.wallet_movement_identity m on m.movement_id=e.movement_id and m.owner_id=f.customer
+   and m.kind='direct_credit' and m.evidence_id=p.payment_id
+  join public.wallet_candidate_journal j on j.payment_id=p.payment_id and j.user_id=f.customer
+   and j.debit='clearing' and j.credit='salary' and j.amount_kobo=f.amount
+  where f.id=request_id and f.state='confirmed' and c.source='admin' and c.user_id=f.customer
+  and c.wallet_id=f.wallet_id and c.wallet_reference=f.wallet_reference
+  and c.gross_kobo=f.amount and c.net_kobo=f.amount and c.paid_at=f.provider_paid_at
+  and p.net_kobo=f.amount and e.reference=f.reference and e.net_kobo=f.amount
+ )
+$$;
+revoke all on function public.wallet_funding_is_posted(uuid) from public,anon,authenticated,service_role;
+grant execute on function public.wallet_funding_is_posted(uuid) to service_role;
+
+-- Old unclaimed/ambiguous or unposted requests remain blockers. An exact
+-- posted payment arriving in the current month also blocks new admin funding.
+create function public.wallet_funding_blocks_cycle(request_id uuid,cycle date)
+returns boolean language sql stable security invoker set search_path='' as $$
+ select coalesce((select f.state<>'cancelled' and
+  (f.funding_cycle>=cycle or f.state<>'confirmed'
+   or not public.wallet_funding_is_posted(f.id)
+   or date_trunc('month',f.provider_paid_at at time zone 'Africa/Lagos')::date>=cycle)
+  from public.wallet_salary_funding f where f.id=request_id),true)
+$$;
+revoke all on function public.wallet_funding_blocks_cycle(uuid,date) from public,anon,authenticated,service_role;
+grant execute on function public.wallet_funding_blocks_cycle(uuid,date) to service_role;
+
 create function public.review_wallet_funding(actor_id uuid,session_key uuid,owner_id uuid)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare review jsonb; w public.salary_wallet_registry; bank_count integer;
- banks jsonb; bank_identity jsonb; revision text; rules_identity jsonb; destinations_identity jsonb; funding jsonb; displayed_rules jsonb;
+ banks jsonb; bank_identity jsonb; revision text; rules_identity jsonb; destinations_identity jsonb; funding jsonb; displayed_rules jsonb; cycle date;
 begin
  if actor_id is null or session_key is null or owner_id is null then
   return jsonb_build_object('state','denied'); end if;
@@ -161,20 +196,21 @@ begin
  into bank_count,banks,bank_identity from public.salary_wallet_bank_accounts b where b.user_id=owner_id;
  if bank_count not between 1 and 10 or review->>'revision' is null
  then return jsonb_build_object('state','held'); end if;
+ cycle:=date_trunc('month',clock_timestamp() at time zone 'Africa/Lagos')::date;
  -- Fingerprint is an informational revision, not a signed capability or
  -- execution authorization. Preparation/claim must later rebind it atomically.
  select coalesce(jsonb_agg(to_jsonb(r) order by r.destination_id),'[]'::jsonb)
  into rules_identity from public.split_rules r where r.user_id=owner_id;
  select coalesce(jsonb_agg(to_jsonb(d) order by d.id),'[]'::jsonb)
  into destinations_identity from public.destinations d where d.user_id=owner_id;
- revision:=encode(sha256(convert_to(jsonb_build_array(owner_id,w.wallet_id,w.wallet_reference,
+ revision:=encode(sha256(convert_to(jsonb_build_array(owner_id,cycle,w.wallet_id,w.wallet_reference,
  w.kyc_reference,bank_identity,review->>'revision',rules_identity,destinations_identity)::text,'UTF8')),'hex');
  -- Status and rules are read under the same owner lock as the fingerprint.
- select jsonb_build_object('id',f.id,'amount',f.amount,'state',f.state,
- 'can_cancel',f.actor=actor_id and f.state='ready',
- 'posted',exists(select from public.wallet_direct_credit_evidence e join public.wallet_posted_credits p
- on p.payment_id=e.payment_id and p.user_id=f.customer where e.request_id=f.id))
- into funding from public.wallet_salary_funding f where f.customer=owner_id and f.state<>'cancelled';
+ select jsonb_build_object('id',f.id,'amount',f.amount,'state',f.state,'cycle',f.funding_cycle,
+ 'can_cancel',f.actor=actor_id and f.state='ready','posted',public.wallet_funding_is_posted(f.id))
+ into funding from public.wallet_salary_funding f where f.customer=owner_id
+ and public.wallet_funding_blocks_cycle(f.id,cycle)
+ order by (f.state<>'confirmed' or not public.wallet_funding_is_posted(f.id)) desc,f.funding_cycle,f.id limit 1;
  select coalesce(jsonb_agg(jsonb_build_object('id',r.destination_id,'name',r.name,
  'destination',d.name,'kind',r.kind,'destination_kind',d.kind,'amount',r.amount,'priority',r.priority)
  order by r.priority,r.created_at,r.destination_id),'[]'::jsonb)
@@ -182,7 +218,7 @@ begin
  on d.id=r.destination_id and d.user_id=r.user_id where r.user_id=owner_id and r.status='active';
  return jsonb_build_object('state','review_only','customer',owner_id,'wallet_id',w.wallet_id,
   'wallet_reference',w.wallet_reference,'banks',banks,'review_revision',revision,
-  'funding_enabled',false,'funding_request',funding,'rules',displayed_rules);
+  'funding_enabled',false,'funding_cycle',cycle,'funding_request',funding,'rules',displayed_rules);
 end $$;
 revoke all on function public.review_wallet_funding(uuid,uuid,uuid) from public,anon,authenticated,service_role;
 grant execute on function public.review_wallet_funding(uuid,uuid,uuid) to service_role;
@@ -213,7 +249,7 @@ create trigger lock_wallet_review_destinations before insert or update or delete
 create function public.prepare_reviewed_wallet_funding(actor_id uuid,session_key uuid,owner_id uuid,
  request_id uuid,reviewed_wallet uuid,reviewed_revision text,amount_kobo bigint)
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare review jsonb; prior public.wallet_salary_funding;
+declare review jsonb; prior public.wallet_salary_funding; cycle date;
 begin
  if request_id is null or reviewed_wallet is null or reviewed_revision is null
  or reviewed_revision !~ '^[0-9a-f]{64}$' or amount_kobo is null
@@ -224,6 +260,9 @@ begin
   return jsonb_build_object('state',coalesce(review->>'state','held')); end if;
  if review->>'wallet_id' is distinct from reviewed_wallet::text
  or review->>'review_revision' is distinct from reviewed_revision then
+  return jsonb_build_object('state','review_changed'); end if;
+ cycle:=(review->>'funding_cycle')::date;
+ if cycle is distinct from date_trunc('month',clock_timestamp() at time zone 'Africa/Lagos')::date then
   return jsonb_build_object('state','review_changed'); end if;
  -- review_wallet_funding holds the owner lock to transaction completion.
  if exists(select from public.admin_payins where customer=owner_id and state<>'failed')
@@ -239,11 +278,11 @@ begin
   end if;
   return jsonb_build_object('state','conflict');
  end if;
- if exists(select from public.wallet_salary_funding where customer=owner_id and state<>'cancelled') then
+ if exists(select from public.wallet_salary_funding f where f.customer=owner_id and public.wallet_funding_blocks_cycle(f.id,cycle)) then
   return jsonb_build_object('state','held'); end if;
  -- A different owner may concurrently present the same request UUID.
- insert into public.wallet_salary_funding(id,actor,customer,wallet_id,wallet_reference,review_revision,amount)
- values(request_id,actor_id,owner_id,reviewed_wallet,review->>'wallet_reference',reviewed_revision,amount_kobo)
+ insert into public.wallet_salary_funding(id,actor,customer,wallet_id,wallet_reference,review_revision,amount,funding_cycle)
+ values(request_id,actor_id,owner_id,reviewed_wallet,review->>'wallet_reference',reviewed_revision,amount_kobo,cycle)
  on conflict do nothing;
  if not found then return jsonb_build_object('state','conflict'); end if;
  return jsonb_build_object('state','ready','id',request_id,'replay',false);
@@ -272,6 +311,9 @@ begin
  if review->>'state' is distinct from 'review_only' then return null; end if;
  select * into strict f from public.wallet_salary_funding where id=request_id for update;
  if f.state<>'ready' or f.actor<>actor_id
+ or f.funding_cycle is distinct from (review->>'funding_cycle')::date
+ or f.funding_cycle is distinct from date_trunc('month',clock_timestamp() at time zone 'Africa/Lagos')::date
+ or exists(select from public.wallet_salary_funding x where x.customer=f.customer and x.id<>f.id and public.wallet_funding_blocks_cycle(x.id,f.funding_cycle))
  or review->>'wallet_id' is distinct from f.wallet_id::text
  or review->>'wallet_reference' is distinct from f.wallet_reference
  or review->>'review_revision' is distinct from f.review_revision
