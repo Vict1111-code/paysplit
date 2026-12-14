@@ -85,5 +85,52 @@ do $$ begin
  or has_function_privilege('authenticated','public.accounting_balance_summary(uuid)','EXECUTE')
  then raise exception 'Untrusted mode or summary access'; end if;
 end $$;
+
+-- Wallet review is not a funding grant; verify admin, mode and masked output.
+insert into auth.users(id,email_confirmed_at) values
+ ('e1000000-0000-4000-8000-000000000010',now());
+update auth.users set email_confirmed_at=now() where id='e1000000-0000-4000-8000-000000000001';
+insert into auth.sessions(id,user_id) values
+ ('e1000000-0000-4000-8000-000000000011','e1000000-0000-4000-8000-000000000010');
+insert into paysplit_private.administrators(user_id,first_name,last_name) values
+ ('e1000000-0000-4000-8000-000000000010','Synthetic','Reviewer');
+set local role service_role;
+do $$
+declare a uuid:='e1000000-0000-4000-8000-000000000010';
+ s uuid:='e1000000-0000-4000-8000-000000000011';
+ u uuid:='e1000000-0000-4000-8000-000000000001';
+ r jsonb; prior jsonb;
+begin
+ if public.review_wallet_funding(u,s,u)->>'state' is distinct from 'denied'
+ or public.review_wallet_funding(a,gen_random_uuid(),u)->>'state' is distinct from 'denied'
+ then raise exception 'Unauthorized wallet review'; end if;
+ if public.review_wallet_funding(a,s,'e1000000-0000-4000-8000-000000000002')->>'state' is distinct from 'held'
+ or public.review_wallet_funding(a,s,'e1000000-0000-4000-8000-000000000003')->>'state' is distinct from 'held'
+ then raise exception 'Nonwallet review available'; end if;
+ r:=public.review_wallet_funding(a,s,u);
+ if r->>'state' is distinct from 'review_only' or r->>'funding_enabled' is distinct from 'false'
+ or r->>'wallet_id' is distinct from 'e1000000-0000-4000-8000-000000000004'
+ or r->'banks' is distinct from '[{"bank":"Fixture bank","bank_code":"035","suffix":"0001"}]'::jsonb
+ or length(coalesce(r->>'review_revision',''))<>32
+ then raise exception 'Invalid review projection'; end if;
+ prior:=public.review_wallet_funding(a,s,u);
+ if r is distinct from prior or exists(select from public.wallet_salary_funding where customer=u)
+ then raise exception 'Review changed or created funding'; end if;
+end $$;
+reset role;
+update auth.users set banned_until=now()+interval '1 day' where id='e1000000-0000-4000-8000-000000000001';
+set local role service_role;
+do $$ begin
+ if public.review_wallet_funding('e1000000-0000-4000-8000-000000000010',
+ 'e1000000-0000-4000-8000-000000000011','e1000000-0000-4000-8000-000000000001')->>'state' is distinct from 'held'
+ then raise exception 'Banned customer review available'; end if;
+end $$;
+reset role;
+do $$ begin
+ if has_function_privilege('authenticated','public.review_wallet_funding(uuid,uuid,uuid)','EXECUTE')
+ or has_function_privilege('anon','public.review_wallet_funding(uuid,uuid,uuid)','EXECUTE')
+ then raise exception 'Public review access'; end if;
+end $$;
+
 select 'wallet cutover fence checks passed' as result;
 rollback;
