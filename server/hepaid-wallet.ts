@@ -322,3 +322,12 @@ export function matchWalletReversal(rows:readonly WalletMovement[],request:Walle
  throw Error('Unmatched reversal statement')
  return {withdrawal:withdrawal[0].id,reversal:reversal[0].id,retainedFee:actualFee}
 }
+
+// The provider returns its last recorded transaction, not a new gateway check.
+// Only normalized fields required by the bank recovery matcher leave this call.
+export async function readWalletBankTransaction(key:string,transactionReference:string){
+ const data=await call(key,'/transactions/'+encodeURIComponent(reference(transactionReference)),'wallet_read')
+ if(!object(data)||data.reference!==transactionReference)throw Error('Unmatched transaction reference')
+ const {id,reference:ref,mode,status,amount,currency,amountPaid,amountRefunded,fee,feePaidBy,paidAt,productId,organizationId,source,paymentMethod,virtualAccountId,walletId}=data
+ return {id,reference:ref,mode,status,amount,currency,amountPaid,amountRefunded,fee,feePaidBy,paidAt,productId,organizationId,source,paymentMethod,virtualAccountId,walletId}
+}

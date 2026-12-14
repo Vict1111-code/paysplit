@@ -1,5 +1,4 @@
-// Candidate matching contract. No route imports this module. The transaction
-// reader must be bound to the documented, authenticated GET contract later.
+// Candidate matching and recovery contract. No route imports this module.
 import type {WalletTarget,WalletMovement,ProductIdentity} from './hepaid-wallet.js'
 const uuid=(s:unknown):s is string=>typeof s==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)
 const obj=(s:unknown):s is Record<string,unknown>=>typeof s==='object'&&s!==null&&!Array.isArray(s)
@@ -50,4 +49,28 @@ export async function recoverBankTopUp(key:string,target:WalletTarget,expected:P
  }catch{
   return {state:'reconciliation_required' as const}
  }
+}
+
+// Server-only port. The caller must load the target and product from trusted
+// configuration, not user-supplied wallet identifiers.
+export type BankRecoveryPort={commit:(evidence:BankTopUpEvidence)=>Promise<string>}
+export async function recoverAndPostBankTopUp(key:string,target:WalletTarget,expected:ProductIdentity,reference:string,reads:Reads,port:BankRecoveryPort){
+ const r=await recoverBankTopUp(key,target,expected,reference,reads)
+ if(r.state!=='matched')return r
+ try{
+  const payment=await port.commit(r.evidence)
+  if(payment!==r.evidence.payment)throw Error('Unmatched posting')
+  return {state:'posted' as const,payment}
+ }catch{return {state:'reconciliation_required' as const}}
+}
+import type {SupabaseClient} from '@supabase/supabase-js'
+export function bankRecoveryPort(db:SupabaseClient):BankRecoveryPort{
+ return {async commit(e){
+  const r=await db.rpc('recover_and_post_bank_topup',{
+   payment:e.payment,movement:e.movement,transaction_reference:e.transaction_reference,
+   owner_id:e.owner_id,provider_wallet:e.provider_wallet,wallet_reference:e.wallet_reference,
+   gross:e.gross,fee:e.fee,payer:e.payer,verified_net:e.net,paid:e.paid,movement_at:e.movement_at})
+  if(r.error||typeof r.data!=='string')throw Error('Bank credit recovery unavailable')
+  return r.data
+ }}
 }

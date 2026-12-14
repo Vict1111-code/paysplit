@@ -49,15 +49,15 @@ begin
 end $$;
 
 -- Server only: call with an authenticated and strictly parsed provider event.
-create function public.capture_bank_wallet_credit(event uuid,payment uuid,owner_id uuid,
+create function public.capture_bank_wallet_payment(payment uuid,owner_id uuid,
  provider_wallet uuid,reference text,gross bigint,fee bigint,payer text,paid timestamptz)
 returns uuid language plpgsql security invoker set search_path='' as $$
-declare w public.salary_wallet_registry; p public.wallet_credit_inbox; net bigint; mapped uuid;
+declare w public.salary_wallet_registry; p public.wallet_credit_inbox; net bigint;
 begin
  perform pg_advisory_xact_lock(hashtextextended(owner_id::text,0));
  select * into strict w from public.salary_wallet_registry where user_id=owner_id;
  if w.wallet_id is distinct from provider_wallet or w.wallet_reference is distinct from reference
- or event is null or payment is null or paid is null or gross is null or gross not between 1 and 999999999999
+ or payment is null or paid is null or gross is null or gross not between 1 and 999999999999
  or fee is null or fee not between 0 and gross or payer is null or payer not in ('Recipient','Organization')
  then raise exception 'Invalid provider credit' using errcode='23514'; end if;
  net:=case when payer='Recipient' then gross-fee else gross end;
@@ -69,11 +69,24 @@ begin
  or p.gross_kobo<>gross or p.fee_kobo is distinct from fee or p.fee_payer is distinct from payer
  or p.net_kobo is distinct from net or p.paid_at<>paid
  then raise exception 'Conflicting provider credit' using errcode='23514'; end if;
+ return payment;
+end $$;
+
+-- Webhook wrapper requires an actual provider event UUID.
+create function public.capture_bank_wallet_credit(event uuid,payment uuid,owner_id uuid,
+ provider_wallet uuid,reference text,gross bigint,fee bigint,payer text,paid timestamptz)
+returns uuid language plpgsql security invoker set search_path='' as $$
+declare mapped uuid;
+begin
+ if event is null then raise exception 'Provider event required' using errcode='23514'; end if;
+ perform public.capture_bank_wallet_payment(payment,owner_id,provider_wallet,reference,gross,fee,payer,paid);
  insert into public.wallet_credit_event_ids(event_id,payment_id) values(event,payment) on conflict(event_id) do nothing;
  select payment_id into strict mapped from public.wallet_credit_event_ids where event_id=event;
  if mapped<>payment then raise exception 'Conflicting event ID' using errcode='23514'; end if;
  return payment;
 end $$;
+revoke all on function public.capture_bank_wallet_payment(uuid,uuid,uuid,text,bigint,bigint,text,timestamptz) from public,anon,authenticated,service_role;
+grant execute on function public.capture_bank_wallet_payment(uuid,uuid,uuid,text,bigint,bigint,text,timestamptz) to service_role;
 revoke all on function public.capture_admin_wallet_credit(uuid),
  public.capture_bank_wallet_credit(uuid,uuid,uuid,uuid,text,bigint,bigint,text,timestamptz) from public,anon,authenticated,service_role;
 grant execute on function public.capture_admin_wallet_credit(uuid),
