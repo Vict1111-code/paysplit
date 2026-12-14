@@ -257,14 +257,15 @@ export function checkMovementChain(rows:readonly WalletMovement[]){
  }
 }
 export async function listWalletMovements(key:string,target:WalletTarget){
- await readWallet(key,target)
+ const before=await readWallet(key,target)
  const path='/wallets/'+encodeURIComponent(reference(target.reference))+'/transactions'
  const first=await readWalletPages(key,path,parseWalletMovement)
  checkMovementChain(first)
  const second=await readWalletPages(key,path,parseWalletMovement)
  checkMovementChain(second)
  if(JSON.stringify(first)!==JSON.stringify(second))throw Error('Statement changed during read')
- await readWallet(key,target)
+ const after=await readWallet(key,target)
+ if(before.available!==after.available||before.inTransit!==after.inTransit)throw Error('Wallet balance changed during statement read')
  // Two matching reads reduce offset-pagination races; not absolute proof of
  // statement completeness, opening balance, or permission to initiate payments.
  return first

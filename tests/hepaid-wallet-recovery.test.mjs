@@ -66,3 +66,20 @@ test('statement reversal retains fee; returned withdrawal cannot masquerade as r
  assert.equal(matchWalletReversal([reversal,withdrawal],req,100).retainedFee,100)
  assert.throws(()=>matchWalletReversal([{...reversal,type:'WithdrawalReturned',amount:5100},withdrawal],req,100))
 })
+
+test('multi-page statement must preserve order, coverage and stable wallet balance',async t=>{
+ const entries=Array.from({length:101},(_,i)=>({id:uuid(100+i),type:'Credit',reference:'fixture_'+i,amount:100,fee:0,balanceAfter:(101-i)*100,createdAt:new Date(Date.parse(at)-i*60000).toISOString()}))
+ let walletReads=0, changed=false;const calls=[]
+ t.mock.method(globalThis,'fetch',async(url)=>{
+  const u=new URL(url)
+  if(u.pathname.endsWith('/transactions')){
+   const p=Number(u.searchParams.get('page'));calls.push(p)
+   return ok({items:entries.slice((p-1)*100,p*100),page:p,pageSize:100,totalCount:101})
+  }
+  walletReads++
+  return ok({...wallet,balance:{available:10100+(changed&&walletReads%2===0?100:0),inTransit:0}})
+ })
+ assert.equal((await listWalletMovements(key,target)).length,101)
+ assert.deepEqual(calls,[1,2,1,2]);changed=true
+ await assert.rejects(listWalletMovements(key,target))
+})
