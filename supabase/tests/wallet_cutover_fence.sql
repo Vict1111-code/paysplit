@@ -95,7 +95,7 @@ insert into auth.sessions(id,user_id) values
 insert into paysplit_private.administrators(user_id,first_name,last_name) values
  ('e1000000-0000-4000-8000-000000000010','Synthetic','Reviewer');
 set local role service_role;
-do $
+do $$
 declare a uuid:='e1000000-0000-4000-8000-000000000010';
  s uuid:='e1000000-0000-4000-8000-000000000011';
  u uuid:='e1000000-0000-4000-8000-000000000001';
@@ -116,21 +116,21 @@ begin
  prior:=public.review_wallet_funding(a,s,u);
  if r is distinct from prior or exists(select from public.wallet_salary_funding where customer=u)
  then raise exception 'Review changed or created funding'; end if;
-end $;
+end $$;
 reset role;
 update auth.users set banned_until=now()+interval '1 day' where id='e1000000-0000-4000-8000-000000000001';
 set local role service_role;
-do $ begin
+do $$ begin
  if public.review_wallet_funding('e1000000-0000-4000-8000-000000000010',
  'e1000000-0000-4000-8000-000000000011','e1000000-0000-4000-8000-000000000001')->>'state' is distinct from 'held'
  then raise exception 'Banned customer review available'; end if;
-end $;
+end $$;
 reset role;
-do $ begin
+do $$ begin
  if has_function_privilege('authenticated','public.review_wallet_funding(uuid,uuid,uuid)','EXECUTE')
  or has_function_privilege('anon','public.review_wallet_funding(uuid,uuid,uuid)','EXECUTE')
  then raise exception 'Public review access'; end if;
-end $;
+end $$;
 
 select 'wallet cutover fence checks passed' as result;
 rollback;
