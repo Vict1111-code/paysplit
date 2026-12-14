@@ -1,3 +1,4 @@
+import {WalletStatementView} from './WalletStatementView'
 import React,{useEffect,useState} from 'react'
 import {client} from './client'
 import {money} from '../shared/plan.ts'
@@ -50,5 +51,6 @@ export function WalletHistoryView({userId}:{userId:string}){
     <p style={{overflowWrap:'anywhere'}}>Posted · {r.reference}</p>
    </details>)}
   </div>}
+  <WalletStatementView userId={userId}/>
  </section>
 }

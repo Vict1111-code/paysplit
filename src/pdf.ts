@@ -53,3 +53,31 @@ export function receiptPdf(row:Entry) {
     'This receipt records one posted movement. Later reversals appear separately in the statement.'
   ]))
 }
+
+import {historyLabels,type HistoryEntry} from '../shared/wallet-history.ts'
+import type {WalletStatement} from '../shared/wallet-statement.ts'
+export function walletStatementPdf(s:WalletStatement){
+ const d=(v:string)=>decimal(BigInt(v))
+ return pdfMake.createPdf(document('Wallet salary ledger statement',[
+ {text:s.start+' to '+s.end+' / NGN / Posted entries only',margin:[0,0,0,14]},
+ 'Internal savings allocations are salary ledger debits, not external transfers. Pending reservations are excluded. This is not a provider wallet balance statement.',
+ {columns:[['Opening',s.openingKobo],['Credits',s.incomingKobo],['Debits',s.outgoingKobo],['Closing',s.closingKobo]].map(([name,value])=>({
+ stack:[name,{text:d(value),fontSize:12,bold:true}]
+ })),margin:[0,14,0,18]},
+ {layout:'lightHorizontalLines',fontSize:9,table:{headerRows:1,widths:[57,'*',75,75,75],body:[
+ ['Date (WAT)','Movement and reference','Debit','Credit','Balance'].map(text=>({text,bold:true,fillColor:'#dcefff'})),
+ ...s.rows.map(r=>[r.day,{stack:[historyLabels[r.kind],{text:r.reference,fontSize:7,color:'#485b72'}]},
+ r.direction==='debit'?d(r.amountKobo):'—',r.direction==='credit'?d(r.amountKobo):'—',d(r.balanceKobo)])]}},
+ s.rows.length?'':'No posted movements in this period.'
+ ]))
+}
+export function walletEntryPdf(r:HistoryEntry){
+ const fields=[['Movement',historyLabels[r.kind]],['Amount','NGN '+decimal(BigInt(r.amountKobo))],
+ ['Salary ledger',r.direction==='debit'?'Debit':'Credit'],['Posted (WAT)',new Date(r.postedAt).toLocaleString('en-GB',{timeZone:'Africa/Lagos'})],
+ ['Journal reference',r.reference],['Status','Posted']]
+ return pdfMake.createPdf(document('Wallet journal receipt',[
+ {layout:'lightHorizontalLines',table:{widths:[130,'*'],body:fields.map(([label,value])=>[
+ {text:label,color:'#485b72',margin:[0,8,0,8]},{text:value,bold:true,margin:[0,8,0,8]}])}},
+ 'Records a posted journal movement only; not proof of bank settlement. Later reversals appear separately.'
+ ]))
+}

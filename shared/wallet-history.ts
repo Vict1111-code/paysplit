@@ -17,8 +17,8 @@ const types:Record<string,{kind:HistoryKind,debit:string,credit:string}>={
  'payout-fee-return':{kind:'fee_return',debit:'fee',credit:'salary'}
 }
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-export function projectWalletHistory(input:unknown,owner:string):WalletHistory{
- if(!uuid.test(owner)||!Array.isArray(input)||input.length>HISTORY_LIMIT+1)throw Error('Invalid history')
+export function validateWalletPostings(input:unknown,owner:string,max:number):HistoryEntry[]{
+ if(!uuid.test(owner)||!Array.isArray(input)||input.length>max)throw Error('Invalid history')
  const seen=new Set<string>()
  const rows=input.map((r:unknown):HistoryEntry=>{
   if(!r||typeof r!=='object'||Array.isArray(r))throw Error('Invalid posting')
@@ -35,5 +35,9 @@ export function projectWalletHistory(input:unknown,owner:string):WalletHistory{
   return {reference:row.reference,postedAt:row.posted_at,kind:type.kind,direction:type.credit==='salary'?'credit':'debit',
    amountKobo:String(row.amount_kobo)}
  })
+ return rows
+}
+export function projectWalletHistory(input:unknown,owner:string):WalletHistory{
+ const rows=validateWalletPostings(input,owner,HISTORY_LIMIT+1)
  return {rows:rows.slice(0,HISTORY_LIMIT),truncated:rows.length>HISTORY_LIMIT}
 }
