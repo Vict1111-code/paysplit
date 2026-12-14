@@ -111,7 +111,7 @@ begin
  if r->>'state' is distinct from 'review_only' or r->>'funding_enabled' is distinct from 'false'
  or r->>'wallet_id' is distinct from 'e1000000-0000-4000-8000-000000000004'
  or r->'banks' is distinct from '[{"bank":"Fixture bank","bank_code":"035","suffix":"0001"}]'::jsonb
- or length(coalesce(r->>'review_revision',''))<>32
+ or length(coalesce(r->>'review_revision',''))<>64
  then raise exception 'Invalid review projection'; end if;
  prior:=public.review_wallet_funding(a,s,u);
  if r is distinct from prior or exists(select from public.wallet_salary_funding where customer=u)
@@ -130,6 +130,50 @@ do $$ begin
  if has_function_privilege('authenticated','public.review_wallet_funding(uuid,uuid,uuid)','EXECUTE')
  or has_function_privilege('anon','public.review_wallet_funding(uuid,uuid,uuid)','EXECUTE')
  then raise exception 'Public review access'; end if;
+end $$;
+
+
+-- Review-bound preparation: no unreviewed provider claim can execute.
+update auth.users set banned_until=null where id='e1000000-0000-4000-8000-000000000001';
+set local role service_role;
+do $$
+declare a uuid:='e1000000-0000-4000-8000-000000000010';
+ s uuid:='e1000000-0000-4000-8000-000000000011';
+ u uuid:='e1000000-0000-4000-8000-000000000001';
+ w uuid:='e1000000-0000-4000-8000-000000000004';
+ req uuid:=gen_random_uuid(); revision text; changed text; r jsonb;
+begin
+ revision:=public.review_wallet_funding(a,s,u)->>'review_revision';
+ if public.prepare_reviewed_wallet_funding(u,s,u,req,w,revision,10000)->>'state' is distinct from 'denied'
+ or public.prepare_reviewed_wallet_funding(a,s,u,req,gen_random_uuid(),revision,10000)->>'state' is distinct from 'review_changed'
+ then raise exception 'Unauthorized or wrong wallet prepared'; end if;
+ insert into public.destinations(user_id,kind,name,category) values(u,'wallet','Review fixture','Savings');
+ changed:=public.review_wallet_funding(a,s,u)->>'review_revision';
+ if changed is null or changed=revision or
+ public.prepare_reviewed_wallet_funding(a,s,u,req,w,revision,10000)->>'state' is distinct from 'review_changed'
+ then raise exception 'Stale revision accepted'; end if;
+ r:=public.prepare_reviewed_wallet_funding(a,s,u,req,w,changed,10000);
+ if r->>'state' is distinct from 'ready' or r->>'replay' is distinct from 'false' then
+  raise exception 'Preparation failed'; end if;
+ r:=public.prepare_reviewed_wallet_funding(a,s,u,req,w,changed,10000);
+ if r->>'state' is distinct from 'ready' or r->>'replay' is distinct from 'true' then
+  raise exception 'Idempotent preparation failed'; end if;
+ if public.prepare_reviewed_wallet_funding(a,s,u,req,w,changed,10001)->>'state' is distinct from 'conflict'
+ or public.prepare_reviewed_wallet_funding(a,s,u,gen_random_uuid(),w,changed,10000)->>'state' is distinct from 'held'
+ then raise exception 'Mutable or duplicate funding'; end if;
+ if not exists(select from public.wallet_salary_funding f where f.id=req and f.amount=10000
+ and f.review_revision=changed and f.state='ready' and f.claimed_at is null and f.provider_payment is null)
+ then raise exception 'Wrong persisted request'; end if;
+ if exists(select from public.wallet_credit_inbox c where c.user_id=u and c.source='admin')
+ then raise exception 'Premature admin credit'; end if;
+end $$;
+reset role;
+do $$ begin
+ if has_function_privilege('authenticated','public.prepare_reviewed_wallet_funding(uuid,uuid,uuid,uuid,uuid,text,bigint)','EXECUTE')
+ or has_function_privilege('service_role','public.prepare_wallet_funding(uuid,uuid,uuid,uuid,uuid,text,bigint)','EXECUTE')
+ or has_function_privilege('service_role','public.claim_wallet_funding(uuid,uuid,uuid)','EXECUTE')
+ or has_table_privilege('service_role','public.wallet_salary_funding','INSERT')
+ then raise exception 'Unreviewed funding bypass'; end if;
 end $$;
 
 select 'wallet cutover fence checks passed' as result;
