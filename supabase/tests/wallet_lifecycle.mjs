@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {createAdminHandler} from '../../server/admin-http.ts'
-import {submitReviewedWalletFunding,walletFundingPort} from '../../server/wallet-funding.ts'
+import {submitReconciledFunding,reconciledFundingPort} from '../../server/wallet-reconciled-funding.ts'
 import {recoverClaimedFunding,directRecoveryPort} from '../../server/wallet-direct-recovery.ts'
 import {matchDirectWalletCredit} from '../../server/hepaid-wallet.ts'
 import {allocateVerifiedSavings,savingsAllocationPort} from '../../server/wallet-savings-allocation.ts'
@@ -17,13 +17,13 @@ const id=n=>'af000000-0000-4000-8000-'+String(n).padStart(12,'0')
 const owner=id(1),actor=id(2),other=id(3),session=id(4),otherSession=id(5),wallet=id(6),requestId=id(8),payment=id(9),movementId=id(10)
 const target={id:wallet,customerId:owner,reference:'salary_wallet_'+owner}
 const product={productId:id(11),organizationId:id(12)}
-const env={PAYSPLIT_WALLET_ADMIN:'true',PAYSPLIT_ACCOUNTING_FENCE:'true',PAYSPLIT_WALLET_RECOVERY:'true',PAYSPLIT_WALLET_FUNDING:'true',PAYSPLIT_WALLET_AUTO_SAVINGS:'true',HEPAID_SECRET_KEY:'hp_test_sk_fixture',HEPAID_PRODUCT_ID:product.productId,HEPAID_ORGANIZATION_ID:product.organizationId}
+const env={PAYSPLIT_WALLET_SUBMISSION:'true',PAYSPLIT_WALLET_ADMIN:'true',PAYSPLIT_ACCOUNTING_FENCE:'true',PAYSPLIT_WALLET_RECOVERY:'true',PAYSPLIT_WALLET_FUNDING:'true',PAYSPLIT_WALLET_AUTO_SAVINGS:'true',HEPAID_SECRET_KEY:'hp_test_sk_fixture',HEPAID_PRODUCT_ID:product.productId,HEPAID_ORGANIZATION_ID:product.organizationId}
 const sql=statement=>execFileSync('psql',['-X','-qAt','-v','ON_ERROR_STOP=1','-c',statement],{encoding:'utf8'}).trim()
 const literal=v=>v===null?'NULL':typeof v==='number'&&Number.isSafeInteger(v)?String(v):"'"+(typeof v==='string'?v:JSON.stringify(v)).replaceAll("'","''")+"'"
 const roleSql=statement=>sql('set role service_role; '+statement)
 assert.equal(sql('select current_database()'),'paysplit_ci')
 execFileSync('psql',['-X','-qAt','-v','ON_ERROR_STOP=1','-f','supabase/tests/wallet_lifecycle_fixture.sql'],{stdio:'ignore'})
-const allowed=new Set(['review_wallet_funding','prepare_reviewed_wallet_funding','claim_reviewed_wallet_funding','confirm_wallet_funding','recover_and_post_wallet_credit','wallet_savings_allocation_snapshot','allocate_reconciled_wallet_savings'])
+const allowed=new Set(['review_wallet_funding','prepare_reviewed_wallet_funding','wallet_funding_submission_snapshot','claim_reconciled_wallet_funding','confirm_wallet_funding','recover_and_post_wallet_credit','wallet_savings_allocation_snapshot','allocate_reconciled_wallet_savings'])
 const db={
  async rpc(name,args){
   assert.ok(allowed.has(name))
@@ -50,10 +50,17 @@ Object.assign(process.env,env)
 try{
  // Real HTTP Request/Response handler with a simulated token verifier.
  const token=(a,s)=>'fixture.'+Buffer.from(JSON.stringify({sub:a,session_id:s})).toString('base64url')+'.fixture'
- const accepted=new Map([[token(actor,session),actor],[token(owner,session),owner],[token(actor,id(99)),actor]])
+ const accepted=new Map([[token(other,otherSession),other],[token(actor,session),actor],[token(owner,session),owner],[token(actor,id(99)),actor]])
  const handler=createAdminHandler({
   env:()=>({...env,VITE_SUPABASE_URL:'https://fixture.invalid',SUPABASE_SECRET_KEY:'fixture'}),
   client:()=>({...db,auth:{async getUser(t){const a=accepted.get(t);return {data:{user:a?{id:a,email_confirmed_at:'verified'}:null},error:a?null:Error('invalid token')}}}}),
+  async submitFunding(db,a,s,u,q,e){
+   const port=reconciledFundingPort(db,a,s,u,q.id)
+   return submitReconciledFunding({...port,async snapshot(){
+    const snap=await port.snapshot()
+    return snap&&snap.wallet_id===q.wallet&&snap.amount===q.amount&&snap.revision===q.revision&&snap.cycle===q.cycle?snap:null
+   }},u,q.id,e,provider)
+  },
   async checkPayin(){throw Error('Legacy provider action forbidden')},
   async syncAccount(){throw Error('Legacy sync forbidden')}
  })
@@ -80,15 +87,18 @@ try{
  const paid=new Date().toISOString()
  const receipt={payment,reference:'salary_credit_'+requestId,wallet:target.reference,amount_kobo:100000,paid}
  const movement={id:movementId,type:'Credit',reference:receipt.reference,amount:100000,fee:0,balanceAfter:100000,createdAt:paid}
- const provider={async verify(){return product},async credit(key,t,r){
+ const provider={async verify(){return product},async balance(){return {available:0,inTransit:0}},async movements(){return []},async credit(key,t,r){
   assert.equal(key,env.HEPAID_SECRET_KEY);assert.deepEqual(t,target);assert.equal(r.reference,receipt.reference);assert.equal(r.amount,100000)
   providerWrites++
   throw Error('Simulated provider applied credit but response was lost')
  }}
- assert.equal((await submitReviewedWalletFunding(walletFundingPort(db,other,otherSession,requestId),requestId,env,provider)).state,'not_claimed')
+ const confirmation={...draft,cycle:view.funding_cycle,confirm:true}
+ assert.equal((await admin('wallet_submit',confirmation,other,otherSession)).status,409)
+ assert.equal((await admin('wallet_submit',{...confirmation,amount:100001})).status,409)
  assert.equal(providerWrites,0)
- assert.equal((await submitReviewedWalletFunding(walletFundingPort(db,actor,session,requestId),requestId,env,provider)).state,'unconfirmed')
- assert.equal((await submitReviewedWalletFunding(walletFundingPort(db,actor,session,requestId),requestId,env,provider)).state,'not_claimed')
+ const sent=await admin('wallet_submit',confirmation)
+ assert.equal(sent.status,202);assert.equal(sent.body.state,'unconfirmed')
+ assert.equal((await admin('wallet_submit',confirmation)).status,409)
  assert.equal(providerWrites,1)
  assert.equal((await admin('wallet_review')).body.funding_request.state,'submitting')
  assert.equal(roleSql('select count(*) from public.wallet_candidate_journal where user_id='+literal(owner)),'0')

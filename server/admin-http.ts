@@ -1,6 +1,7 @@
 import type {SupabaseClient} from '@supabase/supabase-js'
-import {walletAdminOperation} from './wallet-admin.ts'
+import {walletAdminOperation,type SubmitFunding} from './wallet-admin.ts'
 type AdminDependencies={
+ submitFunding?:SubmitFunding,
  env:()=>Record<string,string|undefined>,
  client:(url:string,secret:string)=>SupabaseClient,
  checkPayin:(db:SupabaseClient,id:string,key:string,submit:boolean)=>Promise<string>,
@@ -37,8 +38,8 @@ export function createAdminHandler(deps:AdminDependencies) { return {
       if(!record(input))return reply(400)
       const {operation,target=null,payload={}}=input
       if(typeof operation!=='string'||(target!==null&&!uuid(target))||!record(payload))return reply(400)
-      if (operation==='wallet_review'||operation==='wallet_prepare'||operation==='wallet_cancel') {
-        const result=await walletAdminOperation(db,user.id,session,operation,target,payload,deps.env())
+      if (operation==='wallet_review'||operation==='wallet_prepare'||operation==='wallet_cancel'||operation==='wallet_submit') {
+        const result=await walletAdminOperation(db,user.id,session,operation,target,payload,deps.env(),deps.submitFunding)
         return reply(result.status,result.body)
       }
       if (!['overview','customer','settings','password_change','submit','reconcile','audit'].includes(operation))
