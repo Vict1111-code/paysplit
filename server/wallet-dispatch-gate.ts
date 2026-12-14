@@ -1,5 +1,7 @@
 // CI-only orchestration: claim, but never send a provider payment.
-import type {WalletTarget,WalletMovement,WalletBalance,ProductIdentity} from './wallet-dispatch-types.js'
+import type {WalletTarget,WalletMovement,ProductIdentity} from './hepaid-wallet.js'
+import type {WalletBalance} from './wallet-reconciliation.js'
+import type {SupabaseClient} from '@supabase/supabase-js'
 type Snapshot={owner:string,wallet_id:string,wallet_reference:string,blocked:boolean,movements:unknown[],salary:number,savings:number,reserved:number}
 type Port={snapshot:()=>Promise<Snapshot>,claim:(snapshot:Snapshot,observedAt:string,available:number,inTransit:number,movements:unknown[])=>Promise<unknown|null>}
 type Reads={verify:(key:string,expected:ProductIdentity)=>Promise<ProductIdentity>,
@@ -37,4 +39,22 @@ export async function claimWithReconciliation(port:Port,key:string,target:Wallet
   const claim=await port.claim(snapshot,observedAt,after.available,after.inTransit,normalized)
   return claim===null?{state:'held' as const}:{state:'claimed' as const,claim}
  }catch{return {state:'held' as const}}
+}
+
+// Trusted server adapter: both calls are service-role only. Never pass raw
+// snapshot or the returned recipient record through a user-facing route.
+export function reconciledDispatchPort(db:SupabaseClient,owner:string,operation:string):Port{
+ return {
+  async snapshot(){
+   const r=await db.rpc('wallet_dispatch_snapshot',{owner_id:owner})
+   if(r.error||!r.data||typeof r.data!=='object'||Array.isArray(r.data))throw Error('Snapshot unavailable')
+   return r.data as Snapshot
+  },
+  async claim(snapshot,observedAt,available,inTransit,movements){
+   const r=await db.rpc('claim_reconciled_wallet_payout',{operation,reviewed:snapshot,observed_at:observedAt,
+    provider_available:available,provider_in_transit:inTransit,statement_movements:movements})
+   if(r.error)throw Error('Claim unavailable; reconcile before any submission')
+   return r.data
+  }
+ }
 }
