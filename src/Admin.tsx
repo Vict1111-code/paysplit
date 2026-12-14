@@ -5,6 +5,7 @@ import { hundredths,money } from '../shared/plan.ts'
 import { eligibleReason,lagosDay,summarize,type Customer,type Credit } from '../shared/admin.ts'
 import { phoneNG } from '../shared/account.ts'
 import './admin.css'
+import { WalletAdminPanel } from './WalletAdminPanel'
 
 type Rule = {id:string,name:string,destination:string,amount:number,priority:number,status:string,kind:string}
 type Details = { profile:Customer, revision:string, rules:Rule[], destinations:{
@@ -212,6 +213,7 @@ export function Admin({user,reset}:{user:User,reset:()=>void}) {
             <button disabled={busy} onClick={()=>{ setPay(false);setReview(undefined) }}>Cancel</button>
           </>}
         </section>
+        <WalletAdminPanel key={customer.id} owner={customer.id} request={adminRequest}/>
         <nav>{['Transactions','Split rules','Wallets','Beneficiaries','Profile & verification'].map(t=>
           <button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}</nav>
         {tab==='Transactions' ? transactions : <section className="panel">

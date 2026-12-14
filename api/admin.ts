@@ -1,3 +1,4 @@
+import { walletAdminOperation } from '../server/wallet-admin.js'
 import { syncAccount } from '../server/credits.js'
 import { createClient } from '@supabase/supabase-js'
 import { checkPayin } from '../server/payins.js'
@@ -21,6 +22,10 @@ export default {
       if (!session) return reply(401)
       const input=await request.json()
       const { operation, target=null, payload={} }=input
+      if (operation==='wallet_review'||operation==='wallet_prepare') {
+        const result=await walletAdminOperation(db,user.id,session,operation,target,payload)
+        return reply(result.status,result.body)
+      }
       if (!['overview','customer','settings','password_change','submit','reconcile','audit'].includes(operation))
         return reply(400)
       const payment=operation==='submit' || operation==='reconcile'
