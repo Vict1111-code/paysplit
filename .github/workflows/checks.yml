@@ -110,6 +110,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/staging/wallet_recovery_queue.sql
       - name: Wallet recovery worker lease regression tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_recovery_queue.sql
+      - name: Wallet multi-session concurrency acceptance
+        run: bash supabase/tests/wallet_concurrency.sh
 
   configuration:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/salary-preview'
