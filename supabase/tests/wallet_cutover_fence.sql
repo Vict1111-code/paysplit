@@ -225,5 +225,65 @@ do $$ begin
  then raise exception 'Claim bypass privilege'; end if;
 end $$;
 
+
+-- Synthetic reconciled automatic allocation; both credits are already posted.
+-- Active rules require a valid expected salary in the existing plan constraint.
+update public.profiles set expected_kobo=10000 where user_id='e1000000-0000-4000-8000-000000000001';
+insert into public.split_rules(user_id,destination_id,name,priority,kind,amount,status)
+ select d.user_id,d.id,'Savings fixture',1,'fixed',2000,'active' from public.destinations d
+ where d.user_id='e1000000-0000-4000-8000-000000000001' and d.name='Review fixture';
+insert into public.destinations(id,user_id,kind,name,category,bank_code,bank,account_name,account_number)
+ values('e1000000-0000-4000-8000-000000000099','e1000000-0000-4000-8000-000000000001',
+ 'beneficiary','Held beneficiary','Family','035','Fixture','Fixture','0000000099');
+insert into public.split_rules(user_id,destination_id,name,priority,kind,amount,status)
+ values('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000099','Held beneficiary',2,'fixed',1000,'active');
+set local role service_role;
+do $$
+declare u uuid:='e1000000-0000-4000-8000-000000000001'; snap jsonb;
+begin
+ snap:=public.wallet_savings_allocation_snapshot(u);
+ if snap->>'blocked' is distinct from 'false' then raise exception 'Reconciled fixture blocked'; end if;
+ if public.allocate_reconciled_wallet_savings(u,snap,clock_timestamp(),19800,0,snap->'movements')->>'state'
+ is distinct from 'beneficiary_held' then raise exception 'Beneficiary rule not held'; end if;
+ if exists(select from public.wallet_split_runs where user_id=u) then raise exception 'Held plan posted'; end if;
+end $$;
+reset role;
+update public.split_rules set status='paused' where destination_id='e1000000-0000-4000-8000-000000000099';
+set local role service_role;
+do $$
+declare u uuid:='e1000000-0000-4000-8000-000000000001'; snap jsonb; p uuid; result jsonb;
+begin
+ snap:=public.wallet_savings_allocation_snapshot(u);
+ p:=(snap->>'first_payment')::uuid;
+ if p is null then raise exception 'Missing earliest current month credit'; end if;
+ if p is distinct from (select c.payment_id from public.wallet_credit_inbox c where c.user_id=u order by c.paid_at,c.payment_id limit 1)
+ then raise exception 'Wrong earliest credit'; end if;
+ if public.allocate_reconciled_wallet_savings(u,snap,clock_timestamp()-interval '31 seconds',19800,0,snap->'movements')->>'state' is distinct from 'held'
+ or public.allocate_reconciled_wallet_savings(u,snap,clock_timestamp(),19799,0,snap->'movements')->>'state' is distinct from 'held'
+ or public.allocate_reconciled_wallet_savings(u,snap,clock_timestamp(),19800,1,snap->'movements')->>'state' is distinct from 'held'
+ or public.allocate_reconciled_wallet_savings(u,snap,clock_timestamp(),19800,0,'[]')->>'state' is distinct from 'held'
+ or public.allocate_reconciled_wallet_savings(u,snap||'{"active_rules":[]}',clock_timestamp(),19800,0,snap->'movements')->>'state' is distinct from 'held'
+ then raise exception 'Unreconciled allocation accepted'; end if;
+ result:=public.allocate_reconciled_wallet_savings(u,snap,clock_timestamp(),19800,0,snap->'movements');
+ if result->>'state' is distinct from 'executed' or result->>'payment' is distinct from p::text then raise exception 'Savings allocation failed'; end if;
+ if (select coalesce(sum(amount_kobo),0) from public.wallet_candidate_journal where user_id=u and payment_id=p and credit='wallet')<>2000
+ or exists(select from public.wallet_payout_reservations where user_id=u)
+ or (select count(*) from public.wallet_split_runs where user_id=u)<>1
+ then raise exception 'Unexpected allocations'; end if;
+ if public.allocate_reconciled_wallet_savings(u,snap,clock_timestamp(),19800,0,snap->'movements')->>'state' is distinct from 'held'
+ then raise exception 'Stale ledger snapshot accepted'; end if;
+ snap:=public.wallet_savings_allocation_snapshot(u);
+ if public.allocate_reconciled_wallet_savings(u,snap,clock_timestamp(),19800,0,snap->'movements')->>'state' is distinct from 'already_allocated'
+ then raise exception 'Monthly replay not held'; end if;
+end $$;
+reset role;
+do $$ begin
+ if has_function_privilege('authenticated','public.allocate_reconciled_wallet_savings(uuid,jsonb,timestamptz,bigint,bigint,jsonb)','EXECUTE')
+ or has_function_privilege('anon','public.wallet_savings_allocation_snapshot(uuid)','EXECUTE')
+ or has_function_privilege('service_role','public.execute_wallet_split(uuid,uuid,text,jsonb,jsonb)','EXECUTE')
+ or has_table_privilege('service_role','public.wallet_split_runs','INSERT')
+ then raise exception 'Unsafe savings execution permissions'; end if;
+end $$;
+
 select 'wallet cutover fence checks passed' as result;
 rollback;
