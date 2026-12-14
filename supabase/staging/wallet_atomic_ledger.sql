@@ -36,11 +36,14 @@ create table public.wallet_candidate_journal (
  reference text primary key,
  payment_id uuid not null,
  user_id uuid not null,
- debit text not null check(debit in ('salary','clearing','fee')),
- credit text not null check(credit in ('salary','clearing','fee')),
+ debit text not null check(debit in ('salary','clearing','fee','wallet')),
+ credit text not null check(credit in ('salary','clearing','fee','wallet')),
+ wallet_id uuid,
  amount_kobo bigint not null check(amount_kobo between 1 and 999999999999),
  posted_at timestamptz not null default clock_timestamp(),
  foreign key(payment_id,user_id) references public.wallet_posted_credits(payment_id,user_id),
+ foreign key(user_id,wallet_id) references public.destinations(user_id,id),
+ check((wallet_id is not null)=('wallet' in (debit,credit))),
  check(debit<>credit and 'salary' in (debit,credit))
 );
 alter table public.wallet_posted_credits enable row level security;
