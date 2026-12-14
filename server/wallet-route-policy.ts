@@ -11,7 +11,8 @@ export function recoveryConfiguration(env:Record<string,string|undefined>):{key:
  !isUuid(env.HEPAID_PRODUCT_ID)||!isUuid(env.HEPAID_ORGANIZATION_ID))throw Error('Invalid wallet recovery configuration')
  return {key:env.HEPAID_SECRET_KEY,product:{productId:env.HEPAID_PRODUCT_ID,organizationId:env.HEPAID_ORGANIZATION_ID}}
 }
-export function recoveryRequest(body:unknown){
+export type RecoveryRequest={kind:'bank',reference:string}|{kind:'funding',id:string}|{kind:'payout',id:string}
+export function recoveryRequest(body:unknown):RecoveryRequest{
  if(!body||typeof body!=='object'||Array.isArray(body))throw Error('Invalid recovery request')
  const b=body as Record<string,unknown>
  if(b.kind==='bank'&&isReference(b.reference))return {kind:'bank' as const,reference:b.reference}
