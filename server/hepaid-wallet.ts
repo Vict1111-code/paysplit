@@ -18,8 +18,12 @@ function validId(v: unknown): v is string {
   return typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)
 }
 export class WalletProviderError extends Error {
-  constructor(public stage: 'wallet_read' | 'wallet_credit', public httpStatus?: number) {
+  readonly stage: 'wallet_read' | 'wallet_credit'
+  readonly httpStatus?: number
+  constructor(stage: 'wallet_read' | 'wallet_credit', httpStatus?: number) {
     super(stage === 'wallet_credit' ? 'Credit outcome unconfirmed; reconcile original reference' : 'Wallet unavailable')
+    this.stage = stage
+    this.httpStatus = httpStatus
   }
 }
 async function call(key: string, path: string, stage: 'wallet_read' | 'wallet_credit', body?: object, idem?: string): Promise<unknown> {
