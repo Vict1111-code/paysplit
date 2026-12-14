@@ -1,5 +1,5 @@
 // Direct sandbox verification. No request bodies or provider evidence are logged.
-import {ProviderError,type Config,type Method} from './providers.ts'
+import {ProviderError,type Config,type Method} from './providers.js'
 const host='https://sandbox.dojah.io'
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const score=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)&&v>=90&&v<=100

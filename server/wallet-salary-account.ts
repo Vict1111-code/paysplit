@@ -1,6 +1,6 @@
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {accountingMode} from './accounting-mode.js'
-import {salaryAccountView} from '../shared/wallet-customer.ts'
+import {salaryAccountView} from '../shared/wallet-customer.js'
 export async function ownWalletSalaryAccount(db:SupabaseClient,owner:string){
  if(await accountingMode(db,owner)!=='wallet')throw Error('Salary account unavailable')
  const [w,k,b]=await Promise.all([

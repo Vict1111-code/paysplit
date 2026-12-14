@@ -1,4 +1,4 @@
-import type {Destination} from './plan.ts'
+import type {Destination} from './plan.js'
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)
 const nonempty=(v:unknown):v is string=>typeof v==='string'&&v.trim().length>0&&v.length<=200

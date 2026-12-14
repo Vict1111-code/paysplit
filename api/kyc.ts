@@ -1,7 +1,7 @@
 import {createClient} from '@supabase/supabase-js'
 import {accountingMode} from '../server/accounting-mode.js'
-import {customKycEnabled,parseCustomKyc,verifyCustomIdentity} from '../server/custom-kyc.ts'
-import {completeFreshWallet,enrolledWalletOnboarding,walletOnboardingConfiguration} from '../server/wallet-onboarding.ts'
+import {customKycEnabled,parseCustomKyc,verifyCustomIdentity} from '../server/custom-kyc.js'
+import {completeFreshWallet,enrolledWalletOnboarding,walletOnboardingConfiguration} from '../server/wallet-onboarding.js'
 import {serverSecret,ProviderError} from '../server/providers.js'
 import {transition,type Row} from '../server/kyc-lifecycle.js'
 const reply=(status:number,body:object={})=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}})
