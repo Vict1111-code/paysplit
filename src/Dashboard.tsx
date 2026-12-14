@@ -23,6 +23,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [link, setLink] = useState('')
+  const [canRestart, setCanRestart] = useState(false)
   const load = useCallback(async () => {
     const [p, k, balances, summary] = await Promise.all([
       client!.from('profiles').select('payday').eq('user_id', user.id).maybeSingle(),
@@ -41,7 +42,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
     load().catch(() => setMessage('Unable to load your account. Please refresh.'))
   }, [load])
 
-  async function act(action: 'start' | 'check' | 'payday', day?: number) {
+  async function act(action: 'start' | 'check' | 'restart' | 'payday', day?: number) {
     setMessage('')
     setBusy(true)
     try {
@@ -62,8 +63,9 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
           return
         }
         const result = await response.json()
-        setLink(result.code ? 'https://identity.dojah.io/verify/' + encodeURIComponent(result.code) : '')
-        setMessage(result.message ?? (result.state === 'pending' ? 'Verification is still in progress.' : ''))
+        setCanRestart(result.canRestart === true)
+        setLink(typeof result.code === 'string' && response.ok && !result.state && !result.message ? 'https://identity.dojah.io/verify/' + encodeURIComponent(result.code) : '')
+        setMessage(result.message ?? (result.state === 'pending' ? 'Verification is still in progress.' : result.state === 'failed' ? 'Verification unsuccessful. Start a new check.' : ''))
         if (!response.ok && !result.message) throw Error()
       }
       await load()
@@ -75,6 +77,13 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
   }
 
   const status = data?.status
+  useEffect(() => {
+    if (!status || !['started','pending','verified'].includes(status.state)) return
+    const refresh = () => { if (document.visibilityState === 'visible') void load().catch(() => {}) }
+    window.addEventListener('focus', refresh)
+    const timer = window.setInterval(refresh, 15000)
+    return () => { window.removeEventListener('focus', refresh); window.clearInterval(timer) }
+  }, [status?.state, load])
   const active = status?.state === 'active'
   const verified = status?.state === 'verified'
   const canStart = !status || status.state === 'failed'
@@ -125,6 +134,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
           {!verified && (link ? <a className="button" href={link} target="_blank" rel="noopener noreferrer">Open Dojah ↗</a> :
             <button className="button" disabled={busy} onClick={() => act('start')}>
               {canStart ? 'Start verification' : 'Resume verification'}</button>)}
+          {canRestart && !verified && !canStart && <button disabled={busy} onClick={() => act('restart')}>Restart unavailable verification</button>}
           {!canStart && <button disabled={busy} onClick={() => act('check')}>
             {verified ? 'Request salary account' : 'Check verification status'}</button>}
         </>}

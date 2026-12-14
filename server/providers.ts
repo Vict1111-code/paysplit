@@ -1,30 +1,55 @@
-type Method = 'bvn' | 'nin'
+export type Method = 'bvn' | 'nin'
 type Identity = { number: string, name: string }
-type Result = { status: 'pending' | 'failed' } | { status: 'verified', identity: Identity }
-type Checks = {
+export type Result = { status: 'pending' | 'failed' } | { status: 'verified', identity: Identity }
+export type Checks = {
   status?: boolean
   verification_status?: string
   reference_id?: string
+  widget_id?: string
+  id_type?: string
   data?: {
-    selfie?: { status?: boolean }
+    selfie?: { status?: boolean, data?: { liveness_score?: unknown, match_score?: unknown } }
     government_data?: { status?: boolean, data?: Partial<Record<Method, Record<string, unknown>>> }
   }
 }
 
+export class ProviderError extends Error {
+  constructor(public code: string, public httpStatus?: number) {
+    super(code)
+    this.name = 'ProviderError'
+  }
+}
+
+export function widgetId(env: Config) {
+  const id = env.DOJAH_WIDGET_ID?.trim()
+  if (!id || !/^[a-fA-F0-9]{24}$/.test(id)) throw new ProviderError('DOJAH_WIDGET_CONFIG')
+  return id
+}
+
 export function assess(result: Checks, reference: string, method: Method): Result {
-  if (result.reference_id !== reference) throw Error('Mismatched verification')
+  if (!result || result.reference_id !== reference) throw new ProviderError('DOJAH_REFERENCE_MISMATCH')
   if (['Failed','Abandoned'].includes(result.verification_status ?? '')) return { status: 'failed' }
-  if (result.verification_status !== 'Completed') return { status: 'pending' }
+  if (['Ongoing','Pending'].includes(result.verification_status ?? '')) return { status: 'pending' }
+  if (result.verification_status !== 'Completed') throw new ProviderError('DOJAH_RESULT_SCHEMA')
   const government = result.data?.government_data
-  const record = government?.data?.[method]
+  const entry = government?.data?.[method]
+  const record = entry?.entity && typeof entry.entity === 'object' ? entry.entity as Record<string, unknown> : entry
   if (result.status !== true || result.data?.selfie?.status !== true ||
       government?.status !== true || !record) return { status: 'failed' }
+  if (result.id_type && result.id_type.toLowerCase() !== method) return { status: 'failed' }
+  // Require explicit evidence for both mandatory biometric checks. Null/missing
+  // scores need provider clarification; never approve on an overall flag alone.
+  const scores = result.data?.selfie?.data
+  const validScore = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100
+  if (!validScore(scores?.liveness_score) || !validScore(scores?.match_score))
+    throw new ProviderError('DOJAH_BIOMETRIC_EVIDENCE_MISSING')
+  if (scores.liveness_score < 65 || scores.match_score < 65) return { status: 'failed' }
   const number = record[method]
   const first = record.first_name
   const last = record.last_name
   if (typeof number !== 'string' || !/^\d{11}$/.test(number) ||
       typeof first !== 'string' || !first.trim() || typeof last !== 'string' || !last.trim())
-    throw Error('Missing verified details')
+    throw new ProviderError('DOJAH_IDENTITY_SCHEMA')
   return { status: 'verified', identity: { number, name: first.trim() + ' ' + last.trim() } }
 }
 
@@ -35,8 +60,8 @@ async function request(url: string, headers: Record<string,string>, body?: objec
     method: body ? 'POST' : 'GET', headers: { ...headers, 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined, redirect: 'error', signal: AbortSignal.timeout(12000)
   })
-  if (!response.ok) throw Error('Provider unavailable')
-  return response.json()
+  if (!response.ok) throw new ProviderError('PROVIDER_HTTP_ERROR', response.status)
+  try { return await response.json() } catch { throw new ProviderError('PROVIDER_JSON_ERROR') }
 }
 
 export function dojah(env: Config) {
@@ -45,15 +70,16 @@ export function dojah(env: Config) {
   return {
     async start(method: Method) {
       const result = await request(base + '/initiate', headers, {
-        widget_id: env.DOJAH_WIDGET_ID, type: method + '_with_selfie'
+        widget_id: widgetId(env), type: method + '_with_selfie'
       })
       const { reference_id, ucode } = result.entity ?? {}
       if (typeof reference_id !== 'string' || !reference_id ||
-          typeof ucode !== 'string' || !/^[\w-]+$/.test(ucode)) throw Error('Invalid session')
+          typeof ucode !== 'string' || !/^[\w-]+$/.test(ucode)) throw new ProviderError('DOJAH_SESSION_SCHEMA')
       return { provider_ref: reference_id, session_code: ucode }
     },
     async check(reference: string, method: Method) {
       const result = await request(base + '?reference_id=' + encodeURIComponent(reference), headers)
+      if (result?.widget_id && result.widget_id !== widgetId(env)) throw new ProviderError('DOJAH_WIDGET_MISMATCH')
       return assess(result, reference, method)
     }
   }

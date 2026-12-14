@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
-import { dojah, reserve, type Config } from '../server/providers.js'
+import { dojah, widgetId, ProviderError, type Config } from '../server/providers.js'
+import { canRestartMissing, diagnose, reconcile, transition, type Row } from '../server/kyc-lifecycle.js'
 
 declare const process: { env: Config }
 
@@ -18,21 +19,28 @@ export default {
     if (!url || !secret || !env.DOJAH_APP_ID || !env.DOJAH_SECRET_KEY || !env.DOJAH_WIDGET_ID)
       return reply({ message: 'Verification is awaiting sandbox configuration.' }, 503)
 
+    const requestId = crypto.randomUUID()
+    let stage = 'configuration'
     try {
+      widgetId(env)
+      stage = 'authentication'
       const db = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } })
       const { data: { user }, error } = await db.auth.getUser(token)
       if (error || !user?.email_confirmed_at || !user.email) return reply({}, 401)
       const body = await req.json().catch(() => null)
-      if (!['start','check'].includes(body?.action)) return reply({}, 400)
+      if (!['start','check','restart'].includes(body?.action)) return reply({}, 400)
+      stage = 'profile_read'
       const profile = await db.from('profiles').select('country').eq('user_id', user.id).maybeSingle()
       if (profile.error) throw profile.error
       if (profile.data?.country !== 'NG') return reply({ message: 'Save your Nigerian profile first.' }, 403)
+      stage = 'onboarding_read'
       const table = () => db.from('onboarding')
       const { data: row, error: readError } = await table().select('*').eq('user_id', user.id).maybeSingle()
       if (readError) throw readError
       if (row?.state === 'active') return reply({ state: 'active' })
       const provider = dojah(env)
       if (body.action === 'start') {
+        stage = 'dojah_initiate'
         if (row?.session_code && ['started','pending'].includes(row.state))
           return reply({ code: row.session_code })
         if (row && row.state !== 'failed') return reply({}, 409)
@@ -40,6 +48,7 @@ export default {
         if (row && Date.now() - Date.parse(row.updated_at) < 60000)
           return reply({ message: 'Wait one minute before retrying.' }, 429)
         const session = await provider.start(body.method)
+        stage = 'onboarding_write'
         const values = { ...session, user_id: user.id, method: body.method,
           state: 'started', updated_at: new Date().toISOString() }
         const write = row
@@ -50,27 +59,38 @@ export default {
         return reply({ code: session.session_code })
       }
       if (!row || row.state === 'failed') return reply({}, 409)
-      const result = await provider.check(row.provider_ref, row.method)
-      async function save(state: string, fields = {}) {
-        const updated = await table().update({ ...fields, state, updated_at: new Date().toISOString() })
-          .eq('user_id', row.user_id).eq('provider_ref', row.provider_ref).eq('state', row.state)
-          .select('user_id').single()
-        if (updated.error) throw updated.error
-        row.state = state
+      stage = 'dojah_status'
+      let result
+      try {
+        result = await provider.check(row.provider_ref, row.method)
+      } catch (error) {
+        if (error instanceof ProviderError && error.code === 'PROVIDER_HTTP_ERROR' && error.httpStatus === 404) {
+          const retry = canRestartMissing(row as Row)
+          diagnose(error, stage, requestId)
+          if (body.action === 'restart' && retry) {
+            // Keep the old reference in the failed row until a new attempt is
+            // requested. No identity approval or money movement on this path.
+            await transition(db, row as Row, 'failed', { session_code: null })
+            return reply({ state: 'failed', message: 'Previous session unavailable. Start a new verification.', requestId })
+          }
+          return reply({ code: 'KYC_REFERENCE_UNAVAILABLE', canRestart: retry,
+            message: retry ? 'Dojah cannot find this session. You can restart verification.' :
+              'Dojah cannot find this session yet. Check again later.', requestId }, 409)
+        }
+        throw error
       }
-      if (result.status !== 'verified') {
-        if (row.state === 'verified') throw Error('Reconciliation required')
-        await save(result.status, result.status === 'failed' ? { session_code: null } : {})
-        return reply({ state: result.status })
-      }
-      if (row.state !== 'verified') await save('verified', { session_code: null })
-      if (!env.HEPAID_SECRET_KEY?.startsWith('hp_test_sk_'))
-        return reply({ message: 'Verified. Salary account setup awaits sandbox configuration.' }, 503)
-      const account = await reserve(env.HEPAID_SECRET_KEY, user.id, user.email, row.method, result.identity)
-      await save('active', account)
-      return reply({ state: 'active' })
-    } catch {
-      return reply({ message: 'Unable to confirm the provider response. Please check again shortly.' }, 502)
+      if (body.action === 'restart' && result.status !== 'failed')
+        return reply({ message: 'Session is still available. Check its status instead.', requestId }, 409)
+      stage = 'kyc_reconcile'
+      const state = await reconcile(db, row as Row, result, user.email, env)
+      return reply({ state })
+    } catch (error) {
+      const { code } = diagnose(error, stage, requestId)
+      const message = code === 'DOJAH_WIDGET_CONFIG' ? 'Verification configuration is invalid.' :
+        code === 'DOJAH_BIOMETRIC_EVIDENCE_MISSING' ? 'Dojah has not provided both biometric check results. Verification remains restricted.' :
+        code === 'KYC_CONCURRENT_UPDATE' ? 'Verification changed. Refresh your account and check again.' :
+        'Unable to confirm verification at ' + stage.replaceAll('_', ' ') + '. Please check again shortly.'
+      return reply({ message, code, requestId }, code === 'KYC_CONCURRENT_UPDATE' ? 409 : 502)
     }
   }
 }
