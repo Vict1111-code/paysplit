@@ -119,7 +119,9 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_monthly_fixture.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_monthly_cycles.sql
       - name: Apply final wallet submission privilege fence in isolated CI only
-        run: psql -v ON_ERROR_STOP=1 -f supabase/staging/wallet_submission_release.sql
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/staging/wallet_submission_release.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_onboarding.sql
       - name: Reconciled wallet funding claim acceptance
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_funding_gate_fixture.sql
@@ -170,6 +172,8 @@ jobs:
           done
       - name: Install candidate atomically with final privilege and empty-state audit
         run: psql -X -v ON_ERROR_STOP=1 --single-transaction -f /tmp/wallet-release.sql
+      - name: Fresh wallet onboarding acceptance
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_onboarding.sql
       - name: Verify final schema through integrated lifecycle (simulated provider)
         run: node supabase/tests/wallet_lifecycle.mjs
         env:

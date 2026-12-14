@@ -1,4 +1,5 @@
-import { requireLegacyAccounting } from './accounting-mode.js'
+import {completeFreshWallet,enrolledWalletOnboarding,walletOnboardingConfiguration} from './wallet-onboarding.js'
+import { accountingMode,requireLegacyAccounting } from './accounting-mode.js'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { ProviderError, reserve, type Config, type Method, type Result } from './providers.js'
 
@@ -21,7 +22,11 @@ export async function transition(db: SupabaseClient, row: Row, state: Row['state
 }
 
 export async function reconcile(db: SupabaseClient, row: Row, result: Result, email: string, env: Config) {
-  await requireLegacyAccounting(db,row.user_id)
+  const mode=await accountingMode(db,row.user_id)
+  if(mode==='wallet')return row.state
+  const cfg=walletOnboardingConfiguration(env)
+  const fresh=mode==='frozen'&&!!cfg&&await enrolledWalletOnboarding(db,row.user_id)
+  if(!fresh&&(mode!=='legacy'||(cfg&&row.state!=='active')))throw new ProviderError('WALLET_ONBOARDING_HELD')
   if (row.state === 'active' || row.state === 'failed') return row.state
   if (result.status !== 'verified') {
     // A delayed/duplicate event may not downgrade a verified account.
@@ -34,6 +39,7 @@ export async function reconcile(db: SupabaseClient, row: Row, result: Result, em
     return (await transition(db, row, result.status, close ? { session_code: null } : {})).state
   }
   if (row.state !== 'verified') row = await transition(db, row, 'verified', { session_code: null })
+  if(fresh)return completeFreshWallet(db,{customerId:row.user_id,email},row.provider_ref,{method:row.method,...result.identity},env)
   if (!env.HEPAID_SECRET_KEY?.startsWith('hp_test_sk_')) throw new ProviderError('HEPAID_SANDBOX_CONFIG')
   // reserve uses a deterministic per-user reference and provider idempotency key.
   await requireLegacyAccounting(db,row.user_id)
