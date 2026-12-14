@@ -13,7 +13,7 @@ export function parseHistory(value:unknown):WalletHistory{
  const seen=new Set<string>()
  const rows=v.rows.map((r):HistoryEntry=>{
   if(!r||typeof r!=='object'||!kinds.includes(r.kind)||typeof r.reference!=='string'||seen.has(r.reference)||typeof r.postedAt!=='string'||!/(Z|[+-]\d{2}:\d{2})$/.test(r.postedAt)||!Number.isFinite(Date.parse(r.postedAt))||typeof r.amountKobo!=='string'||!/^\d{1,12}$/.test(r.amountKobo)||BigInt(r.amountKobo)<1n||BigInt(r.amountKobo)>999999999999n)throw Error('Invalid posting')
-  const kind=r.kind as HistoryKind,[prefix,...ids]=r.reference.split(':')
+  const kind=r.kind as HistoryKind,[prefix,...ids]=(r.reference as string).split(':')
   const direction=['salary','reversal','fee_return'].includes(kind)?'credit':'debit'
   if(prefix!==prefixes[kind]||ids.length!==(kind==='saving'?2:1)||!ids.every(id=>uuid.test(id))||r.direction!==direction)throw Error('Invalid posting reference')
   seen.add(r.reference)

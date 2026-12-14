@@ -1,5 +1,5 @@
 import type {SupabaseClient} from '@supabase/supabase-js'
-import {walletAdminOperation,type SubmitFunding} from './wallet-admin.ts'
+import {walletAdminOperation,type SubmitFunding} from './wallet-admin.js'
 type AdminDependencies={
  submitFunding?:SubmitFunding,
  env:()=>Record<string,string|undefined>,

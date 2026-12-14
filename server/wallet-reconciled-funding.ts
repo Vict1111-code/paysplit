@@ -1,8 +1,8 @@
 // Candidate provider-submission gate. No API route or scheduler invokes it.
 import type {SupabaseClient} from '@supabase/supabase-js'
 import type {WalletTarget,WalletMovement,ProductIdentity,WalletCreditRequest} from './hepaid-wallet.js'
-import {normalizeDispatchStatement} from './wallet-dispatch-gate.ts'
-import {fundingConfiguration,submitReviewedWalletFunding,walletFundingPort} from './wallet-funding.ts'
+import {normalizeDispatchStatement} from './wallet-dispatch-gate.js'
+import {fundingConfiguration,submitReviewedWalletFunding,walletFundingPort} from './wallet-funding.js'
 type Claim=NonNullable<Awaited<ReturnType<ReturnType<typeof walletFundingPort>['claim']>>>
 type Receipt={payment:string,reference:string,wallet:string,amount_kobo:number,paid:string}
 export type FundingSubmissionSnapshot={owner:string,wallet_id:string,wallet_reference:string,blocked:boolean,salary:number,savings:number,reserved:number,request:string,amount:number,revision:string,cycle:string,movements:unknown[]}

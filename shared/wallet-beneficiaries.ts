@@ -1,4 +1,4 @@
-import {validateWalletPostings} from './wallet-history.ts'
+import {validateWalletPostings} from './wallet-history.js'
 export const BENEFICIARY_LIMIT=100
 export const OPERATION_LIMIT=200
 export const PAYOUT_POSTING_LIMIT=800

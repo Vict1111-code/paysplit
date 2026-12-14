@@ -1,4 +1,4 @@
-import { allocate, type Rule } from './allocate.ts'
+import { allocate, type Rule } from './allocate.js'
 
 export type Destination = {
   id: string

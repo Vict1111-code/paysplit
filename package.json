@@ -8,9 +8,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --import ./scripts/source-ts-resolution.mjs --test tests/*.test.mjs",
     "preview": "vite preview",
-    "sandbox:preflight": "node scripts/wallet-sandbox-preflight.mjs",
+    "sandbox:preflight": "node --import ./scripts/source-ts-resolution.mjs scripts/wallet-sandbox-preflight.mjs",
     "sandbox:config-check": "node scripts/check-sandbox-release.mjs"
   },
   "dependencies": {

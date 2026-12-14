@@ -1,6 +1,6 @@
-import {lagosDay} from './admin.ts'
-import {decimal,validRange} from './statement.ts'
-import {validateWalletPostings,historyLabels,type HistoryEntry} from './wallet-history.ts'
+import {lagosDay} from './admin.js'
+import {decimal,validRange} from './statement.js'
+import {validateWalletPostings,historyLabels,type HistoryEntry} from './wallet-history.js'
 export const STATEMENT_LIMIT=500
 export type StatementRow=HistoryEntry&{day:string,balanceKobo:string}
 export type WalletStatement={start:string,end:string,openingKobo:string,incomingKobo:string,outgoingKobo:string,closingKobo:string,rows:StatementRow[]}

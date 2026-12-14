@@ -130,7 +130,7 @@ jobs:
         with:
           node-version: 24
       - name: Wallet integrated financial lifecycle acceptance (simulated provider)
-        run: node supabase/tests/wallet_lifecycle.mjs
+        run: node --import ./scripts/source-ts-resolution.mjs supabase/tests/wallet_lifecycle.mjs
         env:
           PAYSPLIT_ISOLATED_LIFECYCLE: 'true'
 
@@ -175,7 +175,7 @@ jobs:
       - name: Fresh wallet onboarding acceptance
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_onboarding.sql
       - name: Verify final schema through integrated lifecycle (simulated provider)
-        run: node supabase/tests/wallet_lifecycle.mjs
+        run: node --import ./scripts/source-ts-resolution.mjs supabase/tests/wallet_lifecycle.mjs
         env:
           PAYSPLIT_ISOLATED_LIFECYCLE: 'true'
 

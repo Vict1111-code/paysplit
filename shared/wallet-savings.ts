@@ -1,4 +1,4 @@
-import {validateWalletPostings,type HistoryEntry} from './wallet-history.ts'
+import {validateWalletPostings,type HistoryEntry} from './wallet-history.js'
 export const DESTINATION_LIMIT=100
 export const CONTRIBUTION_LIMIT=500
 export type SavingsDestination={id:string,name:string,category:string,note:string,targetKobo:string|null,balanceKobo:string,progressBasisPoints:number|null,contributionCount:number,recent:HistoryEntry[]}
