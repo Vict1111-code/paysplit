@@ -8,7 +8,7 @@ async function request(userId:string,body:object){
  if(!r.ok)throw Error(typeof v.message==='string'?v.message:'Verification unavailable.')
  return v
 }
-export function NativeKyc({userId,onComplete,children}:{userId:string,onComplete:()=>Promise<void>,children:React.ReactNode}){
+export function NativeKyc({userId,onComplete,onAvailability,children}:{userId:string,onComplete:()=>Promise<void>,onAvailability:(value:boolean)=>void,children:React.ReactNode}){
  const [availability,setAvailability]=useState<boolean>(),[state,setState]=useState('new'),[method,setMethod]=useState('bvn'),[number,setNumber]=useState(''),[consent,setConsent]=useState(false)
  const [step,setStep]=useState(2),[busy,setBusy]=useState(false),[camera,setCamera]=useState(false),[error,setError]=useState('')
  const stream=useRef<MediaStream|null>(null),video=useRef<HTMLVideoElement>(null),alive=useRef(true),working=useRef(false)
@@ -16,7 +16,7 @@ export function NativeKyc({userId,onComplete,children}:{userId:string,onComplete
  async function status(){
   const r=await request(userId,{action:'status'})
   if(!alive.current)return
-  setAvailability(r.available===true);setState(r.state??'new')
+  setAvailability(r.available===true);onAvailability(r.available===true);setState(r.state??'new')
   if(r.state==='complete')await onComplete()
  }
  useEffect(()=>{alive.current=true;void status().catch(()=>{if(alive.current)setError('Unable to check verification availability. Refresh.')})
@@ -40,7 +40,7 @@ export function NativeKyc({userId,onComplete,children}:{userId:string,onComplete
   const image=canvas.toDataURL('image/jpeg',0.8).split(',')[1];canvas.width=0;canvas.height=0
   stop();working.current=true;setBusy(true);setError('')
   try{await request(userId,{action:'verify',method,number,image,consent:true});setNumber('');setConsent(false);await onComplete()}
-  catch(e){setNumber('');setConsent(false);setStep(2);setError(e instanceof Error?e.message:'Verification unavailable.');await status().catch(()=>{})}
+  catch(e){setNumber('');setConsent(false);setStep(2);setError(e instanceof Error?e.message:'Verification unavailable.');await status().catch(()=>{});await onComplete().catch(()=>{})}
   finally{working.current=false;if(alive.current)setBusy(false)}
  }
  async function recover(){

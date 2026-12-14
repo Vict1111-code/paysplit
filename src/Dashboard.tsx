@@ -31,6 +31,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
   const [busy, setBusy] = useState(false)
   const [link, setLink] = useState('')
   const [canRestart, setCanRestart] = useState(false)
+  const [nativeKyc,setNativeKyc]=useState(false)
   const inFlight = useRef(false)
   const autoCheckedAt = useRef(0)
   const load = useCallback(async () => {
@@ -106,7 +107,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
   const enrolling=accounting?.mode==='frozen'&&accounting.onboarding===true
   const status = accounting?.mode==='legacy'||enrolling?data?.status:undefined
   useEffect(() => {
-    if (!status || !['started','pending','verified'].includes(status.state)) return
+    if (nativeKyc || !status || !['started','pending','verified'].includes(status.state)) return
     const refresh = () => {
       if (document.visibilityState !== 'visible' || inFlight.current) return
       if (Date.now() - autoCheckedAt.current >= 30_000) {
@@ -117,7 +118,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
     window.addEventListener('focus', refresh)
     const timer = window.setInterval(refresh, 15000)
     return () => { window.removeEventListener('focus', refresh); window.clearInterval(timer) }
-  }, [status?.state, load])
+  }, [status?.state, load,nativeKyc])
   const awaitingEvidence = status?.state === 'pending'
   const active = status?.state === 'active'
   const verified = status?.state === 'verified'
@@ -163,7 +164,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
           <button onClick={() => navigator.clipboard.writeText(status.account_number!)
             .then(() => setMessage('Account number copied.')).catch(() => setMessage('Select the account number to copy it.'))}>Copy number</button>
           <p>Sandbox only. Never send real money.</p>
-        </> : <NativeKyc key={user.id} userId={user.id} onComplete={load}>
+        </> : <NativeKyc key={user.id} userId={user.id} onComplete={load} onAvailability={setNativeKyc}>
           <p>{verified ? 'Identity verified. Request your dedicated sandbox collection account.' :
             'Use only provider test data. Complete your checks on Dojah and return here; PaySplit checks the result automatically.'}</p>
           {status?.state === 'failed' && <p role="alert">Verification was unsuccessful. Start a new check.</p>}

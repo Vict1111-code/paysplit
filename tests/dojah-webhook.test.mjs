@@ -14,9 +14,9 @@ test.after(() => rmSync(out, { recursive: true, force: true }))
 execFileSync(process.execPath, [
   join(root, 'node_modules/typescript/bin/tsc'),
   '--target', 'ES2022', '--module', 'ESNext',
-  '--moduleResolution', 'Bundler', '--strict', '--skipLibCheck',
+  '--moduleResolution', 'Bundler', '--strict', '--skipLibCheck', '--rewriteRelativeImportExtensions',
   '--rootDir', root, '--outDir', out,
-  'api/onboarding.ts', 'api/webhooks/dojah.ts'
+  'api/onboarding.ts', 'api/webhooks/dojah.ts', 'api/kyc.ts'
 ], { cwd: root, stdio: 'inherit' })
 const emitted = path => import(pathToFileURL(join(out, path)).href)
 const { signedDojah, parseDojah } = await emitted('server/dojah-webhook.js')
@@ -25,6 +25,9 @@ const { canRestartMissing, reconcile } = await emitted('server/kyc-lifecycle.js'
 test('compiled API entrypoints load and reject unsupported or unauthorized requests', async () => {
   const { default: onboarding } = await emitted('api/onboarding.js')
   const { default: webhook } = await emitted('api/webhooks/dojah.js')
+  const { default: native } = await emitted('api/kyc.js')
+  assert.equal((await native.fetch(new Request('https://example.invalid/api/kyc'))).status,405)
+  assert.equal((await native.fetch(new Request('https://example.invalid/api/kyc',{method:'POST'}))).status,401)
   assert.equal((await onboarding.fetch(new Request('https://example.invalid/api/onboarding'))).status, 405)
   assert.equal((await webhook.fetch(new Request('https://example.invalid/api/webhooks/dojah'))).status, 405)
   assert.equal((await onboarding.fetch(new Request('https://example.invalid/api/onboarding', { method: 'POST' }))).status, 401)
