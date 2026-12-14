@@ -89,6 +89,15 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/staging/wallet_payout_recovery.sql
       - name: Wallet payout recovery regression tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_payout_recovery.sql
+      - name: Apply shared movement identity in isolated CI only
+        run: psql -v ON_ERROR_STOP=1 -f supabase/staging/wallet_movement_identity.sql
+      - name: Global movement identity regression tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_movement_identity.sql
+      - name: Recheck all recovery paths with global movement identity
+        run: |
+          for suite in wallet_direct_recovery wallet_bank_recovery wallet_payout_recovery; do
+            psql -v ON_ERROR_STOP=1 -f "supabase/tests/$suite.sql"
+          done
 
   configuration:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/salary-preview'
