@@ -19,6 +19,9 @@ begin
     or has_any_column_privilege(r,rel,'SELECT,INSERT,UPDATE,REFERENCES')
     then raise exception 'Unexpected direct customer access: % %',r,t; end if;
   end loop;
+  if has_table_privilege('service_role',rel,'INSERT,UPDATE,DELETE,TRUNCATE')
+   or has_any_column_privilege('service_role',rel,'INSERT,UPDATE') then
+   raise exception 'Direct service-role wallet write: %',t; end if;
   -- No seeded wallet mode, money, identity, or queue records.
   execute format('select exists(select 1 from public.%I)',t) into strict r;
   if r::boolean then raise exception 'Unexpected release data: %',t; end if;
@@ -28,7 +31,12 @@ begin
  'public.claim_wallet_funding(uuid,uuid,uuid)',
  'public.claim_reviewed_wallet_funding(uuid,uuid,uuid)',
  'public.claim_wallet_payout(uuid)',
- 'public.execute_wallet_split(uuid,uuid,text,jsonb,jsonb)'
+ 'public.execute_wallet_split(uuid,uuid,text,jsonb,jsonb)',
+ 'public.capture_admin_wallet_credit(uuid)',
+ 'public.capture_bank_wallet_payment(uuid,uuid,uuid,text,bigint,bigint,text,timestamptz)',
+ 'public.post_wallet_bank_credit(uuid)',
+ 'public.reserve_wallet_payout(uuid,uuid,uuid,uuid,bigint,bigint,text)',
+ 'public.settle_wallet_payout(uuid,uuid,text,text,bigint,bigint,text,bigint)'
  ] loop
   foreach r in array array['anon','authenticated','service_role'] loop
    if has_function_privilege(r,f,'EXECUTE') then raise exception 'Bypass granted: % %',r,f; end if;
