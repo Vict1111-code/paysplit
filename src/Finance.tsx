@@ -1,3 +1,4 @@
+import {DestinationDirectory} from './DestinationDirectory'
 import React, { useEffect, useRef, useState } from 'react'
 import {walletPlanBalances} from '../shared/wallet-customer.ts'
 import type {SavingsView} from '../shared/wallet-savings.ts'
@@ -78,7 +79,7 @@ export function Finance({ userId, initial, showRules, accountingMode='legacy',se
   const [selected,select] = useState('')
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
-  const [activity,setActivity] = useState<{posted_at:string,credit:string,amount_kobo:number}[]>([])
+  const [activity,setActivity] = useState<{posted_at:string,credit:string,amount_kobo:number|string}[]>([])
   const [transfers,setTransfers] = useState<BeneficiaryMovement[]>([])
   const [walletTransfers,setWalletTransfers]=useState<BeneficiaryView>()
   const [totalSent,setTotalSent] = useState<bigint>(0n)
@@ -89,7 +90,6 @@ export function Finance({ userId, initial, showRules, accountingMode='legacy',se
   const [review,setReview] = useState<PlanRule>()
   const [filter,setFilter] = useState('all')
   const [kind,setKind] = useState<PlanRule['kind']>('fixed')
-  const [search,setSearch] = useState('')
   useEffect(() => {
     let active=true;setData(undefined)
     readData(userId,accountingMode).then(d=>{if(active)setData(d)}).catch(e=>{if(active)setError(e.message)})
@@ -137,7 +137,7 @@ export function Finance({ userId, initial, showRules, accountingMode='legacy',se
             const report=await walletRequest(userId,'wallet-savings') as SavingsView
             const match=report.destinations.find(d=>d.id===id)
             if(!match)throw Error('Savings activity unavailable')
-            setActivity(match.recent.map(e=>({posted_at:e.postedAt,credit:'wallet',amount_kobo:Number(e.amountKobo)})))
+            setActivity(match.recent.map(e=>({posted_at:e.postedAt,credit:'wallet',amount_kobo:e.amountKobo})))
           }
         } else if (dest?.kind === 'beneficiary') {
           const [history, totals] = await Promise.all([
@@ -274,27 +274,7 @@ export function Finance({ userId, initial, showRules, accountingMode='legacy',se
           <button disabled={busy} onClick={() => open('delete rule',r.destination_id)}>Delete</button>
         </article>)}
     </> : <>
-      <div className="tabs">{!setup&&(['wallet','beneficiary'] as Kind[]).map(k =>
-        <button key={k} aria-pressed={page===k} onClick={() => {setPage(k); setSearch('')}}>
-          {k==='wallet' ? 'Wallets' : 'Beneficiaries'}</button>)}
-        <input type="search" aria-label="Search destinations" placeholder="Search by name" value={search} onChange={e => setSearch(e.target.value)}/>
-      </div>
-      {!data.destinations.some(d => d.kind===page) && <p>{page==='wallet' ? 'Create a wallet to start saving.' : 'Add someone you pay regularly.'}</p>}
-      <div className="cards">{data.destinations.filter(d => d.kind===page && d.name.toLowerCase().includes(search.toLowerCase())).map(d => {
-        const linked = data.rules.find(r => r.destination_id===d.id)
-        const balance = data.balances[d.id] ?? 0n
-        return <article className="panel" key={d.id}>
-          <small>{d.category}</small><h2>{d.name}</h2>
-          {page==='wallet' ? <><strong>{money(balance)}</strong>
-            {d.target_kobo && <><progress value={Number(balance)} max={d.target_kobo} aria-label="Savings progress"/>Target {money(d.target_kobo)}</>}
-          </> : <div>{d.bank} · ••••{d.account_number?.slice(-4)}<br/>{d.account_name}</div>}
-          <p>{d.note}</p>
-          {!setup&&<button onClick={() => open('rule',d.id)}>{linked ? 'Edit rule · '+value(linked) : '+ Create rule'}</button>}
-           <div><button disabled={busy} onClick={() => open('activity',d.id)}>Activity</button>
-            <button onClick={() => open(d.kind,d.id)}>Edit</button>
-            <button onClick={() => open('remove destination',d.id)}>Remove</button></div>
-        </article>
-      })}</div>
+      <DestinationDirectory key={page} kind={page==='beneficiary'?'beneficiary':'wallet'} destinations={data.destinations} rules={data.rules} balances={data.balances} busy={busy} setup={setup} onKind={setPage} onAction={open}/>
     </>}
     {modal && <Dialog close={() => open()} busy={busy}>
       <h2 id="edit-title">{modal==='activity' ? destination?.name : editing ? (destination?'Edit ':'New ')+title[modal] :
@@ -304,6 +284,7 @@ export function Finance({ userId, initial, showRules, accountingMode='legacy',se
           {destination?.kind === 'beneficiary' ? <>
             <p>{destination.bank} · ••••{destination.account_number?.slice(-4)} · {destination.account_name}</p>
             {activityLoaded && <p>Total successfully sent (excluding reversals) · <strong>{money(totalSent)}</strong></p>}
+            {walletTransfers&&<p>Reserved principal and fee budget · {money(BigInt(walletTransfers.reservedKobo))} · Posted fees {money(BigInt(walletTransfers.postedFeeKobo))}</p>}
           </> : <>
             <p>Wallet balance · {money(data.balances[selected] ?? 0n)}</p>
             <p>{destination?.target_kobo ? 'Savings target · '+money(destination.target_kobo) : 'No savings target'}</p>
@@ -313,8 +294,8 @@ export function Finance({ userId, initial, showRules, accountingMode='legacy',se
           <button type="button" disabled={busy} onClick={() => open('rule',selected)}>{rule ? 'Edit linked rule' : 'Create rule'}</button>
           <h3>Recent activity (up to 25 records)</h3>
           {busy ? <p>Loading…</p> : !activityLoaded ? null : destination?.kind === 'beneficiary' ?
-            accountingMode==='wallet' ? (walletTransfers?.recent.length?walletTransfers.recent.map(a=><p key={a.id}>{a.claimedAt?new Date(a.claimedAt).toLocaleDateString('en-NG'):'Not claimed'} · {money(BigInt(a.principalKobo))} · {a.state}</p>):<p>No recorded payout operations.</p>) : transfers.length ? transfers.map(a => <p key={a.id}>{new Date(a.created_at).toLocaleDateString('en-NG')} · {money(BigInt(a.requested))} · {a.state}</p>) : <p>No transfer attempts yet.</p>
-            : activity.length ? activity.map((a,i) => <p key={i}>{new Date(a.posted_at).toLocaleDateString('en-NG')} · {a.credit==='wallet' ? '+' : '−'}{money(a.amount_kobo)}</p>) : <p>No posted movements yet.</p>}
+            accountingMode==='wallet' ? (walletTransfers?.recent.length?walletTransfers.recent.map(a=><p key={a.id}>{a.claimedAt?new Date(a.claimedAt).toLocaleDateString('en-NG',{timeZone:'Africa/Lagos'}):'Not claimed'} · {money(BigInt(a.principalKobo))} · {a.state} · Posted fee {money(BigInt(a.postedFeeKobo))}</p>):<p>No recorded payout operations.</p>) : transfers.length ? transfers.map(a => <p key={a.id}>{new Date(a.created_at).toLocaleDateString('en-NG',{timeZone:'Africa/Lagos'})} · {money(BigInt(a.requested))} · {a.state}</p>) : <p>No transfer attempts yet.</p>
+            : activity.length ? activity.map((a,i) => <p key={i}>{new Date(a.posted_at).toLocaleDateString('en-NG',{timeZone:'Africa/Lagos'})} · {a.credit==='wallet' ? '+' : '−'}{money(BigInt(a.amount_kobo))}</p>) : <p>No posted movements yet.</p>}
         </> : editing ? <>
           <label>Name<input name="name" required maxLength={64} defaultValue={destination?.name}/></label>
           <label>Category<select name="category" defaultValue={destination?.category}>
