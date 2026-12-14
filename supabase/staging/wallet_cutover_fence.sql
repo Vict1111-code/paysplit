@@ -333,7 +333,11 @@ begin
  or observed_at<clock_timestamp()-interval '30 seconds' or provider_available is null or provider_available<0
  or provider_in_transit is distinct from 0::bigint then return jsonb_build_object('state','held'); end if;
  perform pg_advisory_xact_lock(hashtextextended(owner_id::text,0));
+ -- The first timestamp check precedes lock acquisition. Recheck after
+ -- waiting and after rebuilding the snapshot: evidence can expire in either.
+ if observed_at<clock_timestamp()-interval '30 seconds' then return jsonb_build_object('state','held'); end if;
  current_snapshot:=public.wallet_savings_allocation_snapshot(owner_id);
+ if observed_at<clock_timestamp()-interval '30 seconds' then return jsonb_build_object('state','held'); end if;
  if current_snapshot is null or reviewed is distinct from current_snapshot
  or current_snapshot->>'blocked' is distinct from 'false'
  or statement_movements is distinct from current_snapshot->'movements'
@@ -365,3 +369,8 @@ grant execute on function public.wallet_savings_allocation_snapshot(uuid),
 revoke execute on function public.execute_wallet_split(uuid,uuid,text,jsonb,jsonb)
  from public,anon,authenticated,service_role;
 revoke insert on public.wallet_split_runs from public,anon,authenticated,service_role;
+
+-- Salary estimates participate in active-plan validation. Acquire the shared
+-- owner lock before their update, not just in the existing AFTER validator.
+create trigger lock_wallet_review_estimate before update of expected_kobo on public.profiles
+ for each row execute function public.lock_wallet_review_inputs();
