@@ -1,3 +1,4 @@
+import {ownWalletSavings} from '../server/wallet-savings.js'
 import {ownWalletStatement} from '../server/wallet-statement.js'
 import {ownWalletHistory} from '../server/wallet-history.js'
 import {runWalletRecoveryWorker} from '../server/wallet-recovery-worker.js'
@@ -73,6 +74,10 @@ export default {
       const body = await req.json()
       if(body.action==='accounting') return reply(200,await customerAccountingSummary(db,user.id))
       const mode=await accountingMode(db,user.id)
+      if(body.action==='wallet-savings') {
+        if(mode!=='wallet')return reply(409,{code:'ACCOUNTING_MODE_HELD'})
+        return reply(200,await ownWalletSavings(db,user.id))
+      }
       if(body.action==='wallet-statement') {
         if(mode!=='wallet')return reply(409,{code:'ACCOUNTING_MODE_HELD'})
         return reply(200,await ownWalletStatement(db,user.id,body.start,body.end))
