@@ -82,3 +82,5 @@ Salary setup browser acceptance exercises the real wizard with an in-memory plan
 
 ### Reviewed wallet Run Now (FR-18–20)
 Manual internal savings review selects the earliest current-month posted credit without a split run. Server-only snapshot, revision, provider statement/balance reconciliation, fresh owner lock and exact reviewed plan guard a single internal ledger execution. Automatic and manual share the same payment uniqueness; manual can target additional current-month salary after a prior run. No provider POST, beneficiary fees or prior-month allocation enabled. Recent 25 split runs show immutable planned amounts and recorded outcome states, not bank coordinates. New feature disabled by default; SQL integration and projection tests pending CI. Real provider acceptance and full browser coverage remain open.
+
+Manual split browser acceptance: actual WalletSplitRuns component with local mocked transport covers disabled/no credit/no rules/beneficiary hold, preview/cancel, stale confirmation, exact revision, recorded history, balance refresh and duplicate UI prevention. Actual server/DB verification remains the integrated SQL lifecycle gate.

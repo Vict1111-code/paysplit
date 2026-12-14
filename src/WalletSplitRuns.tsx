@@ -3,10 +3,11 @@ import {client} from './client'
 import {money} from '../shared/plan.ts'
 import type {ManualReview,SplitHistoryRow} from '../shared/wallet-manual.ts'
 const labels={disabled:'Run Now is not enabled for this sandbox.',held:'Reconciliation or review required. Refresh before retrying.',no_credit:'No unallocated confirmed salary this month.',no_rules:'Activate a split rule first.',beneficiary_held:'Beneficiary rules require verified transfer fees before execution.'}
-export function WalletSplitRuns({userId,refresh}:{userId:string,refresh:()=>Promise<void>}){
+export function WalletSplitRuns({userId,refresh,transport}:{userId:string,refresh:()=>Promise<void>,transport?:(body:object)=>Promise<any>}){
  const [review,setReview]=useState<ManualReview>(),[history,setHistory]=useState<SplitHistoryRow[]>(),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false)
  const lock=useRef(false),alive=useRef(true)
  async function request(body:object){
+  if(transport)return transport(body)
   const {data:{session}}=await client!.auth.getSession()
   if(!session||session.user.id!==userId)throw Error('Sign in again.')
   const r=await fetch('/api/payments',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify(body)})
@@ -23,7 +24,7 @@ export function WalletSplitRuns({userId,refresh}:{userId:string,refresh:()=>Prom
     if(review?.state!=='ready'||!review.canExecute)return
     const r=await request({action:'wallet-split-run',payment:review.payment,revision:review.revision,confirm:true})
     if(r.state!=='executed')throw Error('Execution not confirmed.')
-    setMessage('Savings allocation recorded.');setReview(undefined);await Promise.all([refresh(),historyLoad()])
+    setMessage('Savings allocation recorded.');setReview(undefined);const updates=await Promise.allSettled([refresh(),historyLoad()]);if(updates.some(r=>r.status==='rejected'))setError('Allocation recorded, but refreshing balances or history failed. Refresh again.')
    }else{setReview(undefined);setReview(await request({action:'wallet-split-review'}))}
   }catch(e){setReview(undefined);setError(e instanceof Error?e.message:'Outcome unavailable. Refresh history before retrying.');if(confirm)await historyLoad().catch(()=>{})}
   finally{lock.current=false;if(alive.current)setBusy(false)}
