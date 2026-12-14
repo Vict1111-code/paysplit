@@ -1,11 +1,13 @@
 import React,{useRef,useState} from 'react'
 import {hundredths,money} from '../shared/plan.ts'
-import {walletAdminMessage,type WalletAdminView,type WalletPrepare} from '../shared/wallet-admin.ts'
+import {walletAdminMessage,type WalletAdminView,type WalletPrepare,type WalletCancellationReason} from '../shared/wallet-admin.ts'
 type Request=<T>(operation:string,target?:string,payload?:object)=>Promise<T>
 export function WalletAdminPanel({owner,request}:{owner:string,request:Request}){
  const [view,setView]=useState<WalletAdminView>()
  const [draft,setDraft]=useState<WalletPrepare>()
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('')
+ const [cancelling,setCancelling]=useState(false)
+ const [reason,setReason]=useState<WalletCancellationReason>('stale_review')
  const guard=useRef(false)
  const [needsRefresh,setNeedsRefresh]=useState(false)
  async function run(fn:()=>Promise<void>){
@@ -16,7 +18,7 @@ export function WalletAdminPanel({owner,request}:{owner:string,request:Request})
  }
  async function refresh(){
   const next=await request<WalletAdminView>('wallet_review',owner)
-  setView(next)
+  setView(next);setCancelling(false)
   // Retain the original ID after an uncertain preparation if a fresh review
   // still has no request and the reviewed identity is unchanged.
   if(!needsRefresh||next.state!=='review_only'||next.funding_request||
@@ -40,6 +42,26 @@ export function WalletAdminPanel({owner,request}:{owner:string,request:Request})
    {ready.rules.some(r=>r.destination_kind==='beneficiary')&&<p>External beneficiary allocation is held pending verified fees.</p>}
    <h3>Funding status</h3><p>{walletAdminMessage(ready.funding_request)}</p>
    {ready.funding_request&&<p>Request {ready.funding_request.id} · {money(ready.funding_request.amount)} · {ready.funding_request.state}</p>}
+   {ready.funding_request?.state==='ready'&&ready.funding_request.can_cancel&&(
+    cancelling?<div>
+     <p>Cancel this unclaimed funding request? The original record remains in the audit history. No refund or transfer occurs.</p>
+     <label>Cancellation reason<select value={reason} disabled={busy||needsRefresh} onChange={e=>setReason(e.target.value as WalletCancellationReason)}>
+      <option value="stale_review">Outdated wallet review</option><option value="admin_withdrawal">Administrator withdrawal</option>
+     </select></label>
+     {needsRefresh&&<p role="alert">Refresh wallet status before retrying cancellation.</p>}
+     <button disabled={busy||needsRefresh} onClick={()=>void run(async()=>{
+      const id=ready.funding_request!.id
+      setNeedsRefresh(true)
+      const result=await request<{state:string,id?:string}>('wallet_cancel',owner,{id,reason})
+      if(result.state!=='cancelled'||result.id!==id)throw Error('Unmatched cancellation')
+      const next=await request<WalletAdminView>('wallet_review',owner)
+      if(next.state!=='review_only'||next.funding_request?.id===id)throw Error('Cancellation status unavailable')
+      setView(next);setDraft(undefined);setCancelling(false);setNeedsRefresh(false)
+      setMessage('Unclaimed request cancelled. No funds moved.')
+     })}>Confirm cancellation</button>
+     <button disabled={busy||needsRefresh} onClick={()=>setCancelling(false)}>Keep request</button>
+    </div>:<button disabled={busy||needsRefresh} onClick={()=>{setReason('stale_review');setCancelling(true)}}>Cancel prepared request</button>
+   )}
    {!ready.funding_request&&(draft?<div>
     <p>Confirm preparation of {money(draft.amount)} for {ready.wallet_reference}. This does not move funds.</p>
     <p>Request ID · {draft.id}</p>

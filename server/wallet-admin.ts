@@ -15,11 +15,21 @@ export async function walletAdminOperation(db:SupabaseClient,actor:string,sessio
   // SQL projection is intentionally masked; never forward raw table records.
   return {status:200,body:r.data}
  }
+ if(input.operation==='wallet_cancel'){
+  const q=input.cancellation
+  const r=await db.rpc('cancel_reviewed_wallet_funding',{...args,request_id:q.id,reason:q.reason})
+  if(r.error||!r.data)throw Error('Cancellation status unavailable; refresh')
+  if(r.data.state==='denied')return {status:403,body:{state:'denied'}}
+  if(r.data.state==='invalid')return {status:400,body:{state:'invalid'}}
+  if(['held','conflict'].includes(r.data.state))return {status:409,body:{state:r.data.state}}
+  if(r.data.state!=='cancelled'||r.data.id!==q.id||typeof r.data.replay!=='boolean')throw Error('Unmatched cancellation')
+  return {status:200,body:{state:'cancelled',id:r.data.id,replay:r.data.replay}}
+ }
  const q=input.request
  const r=await db.rpc('prepare_reviewed_wallet_funding',{...args,request_id:q.id,reviewed_wallet:q.wallet,reviewed_revision:q.revision,amount_kobo:q.amount})
  if(r.error||!r.data)throw Error('Funding preparation unavailable; refresh status')
  if(r.data.state==='denied')return {status:403,body:{state:'denied'}}
- if(['held','review_changed','conflict'].includes(r.data.state))return {status:409,body:{state:r.data.state}}
+ if(['held','review_changed','conflict','cancelled'].includes(r.data.state))return {status:409,body:{state:r.data.state}}
  if(!['ready','submitting','confirmed'].includes(r.data.state)||r.data.id!==q.id||typeof r.data.replay!=='boolean')
  throw Error('Unmatched funding preparation')
  return {status:200,body:{state:r.data.state,id:r.data.id,replay:r.data.replay}}
