@@ -23,6 +23,41 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: paysplit_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: paysplit_ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Bootstrap isolated auth fixtures
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/ci_bootstrap.sql
+      - name: Apply versioned migrations
+        run: |
+          for migration in supabase/migrations/*.sql; do
+            psql -v ON_ERROR_STOP=1 -f "$migration"
+          done
+      - name: Financial database regression tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/financial.sql
+
   configuration:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/salary-preview'
     environment: .env

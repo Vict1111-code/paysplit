@@ -6,12 +6,12 @@ insert into public.profiles(user_id,country,phone) values(auth.uid(),'NG','+2348
 insert into public.destinations(name,category,target_kobo) values('School','Education',5000),('Rent','Rent',null);
 insert into public.split_rules(destination_id,name,priority,kind,amount,status)
  select id,name,2,'fixed',100,'draft' from public.destinations where name='Rent';
-do $ begin
+do $$ begin
  begin
   update public.split_rules set status='active' where name='Rent';
   raise exception 'activated without salary estimate';
  exception when check_violation then null; end;
-end $;
+end $$;
 delete from public.split_rules where name='Rent';
 update public.profiles set expected_kobo=10000;
 insert into public.split_rules(destination_id,name,priority,kind,amount,status)
@@ -36,12 +36,12 @@ begin
     raise exception 'user posted funds';
   exception when insufficient_privilege then null; end;
 end $$;
-do $ begin
+do $$ begin
  begin
   update public.profiles set expected_kobo=null;
   raise exception 'removed required salary estimate';
  exception when check_violation then null; end;
-end $;
+end $$;
 set local role service_role;
 insert into public.journal(reference,user_id,debit,credit,amount_kobo) values('deposit-test',auth.uid(),'clearing','salary',100);
 insert into public.journal(reference,user_id,debit,credit,amount_kobo,wallet_id)
@@ -66,7 +66,7 @@ insert into public.allocations(user_id,credit_id,destination_id,label,kind,prior
  values(auth.uid(),'00000000-0000-4000-8000-000000000011','00000000-0000-4000-8000-000000000010','Synthetic','beneficiary',1,42,100,'succeeded'),
  (auth.uid(),'00000000-0000-4000-8000-000000000013','00000000-0000-4000-8000-000000000010','Synthetic','beneficiary',1,15,100,'reversed');
 set local role authenticated;
-do $ begin
+do $$ begin
  if (select total_sent from public.beneficiary_totals) is distinct from '42' then raise exception 'incorrect beneficiary total'; end if;
  if (select balance from public.wallet_balances) is distinct from '70' then raise exception 'incorrect balance'; end if;
 end $$;
