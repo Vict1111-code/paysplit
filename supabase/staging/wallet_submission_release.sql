@@ -186,3 +186,78 @@ begin
 end $$;
 revoke all on function public.begin_wallet_onboarding(uuid),public.claim_wallet_onboarding(uuid,text,text),public.complete_wallet_onboarding(uuid,text,text,uuid,jsonb) from public,anon,authenticated,service_role;
 grant execute on function public.begin_wallet_onboarding(uuid),public.claim_wallet_onboarding(uuid,text,text),public.complete_wallet_onboarding(uuid,text,text,uuid,jsonb) to service_role;
+
+-- Manual review selects the earliest unallocated posted salary of this Lagos
+-- month, including additional salary after an automatic run. No client fee
+-- quote, payment selection, or raw execution privilege.
+create function public.wallet_manual_split_snapshot(owner_id uuid)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare snap jsonb; payment uuid; period date; p jsonb;
+begin
+ if owner_id is null or current_setting('transaction_isolation') is distinct from 'read committed' then return null; end if;
+ perform pg_advisory_xact_lock(hashtextextended(owner_id::text,0));
+ if public.wallet_accounting_mode(owner_id)<>'wallet' or not exists(
+ select from auth.users u join public.profiles pr on pr.user_id=u.id
+ where u.id=owner_id and pr.country='NG' and u.email_confirmed_at is not null
+ and u.deleted_at is null and (u.banned_until is null or u.banned_until<=clock_timestamp()))
+ then return null; end if;
+ snap:=public.wallet_savings_allocation_snapshot(owner_id);
+ if snap is null or snap->>'blocked' is distinct from 'false' then return jsonb_build_object('state','held'); end if;
+ period:=(snap->>'allocation_cycle')::date;
+ select c.payment_id into payment from public.wallet_credit_inbox c
+ join public.wallet_posted_credits pc on pc.payment_id=c.payment_id and pc.user_id=c.user_id
+ where c.user_id=owner_id and date_trunc('month',c.paid_at at time zone 'Africa/Lagos')::date=period
+ and c.paid_at<=clock_timestamp() and not exists(select from public.wallet_split_runs r where r.payment_id=c.payment_id)
+ order by c.paid_at,c.payment_id limit 1;
+ if payment is null then return jsonb_build_object('state','no_credit'); end if;
+ if jsonb_array_length(snap->'active_rules')=0 then return jsonb_build_object('state','no_rules'); end if;
+ if exists(select from jsonb_array_elements(snap->'active_rules') x where x.value->'destination'->>'kind' is distinct from 'wallet')
+ then return jsonb_build_object('state','beneficiary_held'); end if;
+ p:=public.plan_wallet_credit(owner_id,payment,'{}');
+ -- The raw snapshot stays server-side. Hash is a change detector, not auth.
+ snap:=snap||jsonb_build_object('state','ready','manual_payment',payment,'manual_plan',p);
+ return snap||jsonb_build_object('revision',encode(sha256(convert_to(snap::text,'UTF8')),'hex'));
+end $$;
+create function public.execute_reconciled_wallet_manual(owner_id uuid,reviewed jsonb,observed_at timestamptz,
+ provider_available bigint,provider_in_transit bigint,statement_movements jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare s jsonb; result jsonb;
+begin
+ if current_setting('transaction_isolation') is distinct from 'read committed' or owner_id is null
+ or observed_at is null or observed_at>clock_timestamp() or observed_at<clock_timestamp()-interval '30 seconds'
+ or provider_available is null or provider_available<0 or provider_in_transit is distinct from 0::bigint
+ then return jsonb_build_object('state','held'); end if;
+ perform pg_advisory_xact_lock(hashtextextended(owner_id::text,0));
+ s:=public.wallet_manual_split_snapshot(owner_id);
+ if observed_at<clock_timestamp()-interval '30 seconds' or s is null or s->>'state' is distinct from 'ready'
+ or s is distinct from reviewed or statement_movements is distinct from s->'movements'
+ or provider_available::numeric is distinct from (s->>'salary')::numeric+(s->>'savings')::numeric
+ then return jsonb_build_object('state','held'); end if;
+ if not exists(select from jsonb_array_elements(s->'manual_plan'->'lines') x where x.value->>'state'='wallet')
+ then return jsonb_build_object('state','held'); end if;
+ result:=public.execute_wallet_split(owner_id,(s->>'manual_payment')::uuid,'manual','{}',s->'manual_plan');
+ return jsonb_build_object('state',result->>'state','payment',s->>'manual_payment');
+end $$;
+-- Immutable historical instructions, joined to actual ledger/payout states.
+-- Do not disclose saved bank coordinates or raw plan JSON.
+create function public.wallet_split_history(owner_id uuid)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare result jsonb;
+begin
+ if owner_id is null or public.wallet_accounting_mode(owner_id)<>'wallet' then return null; end if;
+ perform pg_advisory_xact_lock(hashtextextended(owner_id::text,0));
+ select coalesce(jsonb_agg(jsonb_build_object('payment',r.payment_id,'cycle',r.cycle,'intent',r.intent,
+ 'createdAt',r.created_at,'source',c.source,'gross',r.plan->'gross','net',r.plan->'net','plannedRemainder',r.plan->'remaining',
+ 'lines',(select coalesce(jsonb_agg(jsonb_build_object('destination',l.value->>'label','priority',l.value->'priority',
+ 'requested',l.value->'requested','reason',l.value->'reason',
+ 'state',case when l.value->>'state'='skipped' then 'skipped'
+ when l.value->>'state'='wallet' and exists(select from public.wallet_candidate_journal j where j.user_id=owner_id and j.payment_id=r.payment_id and j.wallet_id=(l.value->>'destination')::uuid and j.reference='saving:'||r.payment_id||':'||(l.value->>'destination') and j.debit='salary' and j.credit='wallet' and j.amount_kobo=(l.value->>'requested')::bigint) then 'saved'
+ when l.value->>'state'='payout' then coalesce((select p.state from public.wallet_payout_reservations p where p.user_id=owner_id and p.payment_id=r.payment_id and p.destination_id=(l.value->>'destination')::uuid),'unconfirmed')
+ else 'unconfirmed' end) order by l.ordinality),'[]'::jsonb)
+ from jsonb_array_elements(r.plan->'lines') with ordinality l(value,ordinality))) order by r.created_at desc,r.payment_id desc),'[]'::jsonb)
+ into result from (select * from public.wallet_split_runs where user_id=owner_id order by created_at desc,payment_id desc limit 25) r
+ join public.wallet_credit_inbox c on c.payment_id=r.payment_id and c.user_id=r.user_id;
+ return result;
+end $$;
+revoke all on function public.wallet_manual_split_snapshot(uuid),public.execute_reconciled_wallet_manual(uuid,jsonb,timestamptz,bigint,bigint,jsonb),public.wallet_split_history(uuid) from public,anon,authenticated,service_role;
+grant execute on function public.wallet_manual_split_snapshot(uuid),public.execute_reconciled_wallet_manual(uuid,jsonb,timestamptz,bigint,bigint,jsonb),public.wallet_split_history(uuid) to service_role;

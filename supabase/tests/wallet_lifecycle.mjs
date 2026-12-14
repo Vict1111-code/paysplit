@@ -112,6 +112,22 @@ try{
  const posted=(await admin('wallet_review')).body.funding_request
  assert.equal(posted.state,'confirmed');assert.equal(posted.posted,true)
  const reads={async verify(){return product},async balance(){return {available:100000,inTransit:0}},async movements(){return [movement]}}
+
+ // Exercise manual execution inside a rolled-back transaction, preserving
+ // the existing automatic lifecycle test. Exact same provider evidence.
+ sql(`begin; set local role service_role; do $manual_test$ declare u uuid:='${owner}'; s jsonb; h jsonb;
+ begin
+ s:=public.wallet_manual_split_snapshot(u);
+ if s->>'state' is distinct from 'ready' then raise exception 'Manual review unavailable'; end if;
+ if public.wallet_manual_split_snapshot('${other}') is not null then raise exception 'Cross-owner manual snapshot'; end if;
+ if public.execute_reconciled_wallet_manual(u,s||'{"revision":"stale"}',clock_timestamp(),100000,0,s->'movements')->>'state' is distinct from 'held' then raise exception 'Stale manual review accepted'; end if;
+ if public.execute_reconciled_wallet_manual(u,s,clock_timestamp(),100000,0,'[]')->>'state' is distinct from 'held' then raise exception 'Missing evidence accepted'; end if;
+ if public.execute_reconciled_wallet_manual(u,s,clock_timestamp(),100000,0,s->'movements')->>'state' is distinct from 'executed' then raise exception 'Manual allocation failed'; end if;
+ if public.execute_reconciled_wallet_manual(u,s,clock_timestamp(),100000,0,s->'movements')->>'state' is distinct from 'held' then raise exception 'Duplicate manual allocation'; end if;
+ h:=public.wallet_split_history(u);
+ if jsonb_array_length(h)<>1 or h->0->>'intent' is distinct from 'manual' or h->0->'lines'->0->>'state' is distinct from 'saved' then raise exception 'Manual history mismatch'; end if;
+ if public.wallet_savings_worker_candidate(u)->>'state' is distinct from 'idle' then raise exception 'Automatic candidate remained eligible'; end if;
+ end $manual_test$; rollback;`)
  const allocation=savingsAllocationPort(db,owner)
  assert.equal((await allocateVerifiedSavings(allocation,target,env,{...reads,async movements(){return []}})).state,'held')
  assert.equal(JSON.parse(roleSql('select public.wallet_savings_worker_candidate('+literal(owner)+')::text')).state,'eligible')

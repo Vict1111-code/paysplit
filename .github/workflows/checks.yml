@@ -208,6 +208,7 @@ jobs:
           python tests/browser/wallet_admin.py
           python tests/browser/native_kyc.py
           python tests/browser/salary_setup.py
+          python tests/browser/wallet_split.py
 
   configuration:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/salary-preview'
