@@ -37,7 +37,7 @@ export function createAdminHandler(deps:AdminDependencies) { return {
       if(!record(input))return reply(400)
       const {operation,target=null,payload={}}=input
       if(typeof operation!=='string'||(target!==null&&!uuid(target))||!record(payload))return reply(400)
-      if (operation==='wallet_review'||operation==='wallet_prepare') {
+      if (operation==='wallet_review'||operation==='wallet_prepare'||operation==='wallet_cancel') {
         const result=await walletAdminOperation(db,user.id,session,operation,target,payload,deps.env())
         return reply(result.status,result.body)
       }

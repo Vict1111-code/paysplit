@@ -11,7 +11,7 @@ with sync_playwright() as p:
     browser = p.chromium.launch(headless=True)
     context = browser.new_context(viewport={"width": 390, "height": 844}, service_workers="block")
     page = context.new_page()
-    errors, external, prepares = [], [], []
+    errors, external, prepares, cancels = [], [], [], []
     page.on("pageerror", lambda e: errors.append(str(e)))
     state = {"mode": "disabled", "funding": None, "failure": None, "revision": REV}
     def route_request(route):
@@ -49,12 +49,19 @@ with sync_playwright() as p:
                 state["failure"] = None
                 send({"state":"ready","id":"wrong"})
                 return
-            state["funding"] = {"id":q["id"],"amount":q["amount"],"state":"ready","posted":False}
+            state["funding"] = {"id":q["id"],"amount":q["amount"],"state":"ready","posted":False,"can_cancel":True}
             if state["failure"] == "after":
                 state["failure"] = None
                 send({},503)
                 return
             send({"state":"ready","id":q["id"],"replay":False})
+        elif op == "wallet_cancel":
+            q = body["payload"]
+            cancels.append(q)
+            assert body["target"] == OWNER
+            assert state["funding"]["id"] == q["id"] and state["funding"]["state"] == "ready"
+            state["funding"] = None
+            send({"state":"cancelled","id":q["id"],"replay":False})
         else:
             external.append("unexpected operation "+op)
             send({},400)
@@ -119,7 +126,23 @@ with sync_playwright() as p:
     refresh.click()
     expect(page.get_by_text("Statement verified and salary posted.")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    state["funding"] = None
+    expect(page.get_by_role("button",name="Cancel prepared request")).to_have_count(0)
+    state["funding"] = {"id":original["id"],"amount":original["amount"],"state":"ready","posted":False,"can_cancel":False}
+    refresh.click()
+    expect(page.get_by_text("Prepared only. No funds have moved.")).to_be_visible()
+    expect(page.get_by_role("button",name="Cancel prepared request")).to_have_count(0)
+    state["funding"]["can_cancel"] = True
+    refresh.click()
+    cancel = page.get_by_role("button",name="Cancel prepared request")
+    cancel.click()
+    page.get_by_role("button",name="Keep request").click()
+    assert cancels == []
+    cancel.click()
+    page.get_by_label("Cancellation reason").select_option("admin_withdrawal")
+    page.get_by_role("button",name="Confirm cancellation").click()
+    expect(page.get_by_text("Unclaimed request cancelled. No funds moved.")).to_be_visible()
+    assert cancels == [{"id":original["id"],"reason":"admin_withdrawal"}]
+    expect(amount).to_be_visible()
     page.get_by_role("button",name="Switch fixture customer").click()
     expect(page.get_by_role("button",name="Review wallet account")).to_be_visible()
     expect(page.get_by_text("Statement verified and salary posted.")).to_have_count(0)

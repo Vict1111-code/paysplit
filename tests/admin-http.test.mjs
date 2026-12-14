@@ -65,3 +65,14 @@ test('legacy overview remains routed through existing admin RPC',async()=>{
  assert.deepEqual(await f.send({body:{operation:'overview'}}),{status:200,body:{customers:[]}})
  assert.equal(f.calls[1][0],'admin_console')
 })
+
+test('cancellation is gated and binds original actor, owner, request and reason',async()=>{
+ const body={operation:'wallet_cancel',target:owner,payload:{id:requestId,reason:'stale_review'}}
+ const f=fixture({rpc:{data:{state:'cancelled',id:requestId,replay:false},error:null}})
+ assert.deepEqual(await f.send({body}),{status:200,body:{state:'cancelled',id:requestId,replay:false}})
+ assert.deepEqual(f.calls[1],['cancel_reviewed_wallet_funding',{actor_id:actor,session_key:session,owner_id:owner,request_id:requestId,reason:'stale_review'}])
+ const invalid=fixture();assert.equal((await invalid.send({body:{...body,payload:{id:requestId,reason:'refund'}}})).status,400);assert.equal(invalid.calls.length,1)
+ const blocked=fixture({rpc:{data:{state:'held'},error:null}});assert.equal((await blocked.send({body})).status,409)
+ const wrong=fixture({rpc:{data:{state:'cancelled',id:id(99),replay:false},error:null}});assert.equal((await wrong.send({body})).status,503)
+ const disabled=fixture({env:{PAYSPLIT_WALLET_ADMIN:'false'}});assert.equal((await disabled.send({body})).body.state,'disabled');assert.equal(disabled.calls.length,1)
+})

@@ -112,6 +112,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_recovery_queue.sql
       - name: Wallet multi-session concurrency acceptance
         run: bash supabase/tests/wallet_concurrency.sh
+      - name: Wallet cancellation versus claim race acceptance
+        run: bash supabase/tests/wallet_cancel_race.sh
       - uses: actions/setup-node@v4
         with:
           node-version: 24
