@@ -1,3 +1,4 @@
+import {ownWalletHistory} from '../server/wallet-history.js'
 import {runWalletRecoveryWorker} from '../server/wallet-recovery-worker.js'
 import {recoverSignedWalletCredit,recoverSignedWalletPayout,recoverOwnWalletOperation} from '../server/wallet-recovery-routes.js'
 import { accountingMode, customerAccountingSummary, modeFenceEnabled, requireLegacyAccounting } from '../server/accounting-mode.js'
@@ -71,6 +72,10 @@ export default {
       const body = await req.json()
       if(body.action==='accounting') return reply(200,await customerAccountingSummary(db,user.id))
       const mode=await accountingMode(db,user.id)
+      if(body.action==='wallet-history') {
+        if(mode!=='wallet')return reply(409,{code:'ACCOUNTING_MODE_HELD'})
+        return reply(200,await ownWalletHistory(db,user.id))
+      }
       if(body.action==='wallet-recover') {
         if(mode!=='wallet') return reply(409,{code:'ACCOUNTING_MODE_HELD'})
         const result=await recoverOwnWalletOperation(db,user.id,body)
