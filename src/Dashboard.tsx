@@ -1,3 +1,4 @@
+import {SalarySetup} from './SalarySetup'
 import {NativeKyc} from './NativeKyc'
 import {WalletSalaryAccount} from './WalletSalaryAccount'
 import {WalletBeneficiaryView} from './WalletBeneficiaryView'
@@ -23,6 +24,7 @@ type Status = {
 }
 
 export function Dashboard({ user, profile }: { user: User, profile: () => void }) {
+  const [salarySetup,setSalarySetup]=useState(false)
   const [page,setPage] = useState<'dashboard'|'wallet'|'rules'|'transactions'>('dashboard')
   const [data, setData] = useState<{ profile: boolean, status: Status | null, payday?: number, wallets: bigint, received: bigint, allocated: bigint, remaining: bigint, reserved: bigint }>()
   const [accounting,setAccounting] = useState<{mode:'legacy'|'frozen'|'wallet',salary_kobo?:string,savings_kobo?:string,reserved_kobo?:string,spendable_kobo?:string,onboarding?:boolean}>()
@@ -128,7 +130,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
     { timeZone: 'UTC', dateStyle: 'medium' }) : 'Not set'
 
   if(accounting?.mode==='wallet') return <div className="workspace"><header><a className="logo" href="#dashboard"><i/>PaySplit</a><nav>{([['dashboard','Dashboard'],['wallet','Destinations'],['rules','Split rules'],['transactions','Transactions']] as const).map(([id,label])=><button key={id} aria-pressed={page===id} onClick={()=>setPage(id)}>{label}</button>)}</nav><button onClick={profile}>My profile</button></header>
-    {page==='dashboard'?<><section className="panel"><h2>Wallet accounting</h2><p>Sandbox only. Automatic internal savings require verified salary; external transfers remain held until fees are confirmed.</p><section className="metrics">{[['Spendable salary',accounting.spendable_kobo],['Savings',accounting.savings_kobo],['Reserved',accounting.reserved_kobo]].map(([label,value])=><article key={label}>{label}<strong>{typeof value==='string'&&/^\d+$/.test(value)?money(BigInt(value)):'Unavailable'}</strong></article>)}</section><button onClick={()=>load().catch(()=>setMessage('Unable to check account. Please refresh.'))}>Refresh balances</button>{message&&<p role="status">{message}</p>}</section><WalletSalaryAccount key={user.id} userId={user.id}/><WalletSavingsView userId={user.id}/><WalletBeneficiaryView userId={user.id}/></>:page==='transactions'?<WalletHistoryView userId={user.id}/>:<Finance key={user.id+':'+page} userId={user.id} initial={page} showRules={()=>setPage('rules')} accountingMode="wallet"/>}</div>
+    {page==='dashboard'?<><section className="panel"><h2>Wallet accounting</h2><button className="button" onClick={()=>setSalarySetup(true)}>Configure salary partitions</button><p>Sandbox only. Automatic internal savings require verified salary; external transfers remain held until fees are confirmed.</p><section className="metrics">{[['Spendable salary',accounting.spendable_kobo],['Savings',accounting.savings_kobo],['Reserved',accounting.reserved_kobo]].map(([label,value])=><article key={label}>{label}<strong>{typeof value==='string'&&/^\d+$/.test(value)?money(BigInt(value)):'Unavailable'}</strong></article>)}</section><button onClick={()=>load().catch(()=>setMessage('Unable to check account. Please refresh.'))}>Refresh balances</button>{message&&<p role="status">{message}</p>}</section><WalletSalaryAccount key={user.id} userId={user.id}/><WalletSavingsView userId={user.id}/><WalletBeneficiaryView userId={user.id}/></>:page==='transactions'?<WalletHistoryView userId={user.id}/>:<Finance key={user.id+':'+page} userId={user.id} initial={page} showRules={()=>setPage('rules')} accountingMode="wallet"/>}{salarySetup&&<SalarySetup key={user.id} userId={user.id} mode="wallet" onClose={()=>setSalarySetup(false)} onFinish={()=>{setSalarySetup(false);setPage('dashboard');void load().catch(()=>setMessage('Refresh balances to view saved plan.'))}}/>}</div>
   if(accounting?.mode!=='legacy'&&!enrolling)return <div className="workspace"><header><a className="logo" href="#dashboard"><i/>PaySplit</a><button onClick={profile}>My profile</button></header><section className="panel"><h2>{accounting?.mode==='frozen'?'Account temporarily restricted':'Checking account'}</h2><p>{accounting?.mode==='frozen'?'Financial activity is temporarily unavailable during account migration.':message||'Checking your accounting mode before loading financial information.'}</p><button onClick={()=>load().catch(()=>setMessage('Unable to check account. Please refresh.'))}>Refresh</button></section></div>
   return <div className="workspace">
     <header><a className="logo" href="#dashboard"><i/>PaySplit</a>
@@ -143,6 +145,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
       <section className="finance"><h2>Complete your profile</h2><button onClick={profile}>Add your phone number first →</button></section>
     : <><div className="welcome" id="dashboard"><div>
       <h1>Welcome{typeof first === 'string' ? ', ' + first : ''}!</h1>
+      {data?.profile&&!enrolling&&<button className="button" onClick={()=>setSalarySetup(true)}>Configure salary partitions</button>}
       <p>{active ? 'Your sandbox salary account is ready. This is not live identity verification.' : 'Finish setting up your PaySplit account.'}</p>
     </div></div>
     {message && <div role="status">{message}</div>}
@@ -193,5 +196,5 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
       {!enrolling&&<><Activity active={active} userId={user.id} refresh={load}/>
       <section className="panel"><h2>Available salary</h2><strong>{money(data.remaining)}</strong><p>Reserved for transfers · {money(data.reserved)}</p><h2>Wallets</h2><button onClick={() => setPage('wallet')}>View wallets →</button></section></>}
     </div>}</>}
-  </div>
+  {salarySetup&&!enrolling&&<SalarySetup key={user.id} userId={user.id} mode="legacy" onClose={()=>setSalarySetup(false)} onFinish={()=>{setSalarySetup(false);setPage('dashboard');void load().catch(()=>setMessage('Refresh to view saved plan.'))}}/>}</div>
 }

@@ -1,0 +1,10 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {setupIncome,setupReview,setupRevision} from '../shared/salary-setup.ts'
+const d=(id,kind='wallet')=>({id,kind,name:id,category:'Savings',note:'',target_kobo:null,bank:null,account_name:null,account_number:null})
+const rule=(id,amount,priority,status='active',kind='percentage')=>({destination_id:id,name:id,priority,kind,amount,status,created_at:'2026-12-14'})
+const fixture=()=>({salary:85000000,payday:31,destinations:[d('rent'),d('family','beneficiary'),d('draft')],rules:[rule('rent',2500,2),rule('family',10000000,1,'active','fixed'),rule('draft',1000,3,'draft')]})
+test('income persists integer kobo and validates payday',()=>{assert.deepEqual(setupIncome('850000.25','31'),{expected_kobo:85000025,payday:31});for(const [a,p] of [['0','1'],['100','32'],['1.001','1'],['100','1.5']])assert.throws(()=>setupIncome(a,p))})
+test('review uses saved active rules, ordering, remainder and beneficiary warning',()=>{const r=setupReview(fixture());assert.equal(r.valid,true);assert.deepEqual(r.lines.map(x=>[x.id,x.amount]),[['family',10000000n],['rent',21250000n]]);assert.equal(r.remaining,53750000n);assert.equal(r.hasBeneficiaries,true);assert.equal(r.draftCount,1)})
+test('review rejects missing input and orphaned rules; overallocated plan is invalid',()=>{const s=fixture();assert.throws(()=>setupReview({...s,payday:null}));assert.throws(()=>setupReview({...s,destinations:[]}));assert.equal(setupReview({...s,salary:100}).valid,false)})
+test('review revision stable across order but detects changed rule, payday and recipient',()=>{const s=fixture(),revision=setupRevision(s);assert.equal(setupRevision({...s,rules:[...s.rules].reverse(),destinations:[...s.destinations].reverse()}),revision);assert.notEqual(setupRevision({...s,payday:1}),revision);assert.notEqual(setupRevision({...s,rules:s.rules.map(r=>({...r,amount:r.amount+1}))}),revision);assert.notEqual(setupRevision({...s,destinations:s.destinations.map(d=>({...d,name:d.name+'changed'}))}),revision)})
