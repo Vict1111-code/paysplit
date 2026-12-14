@@ -1,3 +1,4 @@
+import {reviewManual,runManual,ownSplitHistory} from '../server/wallet-manual.js'
 import {ownWalletSalaryAccount} from '../server/wallet-salary-account.js'
 import {ownWalletBeneficiaries} from '../server/wallet-beneficiaries.js'
 import {ownWalletSavings} from '../server/wallet-savings.js'
@@ -76,6 +77,13 @@ export default {
       const body = await req.json()
       if(body.action==='accounting') return reply(200,await customerAccountingSummary(db,user.id))
       const mode=await accountingMode(db,user.id)
+      if(body.action==='wallet-split-review'||body.action==='wallet-split-run'||body.action==='wallet-split-history'){
+        if(mode!=='wallet')return reply(409,{code:'ACCOUNTING_MODE_HELD'})
+        if(body.action==='wallet-split-history')return reply(200,await ownSplitHistory(db,user.id))
+        if(body.action==='wallet-split-review')return reply(200,await reviewManual(db,user.id))
+        const result=await runManual(db,user.id,body)
+        return reply(result.state==='executed'?200:409,result)
+      }
       if(body.action==='wallet-salary-account') {
         if(mode!=='wallet')return reply(409,{code:'ACCOUNTING_MODE_HELD'})
         return reply(200,await ownWalletSalaryAccount(db,user.id))
