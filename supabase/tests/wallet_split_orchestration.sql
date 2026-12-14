@@ -62,10 +62,10 @@ begin
  then raise exception 'out-of-order automatic split'; end if;
  if exists(select from public.journal where user_id=u) or exists(select from public.allocations where user_id=u)
  then raise exception 'legacy dispatch touched'; end if;
-end $;
+end $$;
 reset role;
-do $ begin
+do $$ begin
  if has_function_privilege('authenticated','public.execute_wallet_split(uuid,uuid,text,jsonb,jsonb)','EXECUTE') or has_table_privilege('authenticated','public.wallet_split_runs','SELECT') then raise exception 'public orchestration exposed'; end if;
-end $;
+end $$;
 select 'wallet split orchestration checks passed' as result;
 rollback;
