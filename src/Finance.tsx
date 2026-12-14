@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { client } from './client'
-import { hundredths, money, plan, type Destination, type PlanRule } from '../shared/plan.ts'
+import { hundredths, money, plan, reviewPlan, type BeneficiaryMovement, type Destination, type PlanRule } from '../shared/plan.ts'
 
 type Kind = Destination['kind']
 type Bank = { name:string, code:string }
@@ -69,6 +69,10 @@ export function Finance({ userId, initial, showRules }: { userId:string, initial
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
   const [activity,setActivity] = useState<{posted_at:string,credit:string,amount_kobo:number}[]>([])
+  const [transfers,setTransfers] = useState<BeneficiaryMovement[]>([])
+  const [totalSent,setTotalSent] = useState<bigint>(0n)
+  const [activityLoaded,setActivityLoaded] = useState(false)
+  const working = useRef(false)
   const [banks,setBanks] = useState<Bank[]>([])
   const [accountName,setAccountName] = useState('')
   const [review,setReview] = useState<PlanRule>()
@@ -84,15 +88,16 @@ export function Finance({ userId, initial, showRules }: { userId:string, initial
   const salary = data?.salary ?? 0
   const preview = salary && data ? plan(salary,data.rules) : null
   const reviewed = review && salary && data
-    ? plan(salary,[...data.rules.filter(r => r.destination_id !== selected),review]) : null
+    ? reviewPlan(salary,[...data.rules.filter(r => r.destination_id !== selected),review]) : null
 
   async function run(work:()=>Promise<void>) {
-    if (busy) return
+    if (working.current) return
+    working.current = true
     setBusy(true)
     setError('')
     try { await work() }
     catch (e) { setError(e instanceof Error ? e.message : 'Could not save. Please try again.') }
-    finally { setBusy(false) }
+    finally { working.current = false; setBusy(false) }
   }
   function open(next?: Modal,id='') {
     select(id)
@@ -103,11 +108,29 @@ export function Finance({ userId, initial, showRules }: { userId:string, initial
     setModal(next)
     if (next==='activity') {
       setActivity([])
+      setTransfers([])
+      setTotalSent(0n)
+      setActivityLoaded(false)
       void run(async () => {
-        const rows = await db().from('journal').select('posted_at,credit,amount_kobo')
-          .eq('wallet_id',id).eq('user_id',userId).order('posted_at',{ascending:false}).limit(25)
-        if (rows.error) throw Error('Could not load wallet activity.')
-        setActivity(rows.data)
+        const dest = data?.destinations.find(d => d.id === id)
+        if (dest?.kind === 'beneficiary') {
+          const [history, totals] = await Promise.all([
+            db().from('allocations').select('id,created_at,requested,state')
+              .eq('destination_id',id).eq('user_id',userId).eq('kind','beneficiary')
+              .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(25),
+            db().from('beneficiary_totals').select('total_sent')
+              .eq('destination_id',id).eq('user_id',userId).maybeSingle()
+          ])
+          if (history.error || totals.error) throw Error('Could not load beneficiary activity.')
+          setTransfers(history.data)
+          setTotalSent(BigInt(totals.data?.total_sent ?? '0'))
+        } else {
+          const rows = await db().from('journal').select('posted_at,credit,amount_kobo')
+            .eq('wallet_id',id).eq('user_id',userId).order('posted_at',{ascending:false}).limit(25)
+          if (rows.error) throw Error('Could not load wallet activity.')
+          setActivity(rows.data)
+        }
+        setActivityLoaded(true)
       })
     }
     if (next==='beneficiary' && !id && !banks.length)
@@ -125,7 +148,7 @@ export function Finance({ userId, initial, showRules }: { userId:string, initial
       ? table.update(fields).eq('destination_id',destination_id)
       : table.insert({...fields,destination_id})
     const result = await write.select('destination_id').single()
-    if (result.error) throw Error('Check the salary, destination and allocation. Active rules cannot exceed 100% or your expected salary.')
+    if (result.error) throw Error('Check the salary, destination and allocation. Active rules need a salary estimate, positive allocations, and cannot exceed 100% or your expected salary.')
     await saved()
     showRules()
     setFilter('all')
@@ -141,11 +164,14 @@ export function Finance({ userId, initial, showRules }: { userId:string, initial
         const result = modal === 'delete rule'
           ? await db().from('split_rules').delete().eq('destination_id',selected).select().single()
           : await db().from('destinations').delete().eq('id',selected).select().single()
-        if (result.error) throw Error('Remove linked rules first. Wallets with financial history must be retained.')
+        if (result.error) throw Error('Remove linked rules first. Destinations with financial history must be retained.')
         return saved()
       }
       if (modal === 'rule') {
-        if (review) return saveRule(review)
+        if (review) {
+          if (!reviewed?.valid) throw Error('Active rules must fit the salary and total percentage cannot exceed 100%.')
+          return saveRule(review)
+        }
         const amount = hundredths(get('amount'))
         if (kind === 'percentage' && amount>10000) throw Error('Percentage cannot exceed 100%.')
         if (!selected || !get('name')) throw Error('Choose a destination and name your rule.')
@@ -237,7 +263,7 @@ export function Finance({ userId, initial, showRules }: { userId:string, initial
           </> : <div>{d.bank} · ••••{d.account_number?.slice(-4)}<br/>{d.account_name}</div>}
           <p>{d.note}</p>
           <button onClick={() => open('rule',d.id)}>{linked ? 'Edit rule · '+value(linked) : '+ Create rule'}</button>
-           <div>{page==='wallet' && <button onClick={() => open('activity',d.id)}>Activity</button>}
+           <div><button disabled={busy} onClick={() => open('activity',d.id)}>Activity</button>
             <button onClick={() => open(d.kind,d.id)}>Edit</button>
             <button onClick={() => open('remove destination',d.id)}>Remove</button></div>
         </article>
@@ -248,11 +274,20 @@ export function Finance({ userId, initial, showRules }: { userId:string, initial
         modal==='rule' ? review ? 'Review split' : 'Configure rule' : 'Confirm removal'}</h2>
       <form onSubmit={submit}><fieldset disabled={busy}>
         {modal==='activity' ? <>
-          <p>Wallet balance · {money(data.balances[selected] ?? 0n)}</p>
+          {destination?.kind === 'beneficiary' ? <>
+            <p>{destination.bank} · ••••{destination.account_number?.slice(-4)} · {destination.account_name}</p>
+            {activityLoaded && <p>Total successfully sent (excluding reversals) · <strong>{money(totalSent)}</strong></p>}
+          </> : <>
+            <p>Wallet balance · {money(data.balances[selected] ?? 0n)}</p>
+            <p>{destination?.target_kobo ? 'Savings target · '+money(destination.target_kobo) : 'No savings target'}</p>
+            <p>Wallet-to-salary return is unavailable in this sandbox.</p>
+          </>}
           <p>{rule ? rule.name+' · '+value(rule)+' · '+rule.status : 'No linked rule'}</p>
-          <h3>Recent activity</h3>
-          {busy ? <p>Loading…</p> : !activity.length && !error ? <p>No posted movements yet.</p> :
-            activity.map((a,i) => <p key={i}>{new Date(a.posted_at).toLocaleDateString('en-NG')} · {a.credit==='wallet' ? '+' : '−'}{money(a.amount_kobo)}</p>)}
+          <button type="button" disabled={busy} onClick={() => open('rule',selected)}>{rule ? 'Edit linked rule' : 'Create rule'}</button>
+          <h3>Recent activity (up to 25 records)</h3>
+          {busy ? <p>Loading…</p> : !activityLoaded ? null : destination?.kind === 'beneficiary' ?
+            transfers.length ? transfers.map(a => <p key={a.id}>{new Date(a.created_at).toLocaleDateString('en-NG')} · {money(BigInt(a.requested))} · {a.state}</p>) : <p>No transfer attempts yet.</p>
+            : activity.length ? activity.map((a,i) => <p key={i}>{new Date(a.posted_at).toLocaleDateString('en-NG')} · {a.credit==='wallet' ? '+' : '−'}{money(a.amount_kobo)}</p>) : <p>No posted movements yet.</p>}
         </> : editing ? <>
           <label>Name<input name="name" required maxLength={64} defaultValue={destination?.name}/></label>
           <label>Category<select name="category" defaultValue={destination?.category}>
@@ -260,7 +295,8 @@ export function Finance({ userId, initial, showRules }: { userId:string, initial
           {modal==='wallet' ? <label>Optional target (₦)<input name="target" inputMode="decimal"
             defaultValue={destination?.target_kobo ? destination.target_kobo/100 : ''}/></label> :
             destination ? <p>{destination.bank} · {destination.account_name}</p> : <>
-              <label>Bank<select name="bank" required onChange={() => setAccountName('')}>
+              {!banks.length && !busy && <button type="button" onClick={() => run(async () => setBanks((await bankRequest({action:'banks'})).banks))}>Retry loading banks</button>}
+            <label>Bank<select name="bank" required onChange={() => setAccountName('')}>
                 <option value="">Select bank</option>{banks.map(b => <option key={b.code} value={b.code}>{b.name}</option>)}</select></label>
               <label>Account number<input name="number" required pattern="[0-9]{10}" inputMode="numeric" maxLength={10}
                 onChange={() => setAccountName('')}/></label>
@@ -288,7 +324,8 @@ export function Finance({ userId, initial, showRules }: { userId:string, initial
             <p>{review.name} · {value(review)} · Priority {review.priority}</p>
             {reviewed.allocations.map(a => <p key={a.id}>{label(a.id)} · {a.status==='planned' ? money(a.amount) : 'Cannot allocate'}</p>)}
             <p>Remaining salary · {money(reviewed.remaining)}</p>
-            <button className="button" disabled={reviewed.allocations.some(a => a.status!=='planned')}>Confirm and activate</button>
+            {!reviewed.valid && <p role="alert">Adjust active rules: total percentage must not exceed 100% and every allocation must be positive and fit the salary.</p>}
+            <button className="button" disabled={!reviewed.valid}>Confirm and activate</button>
             <button type="button" onClick={() => {setReview(undefined);setError('')}}>Back</button>
           </> : <>
             <button className="button" value="review">Review and activate</button>
