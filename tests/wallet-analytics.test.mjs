@@ -1,0 +1,6 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {parseAnalytics,ratio,cohortRemainder} from '../shared/wallet-analytics.ts'
+const fixture=()=>({cycle:'2026-12-01',balances:{mode:'wallet',state:'available',salary_kobo:'75000',savings_kobo:'25000',reserved_kobo:'0',spendable_kobo:'75000'},income:{expected:'100000',payday:31},targets:{configured:2,met:1},months:Array.from({length:6},(_,i)=>({cycle:'2026-'+String(i+7).padStart(2,'0')+'-01',payments:i===5?1:0,gross:i===5?'100000':'0',net:i===5?'100000':'0',saved:i===5?'25000':'0',sent:'0',fees:'0',rules:i===5?1:0,settled:i===5?1:0,skipped:0}))})
+test('exact cohort remainder and explicit empty denominator',()=>{const a=parseAnalytics(fixture());assert.equal(cohortRemainder(a.months[5]),75000n);assert.equal(ratio(25000n,100000n),25);assert.equal(ratio(0n,0n),null);assert.equal('mode' in a.balances,false)})
+test('reject inconsistent financial state, missing months and invalid outcomes',()=>{for(const mutate of [v=>v.months.pop(),v=>v.months[5].saved='100001',v=>v.months[5].settled=2,v=>v.months[0].cycle='2026-06-01',v=>v.balances.spendable_kobo='1',v=>v.targets.met=3]){const v=fixture();mutate(v);assert.throws(()=>parseAnalytics(v))}})

@@ -261,3 +261,61 @@ begin
 end $$;
 revoke all on function public.wallet_manual_split_snapshot(uuid),public.execute_reconciled_wallet_manual(uuid,jsonb,timestamptz,bigint,bigint,jsonb),public.wallet_split_history(uuid) from public,anon,authenticated,service_role;
 grant execute on function public.wallet_manual_split_snapshot(uuid),public.execute_reconciled_wallet_manual(uuid,jsonb,timestamptz,bigint,bigint,jsonb),public.wallet_split_history(uuid) to service_role;
+
+-- Read-only, owner-locked analytics. Six Lagos salary cohorts (not cash
+-- movement months). Reversals update the original credit cohort.
+create function public.wallet_dashboard_analytics(owner_id uuid)
+returns jsonb language plpgsql security invoker set search_path='' as $analytics$
+declare period date; result jsonb; balances jsonb; income jsonb; targets jsonb;
+begin
+ if owner_id is null or current_setting('transaction_isolation') is distinct from 'read committed' then return null; end if;
+ perform pg_advisory_xact_lock(hashtextextended(owner_id::text,0));
+ if public.wallet_accounting_mode(owner_id)<>'wallet' then return null; end if;
+ period:=date_trunc('month',clock_timestamp() at time zone 'Africa/Lagos')::date;
+ balances:=public.accounting_balance_summary(owner_id);
+ select jsonb_build_object('expected',expected_kobo::text,'payday',payday) into income from public.profiles where user_id=owner_id;
+ with target_balances as (
+ select d.id,d.target_kobo,coalesce(sum(case when j.credit='wallet' then j.amount_kobo when j.debit='wallet' then -j.amount_kobo else 0 end),0) as saved
+ from public.destinations d left join public.wallet_candidate_journal j on j.user_id=d.user_id and j.wallet_id=d.id
+ where d.user_id=owner_id and d.kind='wallet' and d.target_kobo is not null group by d.id,d.target_kobo
+ )
+ select jsonb_build_object('configured',count(*),'met',count(*) filter(where saved>=target_kobo)) into targets from target_balances;
+ with months as (
+ select (period - make_interval(months=>n))::date as cycle from generate_series(0,5) n
+ ), credits as (
+ select p.payment_id,date_trunc('month',c.paid_at at time zone 'Africa/Lagos')::date as cycle,c.gross_kobo,p.net_kobo
+ from public.wallet_posted_credits p join public.wallet_credit_inbox c on c.payment_id=p.payment_id and c.user_id=p.user_id
+ where p.user_id=owner_id and c.paid_at<=clock_timestamp()
+ and c.paid_at >= ((period-interval '5 months')::timestamp at time zone 'Africa/Lagos')
+ ), movement as (
+ select j.payment_id,
+ coalesce(sum(case when j.credit='wallet' then j.amount_kobo when j.debit='wallet' then -j.amount_kobo else 0 end),0) as saved,
+ coalesce(sum(case when j.reference like 'payout:%' and j.debit='salary' and j.credit='clearing' then j.amount_kobo
+ when j.reference like 'payout-return:%' and j.debit='clearing' and j.credit='salary' then -j.amount_kobo else 0 end),0) as sent,
+ coalesce(sum(case when j.reference like 'payout-fee:%' and j.debit='salary' and j.credit='fee' then j.amount_kobo
+ when j.reference like 'payout-fee-return:%' and j.debit='fee' and j.credit='salary' then -j.amount_kobo else 0 end),0) as fees
+ from public.wallet_candidate_journal j join credits c on c.payment_id=j.payment_id where j.user_id=owner_id group by j.payment_id
+ ), totals as (
+ select c.cycle,count(*) as payments,sum(c.gross_kobo) as gross,sum(c.net_kobo) as net,
+ sum(coalesce(m.saved,0)) as saved,sum(coalesce(m.sent,0)) as sent,sum(coalesce(m.fees,0)) as fees
+ from credits c left join movement m on m.payment_id=c.payment_id group by c.cycle
+ ), outcomes as (
+ select c.cycle,count(*) as total,
+ count(*) filter(where (l.value->>'state'='wallet' and exists(
+ select from public.wallet_candidate_journal j where j.user_id=owner_id and j.payment_id=r.payment_id and j.reference='saving:'||r.payment_id||':'||(l.value->>'destination')
+ and j.debit='salary' and j.credit='wallet' and j.wallet_id=(l.value->>'destination')::uuid and j.amount_kobo=(l.value->>'requested')::bigint))
+ or (l.value->>'state'='payout' and exists(select from public.wallet_payout_reservations q where q.user_id=owner_id and q.payment_id=r.payment_id and q.destination_id=(l.value->>'destination')::uuid and q.state='succeeded'
+ and exists(select from public.wallet_candidate_journal j where j.user_id=owner_id and j.payment_id=r.payment_id and j.reference='payout:'||q.id and j.debit='salary' and j.credit='clearing' and j.amount_kobo=q.amount)))) as settled,
+ count(*) filter(where l.value->>'state'='skipped') as skipped
+ from public.wallet_split_runs r join credits c on c.payment_id=r.payment_id cross join lateral jsonb_array_elements(r.plan->'lines') l(value)
+ where r.user_id=owner_id group by c.cycle
+ )
+ select jsonb_agg(jsonb_build_object('cycle',m.cycle,'payments',coalesce(t.payments,0),
+ 'gross',coalesce(t.gross,0)::text,'net',coalesce(t.net,0)::text,'saved',coalesce(t.saved,0)::text,
+ 'sent',coalesce(t.sent,0)::text,'fees',coalesce(t.fees,0)::text,
+ 'rules',coalesce(o.total,0),'settled',coalesce(o.settled,0),'skipped',coalesce(o.skipped,0)) order by m.cycle)
+ into result from months m left join totals t on t.cycle=m.cycle left join outcomes o on o.cycle=m.cycle;
+ return jsonb_build_object('cycle',period,'balances',balances,'income',income,'targets',targets,'months',result);
+end $analytics$;
+revoke all on function public.wallet_dashboard_analytics(uuid) from public,anon,authenticated,service_role;
+grant execute on function public.wallet_dashboard_analytics(uuid) to service_role;
