@@ -136,7 +136,7 @@ grant execute on function public.wallet_accounting_mode(uuid),public.guard_accou
 create function public.review_wallet_funding(actor_id uuid,session_key uuid,owner_id uuid)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare review jsonb; w public.salary_wallet_registry; bank_count integer;
- banks jsonb; bank_identity jsonb; revision text;
+ banks jsonb; bank_identity jsonb; revision text; rules_identity jsonb; destinations_identity jsonb;
 begin
  if actor_id is null or session_key is null or owner_id is null then
   return jsonb_build_object('state','denied'); end if;
@@ -163,10 +163,85 @@ begin
  then return jsonb_build_object('state','held'); end if;
  -- Fingerprint is an informational revision, not a signed capability or
  -- execution authorization. Preparation/claim must later rebind it atomically.
- revision:=md5(jsonb_build_array(owner_id,w.wallet_id,w.wallet_reference,w.kyc_reference,bank_identity,review->>'revision')::text);
+ select coalesce(jsonb_agg(to_jsonb(r) order by r.destination_id),'[]'::jsonb)
+ into rules_identity from public.split_rules r where r.user_id=owner_id;
+ select coalesce(jsonb_agg(to_jsonb(d) order by d.id),'[]'::jsonb)
+ into destinations_identity from public.destinations d where d.user_id=owner_id;
+ revision:=encode(sha256(convert_to(jsonb_build_array(owner_id,w.wallet_id,w.wallet_reference,
+ w.kyc_reference,bank_identity,review->>'revision',rules_identity,destinations_identity)::text,'UTF8')),'hex');
  return jsonb_build_object('state','review_only','customer',owner_id,'wallet_id',w.wallet_id,
   'wallet_reference',w.wallet_reference,'banks',banks,'review_revision',revision,
   'funding_enabled',false);
 end $$;
 revoke all on function public.review_wallet_funding(uuid,uuid,uuid) from public,anon,authenticated,service_role;
 grant execute on function public.review_wallet_funding(uuid,uuid,uuid) to service_role;
+
+
+-- Use the same owner lock as wallet review and ledger writes. This serializes
+-- changes to the rule/destination snapshot against review-bound preparation.
+-- An owner cannot be reassigned. Lock ordering conflicts abort and can retry.
+create function public.lock_wallet_review_inputs()
+returns trigger language plpgsql security invoker set search_path='' as $$
+declare owner uuid;
+begin
+ if tg_op='DELETE' then owner:=old.user_id;
+ else owner:=new.user_id; end if;
+ if tg_op='UPDATE' and old.user_id is distinct from new.user_id then
+  raise exception 'Review input owner immutable' using errcode='23514'; end if;
+ perform pg_advisory_xact_lock(hashtextextended(owner::text,0));
+ if tg_op='DELETE' then return old; end if;
+ return new;
+end $$;
+create trigger lock_wallet_review_rules before insert or update or delete on public.split_rules
+ for each row execute function public.lock_wallet_review_inputs();
+create trigger lock_wallet_review_destinations before insert or update or delete on public.destinations
+ for each row execute function public.lock_wallet_review_inputs();
+
+-- Stage the immutable request. No claim or provider submission in this phase.
+-- Only this function may prepare a wallet funding row after the mode fence.
+create function public.prepare_reviewed_wallet_funding(actor_id uuid,session_key uuid,owner_id uuid,
+ request_id uuid,reviewed_wallet uuid,reviewed_revision text,amount_kobo bigint)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare review jsonb; prior public.wallet_salary_funding;
+begin
+ if request_id is null or reviewed_wallet is null or reviewed_revision is null
+ or reviewed_revision !~ '^[0-9a-f]{64}$' or amount_kobo is null
+ or amount_kobo not between 1 and 999999999999 then
+  raise exception 'Invalid funding request' using errcode='23514'; end if;
+ review:=public.review_wallet_funding(actor_id,session_key,owner_id);
+ if review->>'state' is distinct from 'review_only' then
+  return jsonb_build_object('state',coalesce(review->>'state','held')); end if;
+ if review->>'wallet_id' is distinct from reviewed_wallet::text
+ or review->>'review_revision' is distinct from reviewed_revision then
+  return jsonb_build_object('state','review_changed'); end if;
+ -- review_wallet_funding holds the owner lock to transaction completion.
+ if exists(select from public.admin_payins where customer=owner_id and state<>'failed')
+ or exists(select from public.salary_credits where user_id=owner_id)
+ or exists(select from public.journal where user_id=owner_id)
+ or exists(select from public.allocations where user_id=owner_id) then
+  return jsonb_build_object('state','held'); end if;
+ select * into prior from public.wallet_salary_funding where id=request_id;
+ if found then
+  if prior.actor=actor_id and prior.customer=owner_id and prior.wallet_id=reviewed_wallet
+  and prior.review_revision=reviewed_revision and prior.amount=amount_kobo then
+   return jsonb_build_object('state',prior.state,'id',prior.id,'replay',true);
+  end if;
+  return jsonb_build_object('state','conflict');
+ end if;
+ if exists(select from public.wallet_salary_funding where customer=owner_id) then
+  return jsonb_build_object('state','held'); end if;
+ -- A different owner may concurrently present the same request UUID.
+ insert into public.wallet_salary_funding(id,actor,customer,wallet_id,wallet_reference,review_revision,amount)
+ values(request_id,actor_id,owner_id,reviewed_wallet,review->>'wallet_reference',reviewed_revision,amount_kobo)
+ on conflict do nothing;
+ if not found then return jsonb_build_object('state','conflict'); end if;
+ return jsonb_build_object('state','ready','id',request_id,'replay',false);
+end $$;
+revoke all on function public.prepare_reviewed_wallet_funding(uuid,uuid,uuid,uuid,uuid,text,bigint)
+ from public,anon,authenticated,service_role;
+grant execute on function public.prepare_reviewed_wallet_funding(uuid,uuid,uuid,uuid,uuid,text,bigint) to service_role;
+-- The pre-fence candidate accepted legacy review revisions. Disable both old
+-- prepare and claim paths and direct inserts until reviewed claim is ready.
+revoke execute on function public.prepare_wallet_funding(uuid,uuid,uuid,uuid,uuid,text,bigint),
+ public.claim_wallet_funding(uuid,uuid,uuid) from public,anon,authenticated,service_role;
+revoke insert on public.wallet_salary_funding from public,anon,authenticated,service_role;
