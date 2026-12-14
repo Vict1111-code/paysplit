@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { assess, reserve, dojah, widgetId } from '../server/providers.ts'
+import { assess, reserve, dojah, widgetId, serverSecret } from '../server/providers.ts'
 import { nextPayday } from '../shared/payday.ts'
 
 test('month ends and calendar rollover use Lagos time', () => {
@@ -53,7 +53,7 @@ test('nested government identity records and explicit biometric evidence', () =>
   assert.deepEqual(assess(nested, 'ref', 'bvn'), { status: 'verified', identity })
   const missing = structuredClone(result)
   delete missing.data.selfie.data.match_score
-  assert.throws(() => assess(missing, 'ref', 'bvn'), /BIOMETRIC_EVIDENCE_MISSING/)
+  assert.deepEqual(assess(missing, 'ref', 'bvn'), { status: 'pending', reason: 'biometric_evidence' })
   const weak = structuredClone(result)
   weak.data.selfie.data.match_score = 20
   assert.equal(assess(weak, 'ref', 'bvn').status, 'failed')
@@ -65,4 +65,29 @@ test('widget config and provider HTTP errors preserve safe diagnostics', async t
   assert.throws(() => widgetId({ DOJAH_WIDGET_ID: 'https://identity.dojah.io?widget_id=x' }))
   t.mock.method(globalThis, 'fetch', async () => Response.json({ error: 'not found' }, { status: 404 }))
   await assert.rejects(dojah(env).check('ref','bvn'), error => error.httpStatus === 404)
+})
+
+test('missing scores are pending by default; sandbox simulation requires explicit authenticated context', () => {
+  const env = { DOJAH_WIDGET_ID: '0123456789abcdef01234567', DOJAH_WEBHOOK_SECRET: 'test', HEPAID_SECRET_KEY: 'hp_test_sk_example', DOJAH_SANDBOX_ACCEPT_SIMULATED_BIOMETRICS: 'true' }
+  const sample = { ...structuredClone(result), widget_id: env.DOJAH_WIDGET_ID, id_type: 'BVN', verification_mode: 'LIVENESS' }
+  sample.data.selfie.data = { liveness_score: null, match_score: null }
+  assert.equal(assess(sample, 'ref', 'bvn').status, 'pending')
+  assert.equal(assess(sample, 'ref', 'bvn', { env }).status, 'pending')
+  const signed = { signedSandbox: true, env }
+  assert.deepEqual(assess(sample, 'ref', 'bvn', signed), { status: 'verified', identity, simulatedBiometrics: true })
+  for (const e of [{...env, HEPAID_SECRET_KEY:'hp_live_sk_example'}, {...env, DOJAH_SANDBOX_ACCEPT_SIMULATED_BIOMETRICS:'false'}, {...env, DOJAH_WEBHOOK_SECRET:''}])
+    assert.equal(assess(sample, 'ref', 'bvn', { signedSandbox:true, env:e }).status, 'pending')
+  assert.equal(assess({...sample, widget_id:'1123456789abcdef01234567'}, 'ref','bvn',signed).status,'pending')
+  assert.equal(assess({...sample, verification_mode:'UPLOAD'}, 'ref','bvn',signed).status,'pending')
+  assert.equal(assess({...sample, status:false}, 'ref','bvn',signed).status,'failed')
+  for (const score of [40, '90', -1, 101]) {
+    sample.data.selfie.data.match_score = score
+    assert.equal(assess(sample, 'ref','bvn',signed).status,'pending')
+  }
+  sample.data.selfie.data.match_score = 20
+  assert.equal(assess(sample, 'ref','bvn',signed).status,'failed')
+})
+test('backend rejects public and malformed Supabase keys', () => {
+  assert.equal(serverSecret({ SUPABASE_SECRET_KEY:'sb_secret_example' }), 'sb_secret_example')
+  for (const value of ['sb_publishable_example','', 'sb_secret_']) assert.throws(() => serverSecret({ SUPABASE_SECRET_KEY:value }))
 })

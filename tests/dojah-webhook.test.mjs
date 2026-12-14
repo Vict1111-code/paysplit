@@ -48,9 +48,10 @@ test('Dojah events require the configured widget and a reference', () => {
 })
 test('missing-session recovery is age-gated and cannot reset verified or active records', () => {
   const now = Date.parse('2026-12-14T12:00:00Z')
-  const old = { state: 'started', updated_at: '2026-12-14T11:40:00Z' }
+  const old = { state: 'started', session_code:'test-session', updated_at: '2026-12-14T11:40:00Z' }
   assert.equal(canRestartMissing(old, now), true)
   assert.equal(canRestartMissing({ ...old, updated_at: '2026-12-14T11:59:00Z' }, now), false)
+  assert.equal(canRestartMissing({...old,state:'pending',session_code:null},now),false)
   for (const state of ['verified','active','failed']) assert.equal(canRestartMissing({ ...old,state }, now), false)
 })
 test('terminal attempts ignore replayed results without touching the database', async () => {

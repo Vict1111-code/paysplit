@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState, useRef } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { money } from '../shared/plan.ts'
 import { Statements } from './Statements'
@@ -24,6 +24,8 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
   const [busy, setBusy] = useState(false)
   const [link, setLink] = useState('')
   const [canRestart, setCanRestart] = useState(false)
+  const inFlight = useRef(false)
+  const autoCheckedAt = useRef(0)
   const load = useCallback(async () => {
     const [p, k, balances, summary] = await Promise.all([
       client!.from('profiles').select('payday').eq('user_id', user.id).maybeSingle(),
@@ -43,6 +45,8 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
   }, [load])
 
   async function act(action: 'start' | 'check' | 'restart' | 'payday', day?: number) {
+    if (inFlight.current) return
+    inFlight.current = true
     setMessage('')
     setBusy(true)
     try {
@@ -72,6 +76,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
     } catch {
       setMessage('Unable to save or check your progress. Check your connection and try again.')
     } finally {
+      inFlight.current = false
       setBusy(false)
     }
   }
@@ -79,11 +84,18 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
   const status = data?.status
   useEffect(() => {
     if (!status || !['started','pending','verified'].includes(status.state)) return
-    const refresh = () => { if (document.visibilityState === 'visible') void load().catch(() => {}) }
+    const refresh = () => {
+      if (document.visibilityState !== 'visible' || inFlight.current) return
+      if (Date.now() - autoCheckedAt.current >= 30_000) {
+        autoCheckedAt.current = Date.now()
+        void act('check')
+      } else void load().catch(() => {})
+    }
     window.addEventListener('focus', refresh)
     const timer = window.setInterval(refresh, 15000)
     return () => { window.removeEventListener('focus', refresh); window.clearInterval(timer) }
   }, [status?.state, load])
+  const awaitingEvidence = status?.state === 'pending'
   const active = status?.state === 'active'
   const verified = status?.state === 'verified'
   const canStart = !status || status.state === 'failed'
@@ -104,7 +116,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
       <section className="finance"><h2>Complete your profile</h2><button onClick={profile}>Add your phone number first →</button></section>
     : <><div className="welcome" id="dashboard"><div>
       <h1>Welcome{typeof first === 'string' ? ', ' + first : ''}!</h1>
-      <p>{active ? 'Your sandbox salary account is ready.' : 'Finish setting up your PaySplit account.'}</p>
+      <p>{active ? 'Your sandbox salary account is ready. This is not live identity verification.' : 'Finish setting up your PaySplit account.'}</p>
     </div></div>
     {message && <div role="status">{message}</div>}
     {!data ? <div>{message ? <button onClick={() => location.reload()}>Reload account</button> : 'Loading your account…'}</div> :
@@ -126,12 +138,13 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
           <p>Sandbox only. Never send real money.</p>
         </> : <>
           <p>{verified ? 'Identity verified. Request your dedicated sandbox collection account.' :
-            'Use only provider test data. Complete your ID and liveness checks on Dojah, then return here to check your status.'}</p>
+            'Use only provider test data. Complete your checks on Dojah and return here; PaySplit checks the result automatically.'}</p>
           {status?.state === 'failed' && <p role="alert">Verification was unsuccessful. Start a new check.</p>}
           {canStart && <fieldset><legend>Identity document</legend>
             {['bvn','nin'].map(id => <label key={id}><input type="radio" name="method" checked={method === id}
               disabled={busy} onChange={() => setMethod(id)}/>{id.toUpperCase()}</label>)}</fieldset>}
-          {!verified && (link ? <a className="button" href={link} target="_blank" rel="noopener noreferrer">Open Dojah ↗</a> :
+          {awaitingEvidence && <p role="status">Verification submitted. Waiting for provider review or biometric evidence. You do not need to reopen the session.</p>}
+          {!verified && !awaitingEvidence && (link ? <a className="button" href={link} target="_blank" rel="noopener noreferrer">Open Dojah ↗</a> :
             <button className="button" disabled={busy} onClick={() => act('start')}>
               {canStart ? 'Start verification' : 'Resume verification'}</button>)}
           {canRestart && !verified && !canStart && <button disabled={busy} onClick={() => act('restart')}>Restart unavailable verification</button>}

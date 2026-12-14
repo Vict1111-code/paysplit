@@ -1,12 +1,13 @@
 export type Method = 'bvn' | 'nin'
 type Identity = { number: string, name: string }
-export type Result = { status: 'pending' | 'failed' } | { status: 'verified', identity: Identity }
+export type Result = { status: 'pending' | 'failed', reason?: 'biometric_evidence' | 'biometric_review' } | { status: 'verified', identity: Identity, simulatedBiometrics?: true }
 export type Checks = {
   status?: boolean
   verification_status?: string
   reference_id?: string
   widget_id?: string
   id_type?: string
+  verification_mode?: string
   data?: {
     selfie?: { status?: boolean, data?: { liveness_score?: unknown, match_score?: unknown } }
     government_data?: { status?: boolean, data?: Partial<Record<Method, Record<string, unknown>>> }
@@ -30,7 +31,22 @@ export function widgetId(env: Config) {
   return id
 }
 
-export function assess(result: Checks, reference: string, method: Method): Result {
+// Only a signature-verified callback for the configured sandbox subscription
+// may use the optional simulated-result policy. Polling always stays strict.
+export function sandboxSimulationEnabled(env: Config) {
+  return env.DOJAH_SANDBOX_ACCEPT_SIMULATED_BIOMETRICS === 'true' &&
+    !!env.HEPAID_SECRET_KEY?.startsWith('hp_test_sk_') &&
+    !!env.DOJAH_WEBHOOK_SECRET
+}
+
+export function serverSecret(env: Config) {
+  const key = env.SUPABASE_SECRET_KEY?.trim()
+  if (!key?.startsWith('sb_secret_') || key.length <= 'sb_secret_'.length)
+    throw new ProviderError('SUPABASE_SECRET_CONFIG')
+  return key
+}
+
+export function assess(result: Checks, reference: string, method: Method, options?: { signedSandbox?: boolean, env: Config }): Result {
   if (!result || result.reference_id !== reference) throw new ProviderError('DOJAH_REFERENCE_MISMATCH')
   if (['Failed','Abandoned'].includes(result.verification_status ?? '')) return { status: 'failed' }
   if (['Ongoing','Pending'].includes(result.verification_status ?? '')) return { status: 'pending' }
@@ -41,20 +57,30 @@ export function assess(result: Checks, reference: string, method: Method): Resul
   if (result.status !== true || result.data?.selfie?.status !== true ||
       government?.status !== true || !record) return { status: 'failed' }
   if (result.id_type && result.id_type.toLowerCase() !== method) return { status: 'failed' }
-  // Require explicit evidence for both mandatory biometric checks. Null/missing
-  // scores need provider clarification; never approve on an overall flag alone.
   const scores = result.data?.selfie?.data
+  const liveness = scores?.liveness_score
+  const match = scores?.match_score
   const validScore = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100
-  if (!validScore(scores?.liveness_score) || !validScore(scores?.match_score))
-    throw new ProviderError('DOJAH_BIOMETRIC_EVIDENCE_MISSING')
-  if (scores.liveness_score < 65 || scores.match_score < 65) return { status: 'failed' }
+  const absent = (v: unknown) => v === null || v === undefined
+  // Never reinterpret explicitly failing, pending or malformed scores as success.
+  if ([liveness, match].some(v => validScore(v) && v < 25)) return { status: 'failed' }
+  if ([liveness, match].some(v => !absent(v) && !validScore(v)) ||
+      [liveness, match].some(v => validScore(v) && v < 65))
+    return { status: 'pending', reason: 'biometric_review' }
+  const missing = !validScore(liveness) || !validScore(match)
+  const simulated = missing && options?.signedSandbox === true &&
+    sandboxSimulationEnabled(options.env) &&
+    result.widget_id === widgetId(options.env) &&
+    result.verification_mode === 'LIVENESS' &&
+    result.id_type?.toLowerCase() === method
+  if (missing && !simulated) return { status: 'pending', reason: 'biometric_evidence' }
   const number = record[method]
   const first = record.first_name
   const last = record.last_name
   if (typeof number !== 'string' || !/^\d{11}$/.test(number) ||
       typeof first !== 'string' || !first.trim() || typeof last !== 'string' || !last.trim())
     throw new ProviderError('DOJAH_IDENTITY_SCHEMA')
-  return { status: 'verified', identity: { number, name: first.trim() + ' ' + last.trim() } }
+  return { status: 'verified', identity: { number, name: first.trim() + ' ' + last.trim() }, ...(simulated ? { simulatedBiometrics: true as const } : {}) }
 }
 
 export type Config = Record<string, string | undefined>

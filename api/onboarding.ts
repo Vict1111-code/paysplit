@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { dojah, widgetId, ProviderError, type Config } from '../server/providers.js'
+import { dojah, widgetId, serverSecret, ProviderError, type Config } from '../server/providers.js'
 import { canRestartMissing, diagnose, reconcile, transition, type Row } from '../server/kyc-lifecycle.js'
 
 declare const process: { env: Config }
@@ -23,6 +23,7 @@ export default {
     let stage = 'configuration'
     try {
       widgetId(env)
+      serverSecret(env)
       stage = 'authentication'
       const db = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } })
       const { data: { user }, error } = await db.auth.getUser(token)
@@ -43,7 +44,7 @@ export default {
         stage = 'dojah_initiate'
         if (row?.session_code && ['started','pending'].includes(row.state))
           return reply({ code: row.session_code })
-        if (row && row.state !== 'failed') return reply({}, 409)
+        if (row && row.state !== 'failed') return reply({ message: 'Verification has been submitted. Await the provider result or check its status.' }, 409)
         if (body.method !== 'bvn' && body.method !== 'nin') return reply({}, 400)
         if (row && Date.now() - Date.parse(row.updated_at) < 60000)
           return reply({ message: 'Wait one minute before retrying.' }, 429)
@@ -65,6 +66,8 @@ export default {
         result = await provider.check(row.provider_ref, row.method)
       } catch (error) {
         if (error instanceof ProviderError && error.code === 'PROVIDER_HTTP_ERROR' && error.httpStatus === 404) {
+          if (row.state === 'pending' && !row.session_code)
+            return reply({ state: 'pending', message: 'Verification submitted. Waiting for complete biometric evidence from Dojah.' })
           const retry = canRestartMissing(row as Row)
           diagnose(error, stage, requestId)
           if (body.action === 'restart' && retry) {
@@ -83,10 +86,10 @@ export default {
         return reply({ message: 'Session is still available. Check its status instead.', requestId }, 409)
       stage = 'kyc_reconcile'
       const state = await reconcile(db, row as Row, result, user.email, env)
-      return reply({ state })
+      return reply({ state, ...(result.status === 'pending' && result.reason ? { message: 'Verification submitted. Waiting for complete biometric evidence or review.' } : {}) })
     } catch (error) {
       const { code } = diagnose(error, stage, requestId)
-      const message = code === 'DOJAH_WIDGET_CONFIG' ? 'Verification configuration is invalid.' :
+      const message = code === 'DOJAH_WIDGET_CONFIG' || code === 'SUPABASE_SECRET_CONFIG' ? 'Verification server configuration is invalid.' :
         code === 'DOJAH_BIOMETRIC_EVIDENCE_MISSING' ? 'Dojah has not provided both biometric check results. Verification remains restricted.' :
         code === 'KYC_CONCURRENT_UPDATE' ? 'Verification changed. Refresh your account and check again.' :
         'Unable to confirm verification at ' + stage.replaceAll('_', ' ') + '. Please check again shortly.'

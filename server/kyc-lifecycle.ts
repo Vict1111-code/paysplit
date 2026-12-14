@@ -24,8 +24,12 @@ export async function reconcile(db: SupabaseClient, row: Row, result: Result, em
   if (result.status !== 'verified') {
     // A delayed/duplicate event may not downgrade a verified account.
     if (row.state === 'verified') throw new ProviderError('KYC_RECONCILIATION_REQUIRED')
-    if (row.state === result.status) return row.state
-    return (await transition(db, row, result.status, result.status === 'failed' ? { session_code: null } : {})).state
+    // A completed attempt with missing/reviewable evidence must not be reopened
+    // or discarded on an unrelated polling 404. Keep its reference for resend.
+    const terminalReview = result.status === 'pending' && !!result.reason
+    const close = result.status === 'failed' || terminalReview
+    if (row.state === result.status && (!close || !row.session_code)) return row.state
+    return (await transition(db, row, result.status, close ? { session_code: null } : {})).state
   }
   if (row.state !== 'verified') row = await transition(db, row, 'verified', { session_code: null })
   if (!env.HEPAID_SECRET_KEY?.startsWith('hp_test_sk_')) throw new ProviderError('HEPAID_SANDBOX_CONFIG')
@@ -43,5 +47,5 @@ export function diagnose(error: unknown, stage: string, requestId: string) {
 }
 
 export function canRestartMissing(row: Row, now = Date.now()) {
-  return ['started','pending'].includes(row.state) && now - Date.parse(row.updated_at) >= 15 * 60_000
+  return !!row.session_code && ['started','pending'].includes(row.state) && now - Date.parse(row.updated_at) >= 15 * 60_000
 }
