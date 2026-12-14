@@ -7,6 +7,7 @@ export function WalletAdminPanel({owner,request}:{owner:string,request:Request})
  const [draft,setDraft]=useState<WalletPrepare>()
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('')
  const guard=useRef(false)
+ const [needsRefresh,setNeedsRefresh]=useState(false)
  async function run(fn:()=>Promise<void>){
   if(guard.current)return
   guard.current=true;setBusy(true);setMessage('')
@@ -15,7 +16,12 @@ export function WalletAdminPanel({owner,request}:{owner:string,request:Request})
  }
  async function refresh(){
   const next=await request<WalletAdminView>('wallet_review',owner)
-  setView(next);setDraft(undefined)
+  setView(next)
+  // Retain the original ID after an uncertain preparation if a fresh review
+  // still has no request and the reviewed identity is unchanged.
+  if(!needsRefresh||next.state!=='review_only'||next.funding_request||
+   next.review_revision!==draft?.revision||next.wallet_id!==draft?.wallet)setDraft(undefined)
+  setNeedsRefresh(false)
  }
  const ready=view?.state==='review_only'?view:undefined
  return <section className="panel">
@@ -37,13 +43,17 @@ export function WalletAdminPanel({owner,request}:{owner:string,request:Request})
    {!ready.funding_request&&(draft?<div>
     <p>Confirm preparation of {money(draft.amount)} for {ready.wallet_reference}. This does not move funds.</p>
     <p>Request ID · {draft.id}</p>
-    <button className="button" disabled={busy} onClick={()=>void run(async()=>{
+    {needsRefresh&&<p role="alert">Refresh wallet status before retrying this request.</p>}
+    <button className="button" disabled={busy||needsRefresh} onClick={()=>void run(async()=>{
+     setNeedsRefresh(true)
      const result=await request<{state:string,id?:string}>('wallet_prepare',owner,draft)
      if(result.id!==draft.id||!['ready','submitting','confirmed'].includes(result.state))throw Error('Preparation not confirmed')
-     await refresh()
+     const next=await request<WalletAdminView>('wallet_review',owner)
+     if(next.state!=='review_only'||next.funding_request?.id!==draft.id)throw Error('Preparation status unavailable')
+     setView(next);setDraft(undefined);setNeedsRefresh(false)
      setMessage('Preparation recorded. No payment was submitted.')
     })}>Confirm preparation</button>
-    <button disabled={busy} onClick={()=>setDraft(undefined)}>Cancel review</button>
+    <button disabled={busy||needsRefresh} onClick={()=>setDraft(undefined)}>Cancel review</button>
    </div>:<form onSubmit={e=>{
     e.preventDefault();if(guard.current)return
     try{const amount=hundredths(String(new FormData(e.currentTarget).get('amount')))
