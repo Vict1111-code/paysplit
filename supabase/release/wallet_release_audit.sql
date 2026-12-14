@@ -52,7 +52,7 @@ begin
  'public.allocate_reconciled_wallet_savings(uuid,jsonb,timestamptz,bigint,bigint,jsonb)',
  'public.claim_reconciled_wallet_payout(uuid,jsonb,timestamptz,bigint,bigint,jsonb)',
  'public.claim_wallet_recovery_owner()','public.finish_wallet_recovery_owner(uuid,uuid,text)',
- 'public.wallet_savings_worker_candidate(uuid)','public.next_wallet_funding_recovery(uuid)'
+ 'public.wallet_savings_worker_candidate(uuid)','public.next_wallet_funding_recovery(uuid)','public.wallet_recovery_health()'
  ] loop
   if not has_function_privilege('service_role',f,'EXECUTE')
    or has_function_privilege('anon',f,'EXECUTE') or has_function_privilege('authenticated',f,'EXECUTE')

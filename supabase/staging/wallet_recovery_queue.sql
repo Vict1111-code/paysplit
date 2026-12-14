@@ -80,3 +80,26 @@ end $$;
 revoke all on function public.next_wallet_funding_recovery(uuid),public.wallet_savings_worker_candidate(uuid)
  from public,anon,authenticated,service_role;
 grant execute on function public.next_wallet_funding_recovery(uuid),public.wallet_savings_worker_candidate(uuid) to service_role;
+
+-- Service-only aggregate health. No account IDs, tokens, amounts or references.
+create function public.wallet_recovery_health()
+returns jsonb language sql volatile security invoker set search_path='' as $$
+ with instant as materialized (select clock_timestamp() as ts), q as (
+  select r.user_id,r.next_at,r.lease_until,r.last_result
+  from public.wallet_accounting_modes m join public.salary_wallet_registry w on w.user_id=m.user_id
+  left join public.wallet_recovery_queue r on r.user_id=m.user_id
+  where m.mode='wallet'
+ )
+ select jsonb_build_object(
+ 'owners',count(*),
+ 'unqueued',count(*) filter(where user_id is null),
+ 'due',count(*) filter(where user_id is null or (next_at<=ts and (lease_until is null or lease_until<=ts))),
+ 'leased',count(*) filter(where lease_until>ts),
+ 'expired',count(*) filter(where lease_until<=ts),
+ 'last_held',count(*) filter(where last_result='held'),
+ 'last_error',count(*) filter(where last_result='error'),
+ 'oldest_due_seconds',coalesce(greatest(0,max(extract(epoch from ts-next_at)) filter(where next_at<=ts and (lease_until is null or lease_until<=ts))),0)::bigint
+ ) from q cross join instant
+$$;
+revoke all on function public.wallet_recovery_health() from public,anon,authenticated,service_role;
+grant execute on function public.wallet_recovery_health() to service_role;
