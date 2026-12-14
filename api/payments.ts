@@ -1,3 +1,4 @@
+import {runWalletRecoveryWorker} from '../server/wallet-recovery-worker.js'
 import {recoverSignedWalletCredit,recoverSignedWalletPayout,recoverOwnWalletOperation} from '../server/wallet-recovery-routes.js'
 import { accountingMode, customerAccountingSummary, modeFenceEnabled, requireLegacyAccounting } from '../server/accounting-mode.js'
 import { syncAccount, syncAccounts } from '../server/credits.js'
@@ -23,7 +24,8 @@ export default {
         if (!key?.startsWith('hp_test_sk_')) return reply(503)
         const failed=await syncAccounts(db,key)
         await notify(db)
-        return reply(failed ? 503 : 200,{failed})
+        const wallet=await runWalletRecoveryWorker(db)
+        return reply(failed||['held','error','lease_lost'].includes(wallet.state) ? 503 : 200,{failed,wallet:wallet.state})
       }
       if (req.method!=='POST') return reply(405)
       const signature = req.headers.get('hepaid-signature')

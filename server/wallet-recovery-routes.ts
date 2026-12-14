@@ -66,3 +66,56 @@ export async function recoverOwnWalletOperation(db:SupabaseClient,owner:string,b
  const r=await recoverClaimedPayout(payoutRecoveryPort(db,request.id),key,product,payoutReads)
  return {state:r.state}
 }
+
+// One statement scan and at most one recovery of each kind per leased owner.
+// Reuse the verified statement snapshot; each original receipt is still read.
+// Unknown movement types or conflicting evidence are held, not synthesized.
+export async function recoverWalletOwnerBatch(db:SupabaseClient,owner:string):Promise<'complete'|'held'>{
+ const {key,product}=config()
+ const target=await targetFor(db,owner)
+ await verifyWalletProduct(key,product)
+ const rows=await listWalletMovements(key,target)
+ const known=new Set<string>()
+ for(let i=0;i<rows.length;i+=100){
+  const r=await db.from('wallet_movement_identity').select('movement_id').eq('owner_id',owner).in('movement_id',rows.slice(i,i+100).map(m=>m.id))
+  if(r.error)throw Error('Movement registry unavailable')
+  for(const m of r.data??[])known.add(m.movement_id)
+ }
+ const unknown=rows.filter(m=>!known.has(m.id))
+ let held=unknown.length>0
+ const cached=async()=>rows
+ const topup=unknown.slice().reverse().find(m=>m.type==='TopUp'&&isReference(m.reference))
+ if(topup&&topup.reference){
+  const r=await recoverAndPostBankTopUp(key,target,product,topup.reference,{...bankReads,movements:cached},bankRecoveryPort(db))
+  if(r.state!=='posted')held=true
+ }
+ const funding=await db.from('wallet_salary_funding').select('id').eq('customer',owner).in('state',['submitting','confirmed']).order('created_at').limit(1)
+ if(funding.error)throw Error('Funding queue unavailable')
+ if(funding.data?.[0]){
+  const id=funding.data[0].id
+  const e=await db.from('wallet_direct_credit_evidence').select('request_id').eq('request_id',id).maybeSingle()
+  if(e.error)throw Error('Funding evidence unavailable')
+  if(!e.data){
+   const r=await recoverClaimedFunding(directRecoveryPort(db,id),key,product,{...fundingReads,movements:cached})
+   if(r.state!=='posted')held=true
+  }
+ }
+ const pending=await db.from('wallet_payout_reservations').select('id').eq('user_id',owner).in('state',['submitting','pending','processing']).order('claimed_at').limit(1)
+ if(pending.error)throw Error('Payout queue unavailable')
+ let operation=pending.data?.[0]?.id
+ if(!operation){
+  const reversal=unknown.slice().reverse().find(m=>m.type==='WithdrawalReversed'&&typeof m.reference==='string'&&/^wallet_payout_[a-f0-9-]{36}$/.test(m.reference))
+  if(reversal?.reference){
+   const r=await db.from('wallet_payout_reservations').select('id').eq('user_id',owner).eq('reference',reversal.reference).eq('state','succeeded').maybeSingle()
+   if(r.error)throw Error('Reversal lookup unavailable')
+   operation=r.data?.id
+  }
+ }
+ if(operation){
+  const r=await recoverClaimedPayout(payoutRecoveryPort(db,operation),key,product,{...payoutReads,movements:cached})
+  if(r.state!=='settled'||r.status==='Pending'||r.status==='Processing')held=true
+ }
+ // Any initially unknown statement remains conservatively held until the next
+ // observation confirms every movement has been registered.
+ return held?'held':'complete'
+}

@@ -106,6 +106,10 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/staging/wallet_cutover_fence.sql
       - name: Wallet accounting mode fence regression tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_cutover_fence.sql
+      - name: Apply candidate recovery worker queue in isolated CI only
+        run: psql -v ON_ERROR_STOP=1 -f supabase/staging/wallet_recovery_queue.sql
+      - name: Wallet recovery worker lease regression tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/wallet_recovery_queue.sql
 
   configuration:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/salary-preview'
