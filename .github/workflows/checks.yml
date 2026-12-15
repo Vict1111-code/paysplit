@@ -215,6 +215,7 @@ jobs:
           python tests/browser/final_acceptance.py
           python tests/browser/profile_settings.py
           python tests/browser/admin_directory.py
+          python tests/browser/admin_financial_inspection.py
       - name: Publish synthetic visual evidence
         if: always()
         uses: actions/upload-artifact@v4
