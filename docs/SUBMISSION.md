@@ -14,3 +14,7 @@ CI proves synthetic browser and database workflows, not actual provider verifica
 
 ## Production database cutover
 Vercel does not permit sensitive environment variable renaming. For the explicit isolated production assessment mode, server APIs select the production-only `PAYSPLIT_SANDBOX_SERVER_KEY_PENDING` secret directly, never fall back to the old secret, and refuse a mismatched target. The original credential remains available for rollback only (and legacy preview). Run `npm run sandbox:config-check && node scripts/check-assessment-connection.mjs && npm run build` for the reviewed production cutover. The connection gate reads no user rows and makes no financial submissions. Do not remove the original database or migrate users without separate review.
+
+## Simulation addition (PR #129)
+
+The simulator adds test-only admin credits, review/confirm immediate splitting, daily Lagos-date scheduling, internal savings and simulated beneficiary allocations, separate history and PDF/CSV statements. Its SQL was installed on the existing assessment database, not a new project. See [current status](PROJECT_STATUS.md), [simulation operation](SIMULATION.md), [architecture and trade-offs](ARCHITECTURE_DECISIONS.md), [production readiness](PRODUCTION_READINESS.md) and [recording script](DEMO_SCRIPT.md). Do not describe simulated funds as provider settlement. Browser CI passed synthetic acceptance; the final hosted authenticated test and video are separate deliverables.
