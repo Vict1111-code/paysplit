@@ -1,3 +1,4 @@
+import {CustomerSimulation} from './SimulationPanel'
 import {AccountLoadError,readAccountWithRetry,retryableAccountStatus} from '../shared/account-bootstrap.ts'
 import {CustomerNotices} from './CustomerNotices'
 import {DashboardHome,DashboardDialog} from './DashboardHome'
@@ -154,6 +155,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
   return <div className="workspace figma-workspace">{header}
    {message&&<p role="status">{message}</p>}
    {enrolling?<section className="finance">{kyc}</section>:page==='dashboard'?(data||mode==='wallet'?<DashboardHome key={user.id+':'+mode} name={name} ready={ready} profile={hasProfile} load={homeLoad} revision={analyticsRevision} actions={actions}/>:<section className="finance"><p>Loading your account…</p><button onClick={()=>load().catch(()=>setMessage('Unable to load account.'))}>Refresh</button></section>):page==='transactions'?(mode==='wallet'?<WalletHistoryView userId={user.id}/>:<Statements userId={user.id}/>):hasProfile?<Finance key={user.id+':'+page+':'+createWallet} userId={user.id} initial={page} showRules={()=>go('rules')} accountingMode={mode} initialCreate={createWallet}/>:<section className="finance"><h2>Complete your profile</h2><button onClick={profile}>Add your phone number first →</button></section>}
+   {mode==='wallet'&&!enrolling&&<CustomerSimulation key={user.id+':'+page} userId={user.id}/>}
    {homeDialog==='onboarding'&&!enrolling&&data&&<DashboardDialog title="Complete Onboarding" close={()=>{setVerificationMessage('');setCanRestart(false);setHomeDialog(undefined)}}>{kyc}</DashboardDialog>}
    {homeDialog==='account'&&<DashboardDialog title="Salary account details" close={()=>setHomeDialog(undefined)}>{mode==='wallet'?<WalletSalaryAccount userId={user.id}/>:active&&status?<section className="panel"><p>{status.bank} · {status.account_name}</p><strong>{status.account_number}</strong><button onClick={()=>navigator.clipboard.writeText(status.account_number!).then(()=>setMessage('Account number copied.')).catch(()=>setMessage('Select account number to copy.'))}>Copy number</button><p>Sandbox only. Never send real money.</p></section>:<p>Account not yet available.</p>}</DashboardDialog>}
    {homeDialog==='activity'&&<DashboardDialog title="Salary split runs" close={()=>setHomeDialog(undefined)}>{mode==='wallet'?<WalletSplitRuns userId={user.id} refresh={load}/>:<Activity active={!!active} userId={user.id} refresh={load}/>}</DashboardDialog>}
