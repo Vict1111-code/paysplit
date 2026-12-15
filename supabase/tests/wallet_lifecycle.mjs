@@ -174,8 +174,8 @@ try{
  (b,u,'beneficiary','Fixture B','Family','035','Fixture bank','0000000082','Fixture B');
  perform public.reserve_wallet_payout(x,p,u,a,1000,10,'synthetic-test-only');
  perform public.reserve_wallet_payout(y,p,u,b,1000,10,'synthetic-test-only');
- perform public.claim_wallet_payout(x);
- perform public.claim_wallet_payout(y);
+ -- Synthetic state setup by fixture owner only; raw claim deliberately disabled.
+ update public.wallet_payout_reservations set state='submitting',claimed_at=clock_timestamp() where id in (x,y);
  if public.settle_wallet_payout(x,px,'wallet_payout_'||x,ref,1000,10,'pending')<>'settled' then raise exception 'Pending fixture failed'; end if;
  if (select count(*) from public.notifications where user_id=u)<>2 then raise exception 'Unsettled transfer generated notice'; end if;
  if public.settle_wallet_payout(x,px,'wallet_payout_'||x,ref,1000,10,'succeeded')<>'settled' then raise exception 'Success fixture failed'; end if;
