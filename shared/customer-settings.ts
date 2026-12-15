@@ -14,7 +14,7 @@ export function settingsInput(phone:string,salary:string,day:string,summaries:bo
 export const emailLabels={queued:'Queued',sending:'Delivery unconfirmed',sent:'Accepted by email service',failed:'Delivery failed',suppressed:'Email preference disabled'}
 export function noticeCategory(id:string){
  const prefix=id.split(':')[0]
- return prefix==='deposit'?'Salary':prefix==='plan'||prefix==='done'?'Split':prefix==='payout'||prefix==='fail'||prefix==='failed'?'Transfer':'Account'
+ return prefix==='deposit'?'Salary':prefix==='plan'||prefix==='done'?'Split':['payout','fail','failed','succeeded','reversed'].includes(prefix)?'Transfer':'Account'
 }
 export function parseNotices(value:unknown):Notice[]{
  if(!Array.isArray(value)||value.length>50)throw Error('Invalid inbox')

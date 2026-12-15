@@ -109,6 +109,10 @@ try{
  assert.equal((await admin('wallet_review')).body.funding_request.posted,false)
  assert.equal((await recoverClaimedFunding(port,env.HEPAID_SECRET_KEY,product,recovery)).state,'posted')
  assert.equal((await recoverClaimedFunding(port,env.HEPAID_SECRET_KEY,product,recovery)).state,'posted')
+ const depositNotice='deposit:wallet:'+payment
+ assert.equal(roleSql('select count(*) from public.notifications where user_id='+literal(owner)+' and id='+literal(depositNotice)+' and email_state=\'queued\''),'1')
+ assert.equal(roleSql('select count(*) from public.notifications where user_id='+literal(owner)),'1')
+ sql('update public.profiles set split_emails=false where user_id='+literal(owner))
  const posted=(await admin('wallet_review')).body.funding_request
  assert.equal(posted.state,'confirmed');assert.equal(posted.posted,true)
  const reads={async verify(){return product},async balance(){return {available:100000,inTransit:0}},async movements(){return [movement]}}
@@ -152,6 +156,12 @@ try{
  assert.equal(analytics.months.length,6)
  assert.deepEqual(analytics.months.at(-1),{cycle:analytics.cycle,payments:1,gross:'100000',net:'100000',saved:'25000',sent:'0',fees:'0',rules:1,settled:1,skipped:0})
  assert.equal(analytics.balances.spendable_kobo,'75000')
+ const doneNotice='done:wallet:'+payment
+ assert.equal(roleSql('select count(*) from public.notifications where user_id='+literal(owner)+' and id='+literal(doneNotice)+' and email_state=\'suppressed\''),'1')
+ assert.equal(roleSql('select count(*) from public.notifications where user_id='+literal(owner)),'2')
+ assert.equal(sql("set role authenticated; select set_config('request.jwt.claim.sub',"+literal(other)+",false); select count(*) from public.notifications where user_id="+literal(owner)).split('\n').at(-1),'0')
+ assert.equal(sql("set role authenticated; select set_config('request.jwt.claim.sub',"+literal(owner)+",false); select count(*) from public.notifications where user_id="+literal(owner)).split('\n').at(-1),'2')
+
  assert.equal(roleSql('select coalesce(public.wallet_dashboard_analytics('+literal(other)+')::text,\'null\')'),'null')
  console.log('Integrated lifecycle passed: admin review, immutable preparation, single claim, ambiguous response, recovery, one savings allocation, exact balances')
 }finally{
