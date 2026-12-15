@@ -28,3 +28,5 @@
   .adminBody .metrics article { padding:12px }
   .adminBody h1 { font-size:26px }
 }
+
+.admin-pagination{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:15px 0;color:#526579;font-size:13px}.admin-pagination span{margin-right:auto}.admin-wallet-records .metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.admin-wallet-records strong{overflow-wrap:anywhere}
