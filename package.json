@@ -11,9 +11,12 @@
     "test": "node --import ./scripts/source-ts-resolution.mjs --test tests/*.test.mjs",
     "preview": "vite preview",
     "sandbox:preflight": "node --import ./scripts/source-ts-resolution.mjs scripts/wallet-sandbox-preflight.mjs",
-    "sandbox:config-check": "node scripts/check-sandbox-release.mjs"
+    "sandbox:config-check": "node scripts/check-sandbox-release.mjs",
+    "prebuild": "node scripts/prepare-camera-assets.mjs",
+    "predev": "node scripts/prepare-camera-assets.mjs"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "0.10.32",
     "@supabase/supabase-js": "^2.90.0",
     "@types/nodemailer": "^8.0.2",
     "@types/pdfmake": "^0.3.6",
