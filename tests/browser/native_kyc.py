@@ -132,6 +132,19 @@ with sync_playwright() as p:
     expect(page.get_by_text("Salary account ready. Refreshing…")).to_be_visible()
     assert len(recovers)==1 and len(verifies)==1
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    # Exercise the real same-origin MediaPipe model on the fake camera, without provider submission.
+    state.update({"available":True,"state":"new","fail":False})
+    page.goto(BASE+"/tests/browser/native-kyc.html?real")
+    page.get_by_role("radio",name="NIN").check()
+    page.get_by_label("NIN test number").fill("22222222222")
+    page.get_by_role("checkbox").check()
+    page.get_by_role("button",name="Continue to biometrics").click()
+    page.get_by_role("button",name="Enable camera").click()
+    expect(page.locator(".camera-guidance")).to_contain_text("Move your face inside the oval",timeout=25000)
+    expect(page.get_by_role("button",name="Capture and verify")).to_be_disabled()
+    page.get_by_role("button",name="Stop camera").click()
+    page.wait_for_function("window.fixtureTracks.every(t=>t.readyState==='ended')")
+    assert len(verifies)==1 and len(recovers)==1
     assert not errors, errors
     assert not external, external
     context.close()

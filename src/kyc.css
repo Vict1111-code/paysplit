@@ -75,7 +75,7 @@
 
 /* Actual camera frame proportions: the mirrored guidance matches the uncropped input. */
 .workspace .native-kyc .native-camera{aspect-ratio:auto}
-.native-camera video{height:auto;min-height:140px;max-height:420px;object-fit:contain;display:block}
+.native-camera video{height:auto;object-fit:contain;display:block}
 .native-camera:after{inset:10% 24%;border:3px solid #f4bd59;box-shadow:0 0 0 999px #0002}
 .native-camera[data-guidance=ready]:after{border-color:#4ade80}
 .native-camera[data-guidance=loading]:after,.native-camera[data-guidance=unavailable]:after{border-color:#cbeaff}

@@ -34,7 +34,7 @@ export function useCameraGuidance(camera:boolean,video:RefObject<HTMLVideoElemen
   let active=true,detector:CameraDetector|undefined,timer:ReturnType<typeof setTimeout>|undefined,last=-1,previous:{count:number,box?:FaceBox}={count:0}
   const canvas=document.createElement('canvas');canvas.width=32;canvas.height=24
   function unavailable(){if(active){fresh.current=0;setCode('unavailable')}}
-  const deadline=setTimeout(()=>{unavailable()},12000)
+  const deadline=setTimeout(()=>{unavailable()},20000)
   function tick(){
    if(!active||!detector)return
    const v=video.current
