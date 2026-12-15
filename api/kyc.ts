@@ -43,7 +43,8 @@ export default {async fetch(req:Request){
   const enrolled=mode==='frozen'&&await enrolledWalletOnboarding(db,user.id)
   const available=profile.data?.country==='NG'&&((mode==='legacy'&&!row)||(enrolled&&(!row||custom(row.provider_ref))))
   if(!available)return body.action==='status'?reply(200,{available:false,reason:hosted?(sandboxFinancialHold(env)?'hosted_review':'hosted_existing'):'native_held'}):reply(409,{message:'In-app verification is held for account review.'})
-  if(body.action==='status')return reply(200,{available:true,state:row?.state??'new'})
+  // Only expose public test values after authentication and the isolated sandbox guard.
+  if(body.action==='status')return reply(200,{available:true,state:row?.state??'new',sandboxTestIdentities:{bvn:'22222222222',nin:'70123456789'}})
   if(body.action==='recover'){
    if(!row||!custom(row.provider_ref)||row.state!=='verified')return reply(409,{message:'No verified provisioning attempt to recover.'})
    await completeFreshWallet(db,{customerId:user.id,email:user.email},row.provider_ref,{method:row.method,number:'',name:''},env,false)

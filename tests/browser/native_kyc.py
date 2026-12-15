@@ -36,9 +36,9 @@ with sync_playwright() as p:
         def send(data,status=200):
             route.fulfill(status=status,content_type="application/json",body=json.dumps(data))
         if body["action"]=="status":
-            send({"available":state["available"],"state":state["state"],"reason":state["reason"]})
+            send({"available":state["available"],"state":state["state"],"reason":state["reason"],**({"sandboxTestIdentities":{"bvn":"22222222222","nin":"70123456789"}} if state["available"] and state.get("test_ids",True) else {})})
         elif body["action"]=="verify":
-            assert body["consent"] is True and body["method"]=="nin" and body["number"]=="22222222222"
+            assert body["consent"] is True and body["method"]=="nin" and body["number"]=="70123456789"
             assert body["image"].startswith("/9j/") and len(body["image"])<900000
             verifies.append(body["action"])
             if state["fail"]:
@@ -77,9 +77,14 @@ with sync_playwright() as p:
     page.screenshot(path=str(OUT/"kyc-identity-mobile.png"),full_page=True,animations="disabled")
     cont=page.get_by_role("button",name="Continue to biometrics")
     expect(cont).to_be_disabled()
+    page.get_by_role("button",name="Use sandbox test BVN").click()
+    expect(page.get_by_label("BVN test number")).to_have_value("22222222222")
+    expect(cont).to_be_disabled()
     page.get_by_role("radio",name="NIN").check()
     field=page.get_by_label("NIN test number")
-    field.fill("22222222222")
+    expect(field).to_have_value("")
+    page.get_by_role("button",name="Use sandbox test NIN").click()
+    expect(field).to_have_value("70123456789")
     expect(cont).to_be_disabled()
     page.get_by_role("checkbox").check()
     expect(cont).to_be_enabled()
@@ -117,7 +122,7 @@ with sync_playwright() as p:
     page.get_by_role("button",name="Toggle fixture").click()
     expect(page.get_by_role("heading",name="Identity verification · Step 2 of 3")).to_be_visible()
     page.get_by_role("radio",name="NIN").check()
-    page.get_by_label("NIN test number").fill("22222222222")
+    page.get_by_label("NIN test number").fill("70123456789")
     page.get_by_role("checkbox").check()
     cont.click()
     page.get_by_role("button",name="Enable camera").click()
@@ -136,7 +141,7 @@ with sync_playwright() as p:
     state.update({"available":True,"state":"new","fail":False})
     page.goto(BASE+"/tests/browser/native-kyc.html?real")
     page.get_by_role("radio",name="NIN").check()
-    page.get_by_label("NIN test number").fill("22222222222")
+    page.get_by_label("NIN test number").fill("70123456789")
     page.get_by_role("checkbox").check()
     page.get_by_role("button",name="Continue to biometrics").click()
     page.get_by_role("button",name="Enable camera").click()
@@ -145,6 +150,10 @@ with sync_playwright() as p:
     page.get_by_role("button",name="Stop camera").click()
     page.wait_for_function("window.fixtureTracks.every(t=>t.readyState==='ended')")
     assert len(verifies)==1 and len(recovers)==1
+    state["test_ids"]=False
+    page.reload()
+    expect(page.get_by_role("heading",name="Identity verification · Step 2 of 3")).to_be_visible()
+    expect(page.get_by_role("button",name="Use sandbox test BVN")).to_have_count(0)
     assert not errors, errors
     assert not external, external
     context.close()

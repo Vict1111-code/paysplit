@@ -84,3 +84,6 @@
 .workspace .kyc-fields .camera-guidance[data-guidance=loading],.workspace .kyc-fields .camera-guidance[data-guidance=unavailable]{background:#edf6fd;color:#38556d;border-color:#cfe5f6}
 .camera-guidance>span{font-size:21px;flex:none}.camera-guidance strong{display:block;text-align:left;font-size:14px;font-weight:600}
 .workspace .camera-guidance small{display:block;font-size:11px;font-weight:400;letter-spacing:0;color:inherit;margin-top:3px}
+
+.kyc-test-identity{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px;border:1px solid #cfe5f6;border-radius:10px;background:#edf6fd;color:#172637}
+.kyc-test-identity>div{flex:1;min-width:140px}.kyc-test-identity strong{display:block;text-align:left;font-size:13px}.workspace .kyc-test-identity small{display:block;font-size:12px;letter-spacing:0;font-weight:400;margin-top:4px}.workspace .kyc-test-identity button{margin:0;padding:8px 12px;border:1px solid #80b5d9;border-radius:8px;background:white;color:#075a95;font-size:12px;font-weight:600;min-height:44px}.kyc-test-identity button:focus-visible{outline:2px solid #086ca8;outline-offset:2px}
