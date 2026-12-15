@@ -1,6 +1,9 @@
+import {CustomerNotices} from './CustomerNotices'
+import {settingsInput} from '../shared/customer-settings.ts'
+import './customer-settings.css'
 import React, { useEffect, useRef, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { passwordIssue, phoneNG } from '../shared/account.ts'
+import { passwordIssue } from '../shared/account.ts'
 import { Admin, adminRequest } from './Admin'
 import { Dashboard } from './Dashboard'
 import { client } from './client'
@@ -48,6 +51,11 @@ function AccountDialog({ step, user, change }: {
   const [email, setEmail] = useState(isAdmin ? user?.email ?? '' : '')
   const [summaries,setSummaries]=useState(true)
   const [phone, setPhone] = useState('')
+  const [salary,setSalary]=useState(''),[payday,setPayday]=useState('')
+  const [profileReady,setProfileReady]=useState(false),[exists,setExists]=useState(false)
+  const [tab,setTab]=useState<'details'|'notices'|'security'>('details')
+  const recoveryOwner=useRef<string|null>(null),resetOwner=useRef<string|null>(null)
+  const locked=useRef(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -65,11 +73,12 @@ function AccountDialog({ step, user, change }: {
     if (step !== 'profile' || !client || !uid) return
     let current = true
     setBusy(true)
-    client.from('profiles').select('phone,split_emails').eq('user_id', uid).maybeSingle()
+    setProfileReady(false)
+    client.from('profiles').select('phone,split_emails,expected_kobo,payday').eq('user_id', uid).maybeSingle()
       .then(({ data, error }) => {
         if (!current) return
         if (error) setError('Could not load your profile. Close and try again.')
-        else { setPhone(data?.phone ?? ''); setSummaries(data?.split_emails ?? true) }
+        else { setPhone(data?.phone ?? ''); setSummaries(data?.split_emails ?? true);setSalary(data?.expected_kobo==null?'':String(data.expected_kobo/100));setPayday(data?.payday==null?'':String(data.payday));setExists(!!data);setProfileReady(true) }
         setBusy(false)
       })
     return () => { current = false }
@@ -83,13 +92,14 @@ function AccountDialog({ step, user, change }: {
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!client || busy) return
+    if (!client || busy || locked.current) return
     const form = new FormData(event.currentTarget)
     const field = (name: string) => String(form.get(name) ?? '')
     const password = field('password')
     const address = email.trim()
     const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value')
     const auth = client.auth
+    locked.current=true
     setBusy(true)
     setError('')
     setNotice('')
@@ -100,6 +110,8 @@ function AccountDialog({ step, user, change }: {
         change(null)
         return
       }
+      if (step==='profile' && !profileReady) return setError('Profile unavailable. Close and reopen before saving.')
+      if (recoveryOwner.current && ['forgot','recovery','reset'].includes(step) && (!user || user.id!==recoveryOwner.current || address!==user.email)) return setError('Account changed. Close and start again.')
       if (newPassword) {
         const issue = passwordIssue(password, field('confirm'))
         if (issue) return setError(issue)
@@ -126,25 +138,34 @@ function AccountDialog({ step, user, change }: {
         const result = await auth.verifyOtp({ email: address, token: field('token').trim(),
           type: step === 'verify' ? 'email' : 'recovery' })
         if (result.error) return setError('Invalid or expired code. Try again or request a new code.')
+        if(step==='recovery'){
+          if(!result.data.user||!result.data.session||recoveryOwner.current&&result.data.user.id!==recoveryOwner.current) return setError('Recovery account could not be confirmed.')
+          resetOwner.current=result.data.user.id
+        }
         go(step === 'verify' ? 'welcome' : 'reset')
       } else if (step === 'reset') {
+        const current=await auth.getUser()
+        if(current.error||!resetOwner.current||current.data.user?.id!==resetOwner.current)return setError('Verify a new recovery code first.')
         const result = await auth.updateUser({ password })
         if (result.error) throw result.error
         if (isAdmin) {
           await adminRequest('password_change')
           change(null)
-        } else go('profile', 'Password updated.')
+        } else {resetOwner.current=null;recoveryOwner.current=null;setTab('security');go('profile', 'Password updated.')}
       } else if (uid) {
-        const normalized = phoneNG(phone)
-        if (!normalized) return setError('Enter a Nigerian mobile number starting with 0 or +234.')
-        const result = await client.from('profiles').upsert({ user_id: uid, country: 'NG', phone: normalized, split_emails: summaries })
-        if (result.error) throw result.error
-        setPhone(normalized)
+        const current=await auth.getUser()
+        if(current.error||current.data.user?.id!==uid)throw Error()
+        let input:ReturnType<typeof settingsInput>
+        try{input=settingsInput(phone,salary,payday,summaries,exists)}catch(e){return setError(e instanceof Error?e.message:'Invalid settings.')}
+        const result=exists?await client.from('profiles').update(input).eq('user_id',uid).select('user_id').single():await client.from('profiles').insert({user_id:uid,country:'NG',phone:input.phone,split_emails:input.split_emails}).select('user_id').single()
+        if(result.error||result.data?.user_id!==uid)return setError('Could not save settings. Check your salary against active rules and retry.')
+        setPhone(input.phone)
         change(null)
       }
     } catch {
       setError('Could not complete this request. Check your connection and try again shortly.')
     } finally {
+      locked.current=false
       setBusy(false)
     }
   }
@@ -176,7 +197,7 @@ function AccountDialog({ step, user, change }: {
           <label>Last name<input required maxLength={64} name="last" autoComplete="family-name"/></label>
         </div>}
         {['signup','login','forgot'].includes(step) && <label>Email address
-          <input type="email" autoComplete="email" readOnly={!!user && isAdmin} required value={email} onChange={e => setEmail(e.target.value)}/>
+          <input type="email" autoComplete="email" readOnly={!!user && (isAdmin || !!recoveryOwner.current)} required value={email} onChange={e => setEmail(e.target.value)}/>
         </label>}
         {(newPassword || step === 'login') && <label>Password
           <input required name="password" type="password" autoComplete={newPassword ? 'new-password' : 'current-password'}/>
@@ -188,25 +209,27 @@ function AccountDialog({ step, user, change }: {
           <input name="token" inputMode="numeric" pattern="[0-9]{6,10}" maxLength={10} required autoComplete="one-time-code"/>
         </label>}
         {step === 'profile' && <>
-          <p>{user?.email}</p>
+          <div className="settings-tabs" aria-label="Account settings">{([['details','Profile & salary'],['notices','Notifications'],['security','Security']] as const).map(([id,label])=><button type="button" key={id} aria-pressed={tab===id} onClick={()=>setTab(id)}>{label}</button>)}</div>
+          {tab==='details'&&<><p>{user?.email}</p><p>{user?.user_metadata?.first_name} {user?.user_metadata?.last_name}</p>
           <label>Country<select disabled><option>Nigeria</option></select></label>
           <label>Mobile number<input type="tel" autoComplete="tel" required value={phone} onChange={e => setPhone(e.target.value)}/></label>
-          <label className="summaryChoice"><input type="checkbox" checked={summaries}
-            onChange={e=>setSummaries(e.target.checked)}/>Email me split summaries</label>
-          <p>Security and transfer alerts stay on. Your in-app notices are always available.</p>
+          {exists&&<><label>Expected monthly salary (₦)<input inputMode="decimal" value={salary} onChange={e=>setSalary(e.target.value)} placeholder="Not configured"/></label><label>Expected payday<select aria-label="Expected payday" value={payday} onChange={e=>setPayday(e.target.value)}><option value="">Not configured</option>{Array.from({length:31},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</select></label><p>Planning estimates only. Dedicated account details are available on the dashboard.</p></>}
+          <label className="summaryChoice"><input type="checkbox" checked={summaries} onChange={e=>setSummaries(e.target.checked)}/>Email me split summaries</label><p>Service and security alerts stay enabled. In-app notices remain available.</p></>}
+          {tab==='notices'&&uid&&<CustomerNotices key={uid} userId={uid}/>}
+          {tab==='security'&&<><h3>Account security</h3><p>{user?.email}</p><p>{user?.email_confirmed_at?'Email verified':'Email verification required'}</p><button type="button" disabled={!user?.email_confirmed_at||!user.email} onClick={()=>{recoveryOwner.current=user!.id;resetOwner.current=null;setEmail(user!.email!);go('forgot')}}>Change password with email verification</button><p>We send a recovery code to your registered email before accepting a new password.</p></>}
         </>}
         {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
-        <button className="button" disabled={step === 'profile' && !uid}>
+        {(step!=='profile'||tab==='details')&&<button className="button" disabled={step === 'profile' && (!uid||!profileReady)}>
           {busy ? 'Please wait…' : code ? 'Verify code' : step === 'profile' ? 'Save and continue' : step === 'forgot' ? 'Send code' : 'Confirm'}
-        </button>
+        </button>}
         {code && <button value="resend" formNoValidate>Resend code</button>}
         {step === 'login' && <>
           <button type="button" onClick={() => go('forgot')}>Forgot password?</button>
           {!isAdmin && <button type="button" onClick={() => go('signup')}>Create an account</button>}
         </>}
         {step === 'profile' ? <button value="logout" formNoValidate>Sign out</button> :
-          step !== 'login' && step !== 'reset' && <button type="button" onClick={() => go('login')}>Back to login</button>}
+          step !== 'login' && step !== 'reset' && <button type="button" onClick={() => {if(recoveryOwner.current){recoveryOwner.current=null;resetOwner.current=null;go('profile')}else go('login')}}>{recoveryOwner.current?'Back to settings':'Back to login'}</button>}
       </fieldset>
     </form>}
   </dialog>
