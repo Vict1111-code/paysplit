@@ -35,7 +35,6 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
   const [method, setMethod] = useState('bvn')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
-  const [link, setLink] = useState('')
   const [canRestart, setCanRestart] = useState(false)
   const [nativeKyc,setNativeKyc]=useState(false)
   const inFlight = useRef(false)
@@ -98,7 +97,6 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
         }
         const result = await response.json()
         setCanRestart(result.canRestart === true)
-        setLink(typeof result.code === 'string' && response.ok && !result.state && !result.message ? 'https://identity.dojah.io/verify/' + encodeURIComponent(result.code) : '')
         setMessage(result.message ?? (result.state === 'pending' ? 'Verification is still in progress.' : result.state === 'failed' ? 'Verification unsuccessful. Start a new check.' : ''))
         if (!response.ok && !result.message) throw Error()
       }
@@ -126,10 +124,8 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
     const timer = window.setInterval(refresh, 15000)
     return () => { window.removeEventListener('focus', refresh); window.clearInterval(timer) }
   }, [status?.state, load,nativeKyc])
-  const awaitingEvidence = status?.state === 'pending'
   const active = status?.state === 'active'
   const verified = status?.state === 'verified'
-  const canStart = !status || status.state === 'failed'
   const first = user.user_metadata.first_name
 
   const mode=accounting?.mode==='wallet'?'wallet':'legacy'
@@ -153,19 +149,9 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
             .then(() => setMessage('Account number copied.')).catch(() => setMessage('Select the account number to copy it.'))}>Copy number</button>
           <p>Sandbox only. Never send real money.</p>
         </> : <NativeKyc key={user.id} userId={user.id} onComplete={load} onAvailability={setNativeKyc}>
-          <p>{verified ? 'Identity verified. Request your dedicated sandbox collection account.' :
-            'Use only provider test data. Complete your checks on Dojah and return here; PaySplit checks the result automatically.'}</p>
-          {status?.state === 'failed' && <p role="alert">Verification was unsuccessful. Start a new check.</p>}
-          {canStart && <fieldset><legend>Identity document</legend>
-            {['bvn','nin'].map(id => <label key={id}><input type="radio" name="method" checked={method === id}
-              disabled={busy} onChange={() => setMethod(id)}/>{id.toUpperCase()}</label>)}</fieldset>}
-          {awaitingEvidence && <p role="status">Verification submitted. Waiting for provider review or biometric evidence. You do not need to reopen the session.</p>}
-          {!verified && !awaitingEvidence && (link ? <a className="button" href={link} target="_blank" rel="noopener noreferrer">Open Dojah ↗</a> :
-            <button className="button" disabled={busy} onClick={() => act('start')}>
-              {canStart ? 'Start verification' : 'Resume verification'}</button>)}
-          {canRestart && !verified && !canStart && <button disabled={busy} onClick={() => act('restart')}>Restart unavailable verification</button>}
-          {!canStart && <button disabled={busy} onClick={() => act('check')}>
-            {verified ? 'Request salary account' : 'Check verification status'}</button>}
+          <p>{verified?'A previous identity verification is recorded. Check salary account status.':'Your previous verification attempt is preserved. No new Dojah window will open.'}</p>
+          <button type="button" disabled={busy} onClick={()=>act('check')}>Check verification status</button>
+          {canRestart&&<p>Previous session unavailable. Contact the assessment operator for account review before switching verification methods.</p>}
         </NativeKyc>}
       </div></section>):null
   if(!permitted&&!enrolling)return <div className="workspace">{header}<section className="panel"><h2>{accounting?.mode==='frozen'?'Account temporarily restricted':'Checking account'}</h2><p>{accounting?.mode==='frozen'?'Financial activity is temporarily unavailable during account migration.':message||'Checking your accounting mode before loading financial information.'}</p><button onClick={()=>load().catch(()=>setMessage('Unable to check account. Please refresh.'))}>Refresh</button></section></div>

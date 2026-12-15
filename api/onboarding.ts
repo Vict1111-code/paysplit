@@ -47,31 +47,11 @@ export default {
       if (readError) throw readError
       if(typeof row?.provider_ref==='string'&&row.provider_ref.startsWith('custom_'))return reply({message:'Continue native verification in PaySplit.'},409)
       if (row?.state === 'active') return reply({ state: 'active' })
-      if(mode==='legacy'&&walletConfig){
-        if(body.action!=='start'||row||!['bvn','nin'].includes(body.method))return reply({message:'Existing verification requires operator review before wallet enrollment.'},409)
-        const enrollment=await db.rpc('begin_wallet_onboarding',{owner_id:user.id})
-        if(enrollment.error||enrollment.data!==true)return reply({message:'Wallet enrollment is unavailable.'},409)
-      }
+      // Existing hosted attempts can be reconciled, but no new hosted
+      // verification session is started as a fallback for native KYC.
+      if(body.action==='start')return reply({message:'Use in-app PaySplit verification. Hosted verification cannot be started.'},409)
+      if(mode==='legacy'&&walletConfig)return reply({message:'Existing verification requires operator review before wallet enrollment.'},409)
       const provider = dojah(env)
-      if (body.action === 'start') {
-        stage = 'dojah_initiate'
-        if (row?.session_code && ['started','pending'].includes(row.state))
-          return reply({ code: row.session_code })
-        if (row && row.state !== 'failed') return reply({ message: 'Verification has been submitted. Await the provider result or check its status.' }, 409)
-        if (body.method !== 'bvn' && body.method !== 'nin') return reply({}, 400)
-        if (row && Date.now() - Date.parse(row.updated_at) < 60000)
-          return reply({ message: 'Wait one minute before retrying.' }, 429)
-        const session = await provider.start(body.method)
-        stage = 'onboarding_write'
-        const values = { ...session, user_id: user.id, method: body.method,
-          state: 'started', updated_at: new Date().toISOString() }
-        const write = row
-          ? table().update(values).eq('user_id', user.id).eq('provider_ref', row.provider_ref).eq('state','failed')
-          : table().insert(values)
-        const saved = await write.select('user_id').single()
-        if (saved.error) return reply({ message: 'Reload to resume your verification.' }, 409)
-        return reply({ code: session.session_code })
-      }
       if (!row || row.state === 'failed') return reply({}, 409)
       stage = 'dojah_status'
       let result

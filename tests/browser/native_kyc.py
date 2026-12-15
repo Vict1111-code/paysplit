@@ -20,7 +20,7 @@ with sync_playwright() as p:
     page = context.new_page()
     errors, external, verifies, recovers = [], [], [], []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    state = {"available":False,"state":"new","fail":False}
+    state = {"available":False,"state":"new","fail":False,"reason":"native_disabled"}
     def intercept(route):
         req = route.request
         if not req.url.startswith(BASE + "/"):
@@ -31,7 +31,7 @@ with sync_playwright() as p:
         def send(data,status=200):
             route.fulfill(status=status,content_type="application/json",body=json.dumps(data))
         if body["action"]=="status":
-            send({"available":state["available"],"state":state["state"]})
+            send({"available":state["available"],"state":state["state"],"reason":state["reason"]})
         elif body["action"]=="verify":
             assert body["consent"] is True and body["method"]=="nin" and body["number"]=="22222222222"
             assert body["image"].startswith("/9j/") and len(body["image"])<900000
@@ -51,6 +51,11 @@ with sync_playwright() as p:
             send({},400)
     context.route("**/*",intercept)
     page.goto(BASE+"/tests/browser/native-kyc.html")
+    expect(page.get_by_text("In-app verification is currently unavailable",exact=False)).to_be_visible()
+    expect(page.get_by_text("Hosted verification fallback")).to_have_count(0)
+    state["reason"]="hosted_existing"
+    page.get_by_role("button",name="Retry availability").click()
+    expect(page.get_by_text("An earlier hosted verification attempt is saved.",exact=False)).to_be_visible()
     expect(page.get_by_text("Hosted verification fallback")).to_be_visible()
     state["available"]=True
     page.reload()
