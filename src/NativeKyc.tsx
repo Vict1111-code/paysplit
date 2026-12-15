@@ -9,14 +9,14 @@ async function request(userId:string,body:object){
  return v
 }
 export function NativeKyc({userId,onComplete,onAvailability,children,transport=request}:{userId:string,onComplete:()=>Promise<void>,onAvailability:(value:boolean)=>void,children:React.ReactNode,transport?:typeof request}){
- const [availability,setAvailability]=useState<boolean>(),[state,setState]=useState('new'),[method,setMethod]=useState('bvn'),[number,setNumber]=useState(''),[consent,setConsent]=useState(false)
+ const [availability,setAvailability]=useState<boolean>(),[reason,setReason]=useState(''),[state,setState]=useState('new'),[method,setMethod]=useState('bvn'),[number,setNumber]=useState(''),[consent,setConsent]=useState(false)
  const [step,setStep]=useState(2),[busy,setBusy]=useState(false),[camera,setCamera]=useState(false),[error,setError]=useState('')
  const stream=useRef<MediaStream|null>(null),video=useRef<HTMLVideoElement>(null),alive=useRef(true),working=useRef(false)
  function stop(){stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;setCamera(false)}
  async function status(){
   const r=await transport(userId,{action:'status'})
   if(!alive.current)return
-  setAvailability(r.available===true);onAvailability(r.available===true);setState(r.state??'new')
+  setAvailability(r.available===true);setReason(typeof r.reason==='string'?r.reason:'');onAvailability(r.available===true);setState(r.state??'new')
   if(r.state==='complete')await onComplete()
  }
  useEffect(()=>{alive.current=true;void status().catch(()=>{if(alive.current)setError('Unable to check verification availability. Refresh.')})
@@ -49,7 +49,7 @@ export function NativeKyc({userId,onComplete,onAvailability,children,transport=r
   try{const result=await transport(userId,{action:'recover'});if(result.state!=='complete')throw Error('Recovery outcome unavailable. Refresh.');setState('complete');await onComplete()}catch(e){setError(e instanceof Error?e.message:'Recovery unavailable.')}
   finally{working.current=false;if(alive.current)setBusy(false)}
  }
- if(availability===false)return <>{children}</>
+ if(availability===false)return <div className="native-kyc"><h3>In-app identity verification</h3>{reason==='hosted_existing'?<><p role="status">An earlier hosted verification attempt is saved. Check its status; moving to in-app verification requires account review.</p>{children}</>:<><p role="status">In-app verification is currently unavailable in this sandbox. Your account remains unverified. No external verification session will be opened.</p><button type="button" onClick={()=>{setAvailability(undefined);setError('');void status().catch(()=>setError('Verification unavailable.'))}}>Retry availability</button></>}</div>
  if(availability===undefined)return <><p role="status">{error||'Checking verification options…'}</p>{error&&<button onClick={()=>{setError('');void status().catch(()=>setError('Verification unavailable.'))}}>Retry</button>}</>
  return <div className="native-kyc">
  <p>Sandbox assessment only. Use Dojah test identities and a consented test capture. Never enter real identity documents.</p>

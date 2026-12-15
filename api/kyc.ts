@@ -13,8 +13,7 @@ export default {async fetch(req:Request){
  try{
   const env=process.env
   const enabled=customKycEnabled(env)
-  if(!enabled)return reply(200,{available:false})
-  if(!walletOnboardingConfiguration(env)||!env.VITE_SUPABASE_URL)return reply(503,{message:'Native verification is unavailable.'})
+  if(!env.VITE_SUPABASE_URL)return reply(503,{message:'Native verification is unavailable.'})
   const db=createClient(env.VITE_SUPABASE_URL,serverSecret(env),{auth:{persistSession:false,autoRefreshToken:false}})
   const {data:{user},error}=await db.auth.getUser(token)
   if(error||!user?.email_confirmed_at||!user.email)return reply(401)
@@ -29,11 +28,18 @@ export default {async fetch(req:Request){
   const [profile,prior]=await Promise.all([db.from('profiles').select('country').eq('user_id',user.id).maybeSingle(),db.from('onboarding').select('*').eq('user_id',user.id).maybeSingle()])
   if(profile.error||prior.error)return reply(503)
   const row=prior.data
+  // Never convert an existing hosted attempt into a new native attempt silently.
+  const hosted=!!row&&!custom(row.provider_ref)&&['started','pending','verified'].includes(row.state)
+  if(!enabled){
+   if(body.action!=='status')return reply(503,{message:'In-app verification is not enabled.'})
+   return reply(200,{available:false,reason:hosted?'hosted_existing':'native_disabled'})
+  }
+  if(!walletOnboardingConfiguration(env))return reply(503,{message:'Native verification is unavailable.'})
   const mode=await accountingMode(db,user.id)
   if(mode==='wallet')return reply(200,{available:true,state:'complete'})
   const enrolled=mode==='frozen'&&await enrolledWalletOnboarding(db,user.id)
   const available=profile.data?.country==='NG'&&((mode==='legacy'&&!row)||(enrolled&&(!row||custom(row.provider_ref))))
-  if(!available)return reply(200,{available:false})
+  if(!available)return body.action==='status'?reply(200,{available:false,reason:hosted?'hosted_existing':'native_held'}):reply(409,{message:'In-app verification is held for account review.'})
   if(body.action==='status')return reply(200,{available:true,state:row?.state??'new'})
   if(body.action==='recover'){
    if(!row||!custom(row.provider_ref)||row.state!=='verified')return reply(409,{message:'No verified provisioning attempt to recover.'})
