@@ -23,6 +23,9 @@ const sql=statement=>execFileSync('psql',['-X','-qAt','-v','ON_ERROR_STOP=1','-c
 const literal=v=>v===null?'NULL':typeof v==='number'&&Number.isSafeInteger(v)?String(v):"'"+(typeof v==='string'?v:JSON.stringify(v)).replaceAll("'","''")+"'"
 const roleSql=statement=>sql('set role service_role; '+statement)
 assert.equal(sql('select current_database()'),'paysplit_ci')
+// The historical PG15 suite leaves other synthetic wallet owners. Measure
+// the lifecycle contribution to global totals instead of assuming empty DB.
+const baseline=JSON.parse(roleSql("select jsonb_build_object('owners', (select count(*) from public.wallet_accounting_modes where mode='wallet'), 'net', (select coalesce(sum(p.net_kobo),0)::text from public.wallet_posted_credits p join public.wallet_accounting_modes m using(user_id) where m.mode='wallet'), 'salary', (select coalesce(sum(case when j.credit='salary' then j.amount_kobo else -j.amount_kobo end),0)::text from public.wallet_candidate_journal j join public.wallet_accounting_modes m using(user_id) where m.mode='wallet'), 'savings', (select coalesce(sum(case when j.credit='wallet' then j.amount_kobo when j.debit='wallet' then -j.amount_kobo else 0 end),0)::text from public.wallet_candidate_journal j join public.wallet_accounting_modes m using(user_id) where m.mode='wallet'), 'reserved',(select coalesce(sum(p.amount::numeric+p.fee_budget),0)::text from public.wallet_payout_reservations p join public.wallet_accounting_modes m using(user_id) where m.mode='wallet' and p.state in ('reserved','submitting','pending','processing')), 'posted',(select count(*) from public.wallet_salary_funding f join public.wallet_accounting_modes m on m.user_id=f.customer where m.mode='wallet' and public.wallet_funding_is_posted(f.id)))::text"))
 execFileSync('psql',['-X','-qAt','-v','ON_ERROR_STOP=1','-f','supabase/tests/wallet_lifecycle_fixture.sql'],{stdio:'ignore'})
 const allowed=new Set(['review_wallet_funding','prepare_reviewed_wallet_funding','wallet_funding_submission_snapshot','claim_reconciled_wallet_funding','confirm_wallet_funding','recover_and_post_wallet_credit','wallet_savings_allocation_snapshot','allocate_reconciled_wallet_savings'])
 const db={
@@ -156,6 +159,16 @@ try{
  assert.equal(analytics.months.length,6)
  assert.deepEqual(analytics.months.at(-1),{cycle:analytics.cycle,payments:1,gross:'100000',net:'100000',saved:'25000',sent:'0',fees:'0',rules:1,settled:1,skipped:0})
  assert.equal(analytics.balances.spendable_kobo,'75000')
+ const walletReport=JSON.parse(roleSql('select public.wallet_admin_overview('+literal(actor)+','+literal(session)+')::text'))
+ assert.equal(walletReport.state,'available')
+ assert.deepEqual([walletReport.owners,BigInt(walletReport.net_received),BigInt(walletReport.spendable),BigInt(walletReport.savings),BigInt(walletReport.reserved)],[baseline.owners+1,BigInt(baseline.net)+100000n,BigInt(baseline.salary)-BigInt(baseline.reserved)+75000n,BigInt(baseline.savings)+25000n,BigInt(baseline.reserved)])
+ assert.equal(walletReport.funding.posted,baseline.posted+1)
+ const reportRow=walletReport.recent_funding.find(r=>r.id===requestId)
+ assert.ok(reportRow)
+ assert.equal(reportRow.posted,true)
+ assert.equal(reportRow.wallet_reference,undefined)
+ assert.equal(JSON.parse(roleSql('select public.wallet_admin_overview('+literal(owner)+','+literal(session)+')::text')).state,'denied')
+ assert.equal(JSON.parse(roleSql('select public.wallet_admin_overview('+literal(actor)+','+literal(otherSession)+')::text')).state,'denied')
  const doneNotice='done:wallet:'+payment
  assert.equal(roleSql('select count(*) from public.notifications where user_id='+literal(owner)+' and id='+literal(doneNotice)+' and email_state=\'suppressed\''),'1')
  assert.equal(roleSql('select count(*) from public.notifications where user_id='+literal(owner)),'2')
