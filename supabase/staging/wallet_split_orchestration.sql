@@ -18,7 +18,7 @@ grant select,insert on public.wallet_split_runs to service_role;
 create function public.plan_wallet_credit(owner_id uuid,payment uuid,fee_quotes jsonb)
 returns jsonb language plpgsql security invoker set search_path='' as $$
 declare c public.wallet_posted_credits; e public.wallet_credit_inbox; item record;
- remaining numeric; wanted bigint; budget bigint; quote jsonb; reason text; outcome text;
+ remaining numeric; available_before numeric; wanted bigint; budget bigint; quote jsonb; reason text; outcome text;
  policy text; lines jsonb:='[]';
 begin
  perform pg_advisory_xact_lock(hashtextextended(owner_id::text,0));
@@ -42,6 +42,7 @@ begin
  where r.user_id=owner_id and r.status='active'
  order by r.priority,r.created_at,r.destination_id
  loop
+   available_before:=remaining;
    wanted:=case when item.kind='fixed' then item.amount else floor(e.gross_kobo::numeric*item.amount/10000)::bigint end;
    budget:=0; policy:=null; reason:=null; outcome:='skipped';
    if wanted=0 then reason:='zero';
@@ -66,7 +67,7 @@ begin
    end if;
    lines:=lines||jsonb_build_object('destination',item.destination_id,'label',item.destination_name,
     'kind',item.destination_kind,'method',item.kind,'value',item.amount,'priority',item.priority,
-    'requested',wanted,'feeReserved',budget,'policy',policy,'state',outcome,'reason',reason,
+    'requested',wanted,'available',available_before,'feeReserved',budget,'policy',policy,'state',outcome,'reason',reason,
     'bank_code',item.bank_code,'account_number',item.account_number,'account_name',item.account_name);
  end loop;
  return jsonb_build_object('payment',payment,'gross',e.gross_kobo,'net',c.net_kobo,'remaining',remaining,'lines',lines);

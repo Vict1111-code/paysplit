@@ -54,7 +54,7 @@
     },
     {
       "path": "supabase/staging/wallet_split_orchestration.sql",
-      "blob": "8496f5482e19c43eb8879957b5128bd1ae7b6c87"
+      "blob": "805a59d8fc176ad31543e9e218ebee960fdb8d85"
     },
     {
       "path": "supabase/staging/wallet_direct_recovery.sql",
@@ -86,7 +86,7 @@
     },
     {
       "path": "supabase/staging/wallet_submission_release.sql",
-      "blob": "ea862ccc4fcdcf78c6bada378a805f8443ee5c2c"
+      "blob": "9f2bed3fbefbd5bf668353c50386641a86b2e4a9"
     }
   ],
   "finalAudit": "supabase/release/wallet_release_audit.sql"

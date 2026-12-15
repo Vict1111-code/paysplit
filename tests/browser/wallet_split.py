@@ -24,13 +24,13 @@ with sync_playwright() as p:
         elif body["action"]=="wallet-split-review":
             if state["review"]!="ready":
                 send({"state":state["review"]});return
-            send({"state":"ready","revision":state["revision"],"payment":PAYMENT,"gross":100000,"net":100000,"remaining":75000,"canExecute":True,"lines":[{"destination":"Emergency","priority":1,"requested":25000,"state":"wallet","reason":None}]})
+            send({"state":"ready","revision":state["revision"],"payment":PAYMENT,"gross":100000,"net":100000,"remaining":75000,"canExecute":True,"lines":[{"destination":"Emergency","priority":1,"requested":25000,"available":100000,"state":"wallet","reason":None}]})
         elif body["action"]=="wallet-split-run":
             assert body["payment"]==PAYMENT and body["confirm"] is True
             submissions.append(body)
             if body["revision"]!=state["revision"] or state["fail"]:
                 send({"state":"held"},409);return
-            state["history"]=[{"payment":PAYMENT,"cycle":"2026-12-01","intent":"manual","createdAt":"2026-12-14T22:00:00Z","source":"admin","gross":100000,"net":100000,"plannedRemainder":75000,"lines":[{"destination":"Emergency","priority":1,"requested":25000,"state":"saved","reason":None}]}]
+            state["history"]=[{"payment":PAYMENT,"cycle":"2026-12-01","intent":"manual","createdAt":"2026-12-14T22:00:00Z","source":"admin","gross":100000,"net":100000,"plannedRemainder":75000,"lines":[{"destination":"Emergency","priority":1,"requested":25000,"available":100000,"state":"saved","reason":None}]}]
             state["review"]="no_credit"
             send({"state":"executed"})
         else:
@@ -66,6 +66,7 @@ with sync_playwright() as p:
     expect(page.get_by_text("Balance refreshes: 1")).to_be_visible()
     page.locator("details summary").click()
     expect(page.get_by_text("Emergency · ₦250.00 · saved",exact=False)).to_be_visible()
+    expect(page.get_by_text("Available before rule: ₦1,000.00",exact=False)).to_be_visible()
     review.click()
     expect(page.get_by_text("No unallocated confirmed salary this month.")).to_be_visible()
     expect(confirm).to_have_count(0)
