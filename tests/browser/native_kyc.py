@@ -5,6 +5,7 @@ from pathlib import Path
 OUT=Path(os.environ.get('PAYSPLIT_VISUAL_EVIDENCE','/tmp/paysplit-visual-evidence'))
 OUT.mkdir(parents=True,exist_ok=True)
 from playwright.sync_api import sync_playwright, expect
+from contrast import assert_contrast
 BASE = "http://127.0.0.1:4173"
 with sync_playwright() as p:
     browser = p.chromium.launch(headless=True, args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
@@ -69,6 +70,8 @@ with sync_playwright() as p:
         page.set_viewport_size({"width":width,"height":951})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), width
         expect(page.get_by_text("International ID",exact=True)).to_be_visible()
+    assert_contrast(page.locator(".kyc-form-heading p"))
+    assert_contrast(page.locator(".kyc-consent"))
     page.screenshot(path=str(OUT/"kyc-identity-desktop.png"),full_page=True,animations="disabled")
     page.set_viewport_size({"width":390,"height":844})
     page.screenshot(path=str(OUT/"kyc-identity-mobile.png"),full_page=True,animations="disabled")
@@ -80,6 +83,7 @@ with sync_playwright() as p:
     expect(cont).to_be_disabled()
     page.get_by_role("checkbox").check()
     expect(cont).to_be_enabled()
+    assert_contrast(cont)
     cont.click()
     expect(page.locator(".kyc-steps [aria-current=step]")).to_contain_text("Biometrics / Liveness")
     page.screenshot(path=str(OUT/"kyc-biometrics-mobile.png"),full_page=True,animations="disabled")
@@ -89,6 +93,7 @@ with sync_playwright() as p:
     page.evaluate("window.denyCamera = false")
     page.get_by_role("button",name="Enable camera").click()
     page.wait_for_function("document.querySelector('video')?.videoWidth > 0")
+    page.screenshot(path=str(OUT/"kyc-camera-enabled-mobile.png"),full_page=True,animations="disabled")
     page.get_by_role("button",name="Back").click()
     page.wait_for_function("window.fixtureTracks.length > 0 && window.fixtureTracks.every(t=>t.readyState==='ended')")
     cont.click()
