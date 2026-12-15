@@ -1,3 +1,4 @@
+import {AdminCustomerDirectory,AdminCustomerIdentity} from './AdminCustomerDirectory'
 import {AdminWalletOverview} from './AdminWalletOverview'
 import {AdminWalletRecords,type FinancialInspection} from './AdminWalletRecords'
 import React, { useEffect, useState, useRef } from 'react'
@@ -141,17 +142,10 @@ export function Admin({user,reset}:{user:User,reset:()=>void}) {
     {!records.length && <p>No matching salary receipts.</p>}
     {records.slice(0,page==='Overview'?5:undefined).map(c=><RecordView key={c.id} credit={c} name={name(c.user_id)}/>)}
   </section>
-  const directory=<section className="panel">
+  const directory=<section className="panel admin-directory-panel">
     <h2>{page==='Overview'?'Recent users':'All users'}</h2>
     {page!=='Overview' && filter(['unverified','started','pending','failed','verified','active'])}
-    {!people.length && <p>No matching customers.</p>}
-    {people.slice(page==='Overview'?0:(currentPage-1)*10,page==='Overview'?5:currentPage*10).map(c=><div className="person" key={c.id}>
-      <button disabled={busy} onClick={()=>inspect(c.id)}>{c.name}<span>{c.email}</span></button>
-      <span>{verified(c)?'Verified':c.state}</span>
-      {page!=='Overview' && (c.eligible && !pending(c.id) ?
-        <button className="button" disabled={busy} onClick={()=>inspect(c.id,true)}>Salary pay-in</button> :
-        <span>{eligibleReason(c)||'Request pending'}</span>)}
-    </div>)}
+    <AdminCustomerDirectory customers={people.slice(page==='Overview'?0:(currentPage-1)*10,page==='Overview'?5:currentPage*10)} compact={page==='Overview'} busy={busy} pending={pending} onInspect={inspect}/>
     {page!=='Overview'&&<footer className="admin-pagination"><span>{people.length} matching customers · Page {currentPage} of {pagesCount}</span><button disabled={busy||currentPage===1} onClick={()=>setDirectoryPage(currentPage-1)}>Previous</button><button disabled={busy||currentPage===pagesCount} onClick={()=>setDirectoryPage(currentPage+1)}>Next</button></footer>}
   </section>
   const requests=<section className="panel"><h2>Legacy sandbox funding requests</h2>
@@ -168,12 +162,12 @@ export function Admin({user,reset}:{user:User,reset:()=>void}) {
     </details>)}
   </section>
 
-  return <div className="workspace admin">
-    <header><a className="logo" href="/admin"><i/>PaySplit</a>
-      <nav>{pages.map(p=><button key={p} disabled={busy} aria-pressed={p===page} onClick={()=>visit(p)}>{p}</button>)}</nav>
-      {signOut}</header>
+  return <div className="workspace admin admin-reference">
+    <header className="admin-topbar"><a className="logo" href="/admin"><i/>PaySplit</a>
+      <nav aria-label="Administrator navigation">{pages.map(p=><button key={p} disabled={busy} aria-pressed={p===page} onClick={()=>visit(p)}>{p}</button>)}</nav>
+      <div className="admin-header-account"><span>{admin.first_name}</span>{signOut}</div></header>
     <div className="adminBody">
-      <div className="heading"><h1>{customer?.name ?? (page==='Overview'?'Welcome, '+admin.first_name:page)}</h1>
+      <div className="heading admin-page-heading"><div><h1>{customer?'Users':page==='Overview'?'Welcome, '+admin.first_name:page}</h1><p>{page==='Overview'?new Date().toLocaleDateString('en-NG',{dateStyle:'full',timeZone:'Africa/Lagos'}):'Dashboard / '+page+(customer?' / '+customer.name:'')}</p></div>
         <button disabled={busy} onClick={()=>run(async()=>{
           await reload()
           if (customer) setDetail(await adminRequest<Details>('customer',customer.id))
@@ -193,6 +187,7 @@ export function Admin({user,reset}:{user:User,reset:()=>void}) {
         {audit.map(a=><p key={a.id}>{a.logged_at} · {a.action}<br/>Actor {a.actor}{a.subject && ' · Subject '+a.subject}</p>)}</section>}
       {page==='Manage users' && !detail && directory}
       {detail && customer && <>
+        <AdminCustomerIdentity customer={customer}/>
         <button disabled={busy} onClick={()=>visit('Manage users')}>← All users</button>
         <Stats items={[[ 'Wallets',detail.destinations.filter(d=>d.kind==='wallet').length],
           ['Beneficiaries',detail.destinations.filter(d=>d.kind==='beneficiary').length],
@@ -225,7 +220,7 @@ export function Admin({user,reset}:{user:User,reset:()=>void}) {
           </>}
         </section>
         <WalletAdminPanel key={customer.id} owner={customer.id} request={adminRequest}/>
-        <nav>{['Transactions','Split rules','Wallets','Beneficiaries','Profile & verification'].map(t=>
+        <nav className="admin-inspection-tabs" aria-label="Customer inspection">{['Transactions','Split rules','Wallets','Beneficiaries','Profile & verification'].map(t=>
           <button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}</nav>
         {financial?.mode==='wallet'&&['Transactions','Wallets','Beneficiaries'].includes(tab)?<AdminWalletRecords data={financial} tab={tab}/>:!legacy&&['Transactions','Wallets','Beneficiaries'].includes(tab)?<section className="panel"><p>Financial records unavailable for this accounting mode.</p></section>:tab==='Transactions' ? transactions : <section className="panel">
           {tab==='Profile & verification' ? <><h2>{customer.state}</h2>
@@ -239,9 +234,8 @@ export function Admin({user,reset}:{user:User,reset:()=>void}) {
                   {ruleList(detail.rules.filter(r=>r.id===d.id))}</article>)}</>}
         </section>}
       </>}
-      {page==='Settings' && <div className="adminGrid">
-        <section className="panel"><h2>My account</h2><p>{user.email}</p>
-          <button onClick={reset}>Reset password by email</button></section>
+      {page==='Settings' && <div className="adminGrid admin-settings-grid">
+        <section className="panel admin-settings-identity"><span className="admin-initials" aria-hidden="true">{(admin.first_name.slice(0,1)+admin.last_name.slice(0,1)).toUpperCase()}</span><h2>{admin.first_name} {admin.last_name}</h2><p>Administrator · {user.email}</p><h3>Security</h3><button onClick={reset}>Reset password by email</button><div>{signOut}</div></section>
         <section className="panel"><h2>Personal details</h2>
           <form onSubmit={e=>{
             e.preventDefault()
