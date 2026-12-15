@@ -5,7 +5,7 @@ import {loadHome} from './dashboard-home-data'
 import {WalletAnalytics} from './WalletAnalytics'
 import {WalletSplitRuns} from './WalletSplitRuns'
 import {SalarySetup} from './SalarySetup'
-import {NativeKyc} from './NativeKyc'
+import {NativeKyc,KycProgress} from './NativeKyc'
 import {WalletSalaryAccount} from './WalletSalaryAccount'
 import {WalletHistoryView} from './WalletHistoryView'
 import React, { useCallback, useEffect, useState, useRef } from 'react'
@@ -36,6 +36,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
   const [method, setMethod] = useState('bvn')
   const [message, setMessage] = useState('')
   const [verificationMessage,setVerificationMessage]=useState('')
+  const [kycStep,setKycStep]=useState<2|3>(2)
   const [loadingAccount,setLoadingAccount]=useState(true)
   const [accountError,setAccountError]=useState(false)
   const accountRequest=useRef<Promise<void>|null>(null)
@@ -126,12 +127,12 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
   const homeLoad=useCallback(()=>loadHome(user.id,mode,data),[user.id,mode,data])
   const go=(p:typeof page)=>{setCreateWallet(false);setPage(p);if(p==='dashboard')void load().catch(()=>{})}
   const ready=mode==='wallet'||!!active,hasProfile=mode==='wallet'||!!data?.profile
-  const actions={configure:()=>setSalarySetup(true),create:()=>{setCreateWallet(true);setPage('wallet')},transactions:()=>go('transactions'),rules:()=>go('rules'),wallets:()=>go('wallet'),account:()=>setHomeDialog('account'),activity:()=>setHomeDialog('activity'),notifications:()=>setHomeDialog('notifications'),onboard:()=>{setVerificationMessage('');setCanRestart(false);setHomeDialog('onboarding')}}
+  const actions={configure:()=>setSalarySetup(true),create:()=>{setCreateWallet(true);setPage('wallet')},transactions:()=>go('transactions'),rules:()=>go('rules'),wallets:()=>go('wallet'),account:()=>setHomeDialog('account'),activity:()=>setHomeDialog('activity'),notifications:()=>setHomeDialog('notifications'),onboard:()=>{setKycStep(2);setVerificationMessage('');setCanRestart(false);setHomeDialog('onboarding')}}
   const name=typeof first==='string'?first.trim().replace(/^./,c=>c.toUpperCase()):''
   const permitted=accounting?.mode==='legacy'||accounting?.mode==='wallet'
   const header=<header><a className="logo" href="#dashboard" onClick={e=>{e.preventDefault();go('dashboard')}}><i/>Paysplit</a>{permitted&&<nav aria-label="Main navigation">{([['dashboard','Dashboard'],['transactions','Transactions'],['wallet','Destination'],['rules','Split Rules']] as const).map(([id,label])=><button key={id} aria-pressed={page===id} onClick={()=>go(id)}>{label}</button>)}</nav>}<div className="dash-header-actions"><button aria-label="Search transactions" onClick={()=>go('transactions')} disabled={!permitted}><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg></button><button aria-label="Notifications" disabled={!permitted} onClick={()=>setHomeDialog('notifications')}><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M6 9a6 6 0 0 1 12 0c0 6 3 6 3 8H3c0-2 3-2 3-8M10 21h4"/></svg></button><button onClick={profile} aria-label="My profile">◉ {name||'Profile'}</button></div></header>
   const kyc=data?(<section className="panel kyc-flow" id="setup">
-        <aside className="kyc-steps" aria-label="Account verification progress"><h3>Complete KYC</h3><ol><li data-done={data.profile}>Profile Basics</li><li data-done={verified||active}>Identity Verification</li><li data-done={verified||active}>Biometrics / Liveness</li></ol><p>Identity and liveness are completed through Dojah. Verification is confirmed only by provider evidence.</p></aside><div className="kyc-fields">
+        <KycProgress current={!data.profile?1:verified||active?3:kycStep} profileComplete={data.profile} verified={!!(verified||active)}/><div className="kyc-fields">
         <small>ACCOUNT SETUP</small>
         <h2>{!data.profile ? 'Profile basics' : active ? 'Salary account' : verified ? 'Set up your salary account' : 'Identity verification'}</h2>
         {!data.profile ? <>
@@ -142,7 +143,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
           <button onClick={() => navigator.clipboard.writeText(status.account_number!)
             .then(() => setMessage('Account number copied.')).catch(() => setMessage('Select the account number to copy it.'))}>Copy number</button>
           <p>Sandbox only. Never send real money.</p>
-        </> : <NativeKyc key={user.id} userId={user.id} onComplete={load} onAvailability={()=>{}}>
+        </> : <NativeKyc key={user.id} userId={user.id} onComplete={load} onAvailability={()=>{}} onStep={setKycStep}>
           <p>{verified?'A previous identity verification is recorded. Check salary account status.':'Your previous verification attempt is preserved. No new Dojah window will open.'}</p>
           <button type="button" disabled={busy} onClick={()=>act('check')}>Check verification status</button>
           {verificationMessage&&<p className="kyc-status-message" role="status">{verificationMessage}</p>}
