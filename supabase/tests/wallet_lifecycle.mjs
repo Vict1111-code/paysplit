@@ -163,6 +163,31 @@ try{
  assert.equal(sql("set role authenticated; select set_config('request.jwt.claim.sub',"+literal(owner)+",false); select count(*) from public.notifications where user_id="+literal(owner)).split('\n').at(-1),'2')
 
  assert.equal(roleSql('select coalesce(public.wallet_dashboard_analytics('+literal(other)+')::text,\'null\')'),'null')
+ // Isolated owner-only fixture exercises terminal settlement notifications.
+ // Raw helpers remain revoked from service_role in the release audit.
+ sql(`begin; do $notice_test$ declare u uuid:='${owner}'; p uuid:='${payment}';
+ a uuid:='${id(81)}'; b uuid:='${id(82)}'; x uuid:='${id(83)}'; y uuid:='${id(84)}';
+ px uuid:='${id(85)}'; py uuid:='${id(86)}'; ref text:='salary_wallet_'||u;
+ begin
+ insert into public.destinations(id,user_id,kind,name,category,bank_code,bank,account_number,account_name)
+ values(a,u,'beneficiary','Fixture A','Family','035','Fixture bank','0000000081','Fixture A'),
+ (b,u,'beneficiary','Fixture B','Family','035','Fixture bank','0000000082','Fixture B');
+ perform public.reserve_wallet_payout(x,p,u,a,1000,10,'synthetic-test-only');
+ perform public.reserve_wallet_payout(y,p,u,b,1000,10,'synthetic-test-only');
+ perform public.claim_wallet_payout(x);
+ perform public.claim_wallet_payout(y);
+ if public.settle_wallet_payout(x,px,'wallet_payout_'||x,ref,1000,10,'pending')<>'settled' then raise exception 'Pending fixture failed'; end if;
+ if (select count(*) from public.notifications where user_id=u)<>2 then raise exception 'Unsettled transfer generated notice'; end if;
+ if public.settle_wallet_payout(x,px,'wallet_payout_'||x,ref,1000,10,'succeeded')<>'settled' then raise exception 'Success fixture failed'; end if;
+ perform public.settle_wallet_payout(x,px,'wallet_payout_'||x,ref,1000,10,'succeeded');
+ if public.settle_wallet_payout(x,px,'wallet_payout_'||x,ref,1000,10,'reversed',0)<>'settled' then raise exception 'Reversal fixture failed'; end if;
+ perform public.settle_wallet_payout(x,px,'wallet_payout_'||x,ref,1000,10,'reversed',0);
+ if public.settle_wallet_payout(y,py,'wallet_payout_'||y,ref,1000,10,'failed')<>'settled' then raise exception 'Failure fixture failed'; end if;
+ perform public.settle_wallet_payout(y,py,'wallet_payout_'||y,ref,1000,10,'failed');
+ if (select count(*) from public.notifications where user_id=u)<>5 then raise exception 'Terminal notice duplication or loss'; end if;
+ if (select count(*) from public.notifications where user_id=u and id in ('succeeded:wallet:'||x,'reversed:wallet:'||x,'failed:wallet:'||y) and email_state='queued')<>3 then raise exception 'Mandatory transfer notice suppressed'; end if;
+ end $notice_test$; rollback;`)
+ assert.equal(roleSql('select count(*) from public.notifications where user_id='+literal(owner)),'2')
  console.log('Integrated lifecycle passed: admin review, immutable preparation, single claim, ambiguous response, recovery, one savings allocation, exact balances')
 }finally{
  for(const k of Object.keys(env)){if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k]}
