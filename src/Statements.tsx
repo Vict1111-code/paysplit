@@ -75,8 +75,8 @@ export function Statements({userId}:{userId:string}) {
     finally { setExporting(false) }
   }
   const rows=report?.rows.filter(r=>r.reference.startsWith(type) && (r.description+' '+r.reference).toLowerCase().includes(search.trim().toLowerCase())).reverse()
-  return <section className="statements">
-    <div className="heading"><h1>Transactions</h1>
+  return <section className="statements legacy-transactions">
+    <div className="transaction-heading"><div><h1>Transactions</h1><p className="transaction-breadcrumb">Dashboard / Transactions</p></div>
       <button disabled={loading} onClick={()=>refresh(v=>v+1)}>Refresh</button></div>
     <div className="panel">
       <h2>Salary account statement</h2>
@@ -93,7 +93,8 @@ export function Statements({userId}:{userId:string}) {
     {report && <>
       <div className="metrics">{(['opening','incoming','outgoing','closing'] as const).map(k=>
         <article key={k}>{k}<strong>{money(report[k])}</strong></article>)}</div>
-      <div className="panel">
+      <div className="panel transaction-ledger">
+        <h2>Transaction &amp; Splits History</h2>
         <div className="reportTools">
         <label>Movement type<select value={type} onChange={e=>setType(e.target.value)}>
           <option value="">All types</option><option value="deposit:">Salary credits</option>

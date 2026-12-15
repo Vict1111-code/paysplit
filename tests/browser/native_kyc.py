@@ -1,5 +1,9 @@
 """Real NativeKyc component, synthetic camera and local-only mock transport."""
 import json
+import os
+from pathlib import Path
+OUT=Path(os.environ.get('PAYSPLIT_VISUAL_EVIDENCE','/tmp/paysplit-visual-evidence'))
+OUT.mkdir(parents=True,exist_ok=True)
 from playwright.sync_api import sync_playwright, expect
 BASE = "http://127.0.0.1:4173"
 with sync_playwright() as p:
@@ -60,6 +64,14 @@ with sync_playwright() as p:
     state["available"]=True
     page.reload()
     expect(page.get_by_role("heading",name="Identity verification · Step 2 of 3")).to_be_visible()
+    expect(page.locator(".kyc-steps [aria-current=step]")).to_contain_text("Identity Verification")
+    for width in [320,390,768,1440]:
+        page.set_viewport_size({"width":width,"height":951})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), width
+        expect(page.get_by_text("International ID",exact=True)).to_be_visible()
+    page.screenshot(path=str(OUT/"kyc-identity-desktop.png"),full_page=True,animations="disabled")
+    page.set_viewport_size({"width":390,"height":844})
+    page.screenshot(path=str(OUT/"kyc-identity-mobile.png"),full_page=True,animations="disabled")
     cont=page.get_by_role("button",name="Continue to biometrics")
     expect(cont).to_be_disabled()
     page.get_by_role("radio",name="NIN").check()
@@ -69,6 +81,8 @@ with sync_playwright() as p:
     page.get_by_role("checkbox").check()
     expect(cont).to_be_enabled()
     cont.click()
+    expect(page.locator(".kyc-steps [aria-current=step]")).to_contain_text("Biometrics / Liveness")
+    page.screenshot(path=str(OUT/"kyc-biometrics-mobile.png"),full_page=True,animations="disabled")
     page.evaluate("window.denyCamera = true")
     page.get_by_role("button",name="Enable camera").click()
     expect(page.get_by_role("alert")).to_contain_text("Camera access")

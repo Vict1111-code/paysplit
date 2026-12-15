@@ -1,3 +1,4 @@
+import {SplitRuleDirectory} from './SplitRuleDirectory'
 import {DestinationDirectory} from './DestinationDirectory'
 import React, { useEffect, useRef, useState } from 'react'
 import {walletPlanBalances} from '../shared/wallet-customer.ts'
@@ -58,14 +59,14 @@ async function readData(userId:string,mode:'legacy'|'wallet'):Promise<Data> {
     balances:mode==='wallet'?walletPlanBalances(destinations.data,await walletRequest(userId,'wallet-savings')):Object.fromEntries(balances.data.map(b => [b.wallet_id,BigInt(b.balance)])) }
 }
 
-function Dialog({ close, children, busy }: { close:()=>void, children:React.ReactNode, busy:boolean }) {
+function Dialog({ close, children, busy, destinationEditor=false }: { close:()=>void, children:React.ReactNode, busy:boolean,destinationEditor?:boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const node = ref.current!
     node.showModal()
     return () => node.close()
   },[])
-  return <dialog className="editor" ref={ref} aria-labelledby="edit-title"
+  return <dialog className={destinationEditor?"editor destination-editor":"editor"} ref={ref} aria-labelledby="edit-title"
     onCancel={e => { e.preventDefault(); if (!busy) close() }}>
     <button className="close" aria-label="Close" disabled={busy} onClick={close}>×</button>
     {children}
@@ -88,7 +89,6 @@ export function Finance({ userId, initial, showRules, accountingMode='legacy',se
   const [banks,setBanks] = useState<Bank[]>([])
   const [accountName,setAccountName] = useState('')
   const [review,setReview] = useState<PlanRule>()
-  const [filter,setFilter] = useState('all')
   const [kind,setKind] = useState<PlanRule['kind']>('fixed')
   useEffect(() => {
     let active=true;setData(undefined)
@@ -177,7 +177,6 @@ export function Finance({ userId, initial, showRules, accountingMode='legacy',se
     if (result.error) throw Error('Check the salary, destination and allocation. Active rules need a salary estimate, positive allocations, and cannot exceed 100% or your expected salary.')
     await saved()
     showRules()
-    setFilter('all')
   }
 
   function submit(e:React.FormEvent<HTMLFormElement>) {
@@ -261,22 +260,11 @@ export function Finance({ userId, initial, showRules, accountingMode='legacy',se
       </form>}
       {!salary && <p>Save your expected salary to preview and activate rules. You can save drafts at any time.</p>}
       {!available.length && <p>Add another destination to create a new rule. Each destination has one rule.</p>}
-      <div className="tabs">{['all','active','paused','draft'].map(f =>
-        <button key={f} aria-pressed={filter===f} onClick={() => setFilter(f)}>{f}</button>)}</div>
-      {data.rules.filter(r => filter==='all' || r.status===filter).map(r =>
-        <article className="ruleLine" key={r.destination_id}>
-          <span>#{r.priority}</span><div><strong>{r.name}</strong><div>{label(r.destination_id)}</div></div>
-          <span>{value(r)}</span><span>{r.status}</span>
-          <button disabled={busy} onClick={() => open('rule',r.destination_id)}>Edit</button>
-          <button disabled={busy} onClick={() => r.status==='active'
-            ? run(() => saveRule({...r,status:'paused'})) : open('rule',r.destination_id)}>
-            {r.status==='active' ? 'Pause' : r.status==='paused' ? 'Resume' : 'Activate'}</button>
-          <button disabled={busy} onClick={() => open('delete rule',r.destination_id)}>Delete</button>
-        </article>)}
+      <SplitRuleDirectory salary={salary} rules={data.rules} destinations={data.destinations} busy={busy} onEdit={id=>open('rule',id)} onPause={r=>r.status==='active'?void run(()=>saveRule({...r,status:'paused'})):open('rule',r.destination_id)} onDelete={id=>open('delete rule',id)}/>
     </> : <>
       <DestinationDirectory key={page} kind={page==='beneficiary'?'beneficiary':'wallet'} destinations={data.destinations} rules={data.rules} balances={data.balances} busy={busy} setup={setup} onKind={setPage} onAction={open}/>
     </>}
-    {modal && <Dialog close={() => open()} busy={busy}>
+    {modal && <Dialog close={() => open()} busy={busy} destinationEditor={editing}>
       <h2 id="edit-title">{modal==='activity' ? destination?.name : editing ? (destination?'Edit ':'New ')+title[modal] :
         modal==='rule' ? review ? 'Review split' : 'Configure rule' : 'Confirm removal'}</h2>
       <form onSubmit={submit}><fieldset disabled={busy}>
@@ -297,6 +285,7 @@ export function Finance({ userId, initial, showRules, accountingMode='legacy',se
             accountingMode==='wallet' ? (walletTransfers?.recent.length?walletTransfers.recent.map(a=><p key={a.id}>{a.claimedAt?new Date(a.claimedAt).toLocaleDateString('en-NG',{timeZone:'Africa/Lagos'}):'Not claimed'} · {money(BigInt(a.principalKobo))} · {a.state} · Posted fee {money(BigInt(a.postedFeeKobo))}</p>):<p>No recorded payout operations.</p>) : transfers.length ? transfers.map(a => <p key={a.id}>{new Date(a.created_at).toLocaleDateString('en-NG',{timeZone:'Africa/Lagos'})} · {money(BigInt(a.requested))} · {a.state}</p>) : <p>No transfer attempts yet.</p>
             : activity.length ? activity.map((a,i) => <p key={i}>{new Date(a.posted_at).toLocaleDateString('en-NG',{timeZone:'Africa/Lagos'})} · {a.credit==='wallet' ? '+' : '−'}{money(BigInt(a.amount_kobo))}</p>) : <p>No posted movements yet.</p>}
         </> : editing ? <>
+          <p className="destination-editor-note">{modal==='wallet'?'Set up a savings destination with an optional target. No funds move when you create it.':'Save a recipient after verifying the bank account name.'}</p>
           <label>Name<input name="name" required maxLength={64} defaultValue={destination?.name}/></label>
           <label>Category<select name="category" defaultValue={destination?.category}>
             {categories[modal].map(c => <option key={c}>{c}</option>)}</select></label>
