@@ -15,7 +15,7 @@ export function CustomerNotices({userId,transport}:{userId:string,transport?:()=
   }
   read().then(v=>{if(active)setRows(v)}).catch(()=>{if(active)setError(true)})
   return()=>{active=false}
- },[userId,revision])
+ },[userId,revision,transport])
  const filtered=rows?.filter(n=>filter==='all'||noticeCategory(n.id)===filter)
  return <section className="customer-notices"><div className="settings-heading"><h3>Notification inbox</h3><button type="button" onClick={()=>setRevision(n=>n+1)}>Refresh notices</button></div><p>Latest 50 notices. Email status reflects the recorded delivery attempt, not whether a message was read.</p><label>Notice category<select aria-label="Notice category" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All notices</option>{['Salary','Split','Transfer','Account'].map(c=><option key={c}>{c}</option>)}</select></label>{error?<p role="alert">Notices unavailable. Refresh to retry.</p>:!rows?<p role="status">Loading notices…</p>:!filtered?.length?<p>No matching notices.</p>:filtered.map(n=><article key={n.id}><small>{noticeCategory(n.id)} · {new Date(n.created_at).toLocaleString('en-NG',{timeZone:'Africa/Lagos'})}</small><p>{n.message}</p><span>Email: {emailLabels[n.email_state]}</span></article>)}</section>
 }

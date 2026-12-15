@@ -6,7 +6,7 @@ import './dashboard-home.css'
 export type Actions={configure:()=>void,create:()=>void,transactions:()=>void,rules:()=>void,wallets:()=>void,account:()=>void,activity:()=>void,notifications:()=>void,onboard:()=>void}
 export function DashboardDialog({title,close,children}:{title:string,close:()=>void,children:React.ReactNode}){
  const ref=useRef<HTMLDialogElement>(null)
- useEffect(()=>{const d=ref.current!;d.showModal();return()=>d.close()},[])
+ useEffect(()=>{const d=ref.current!,previous=document.activeElement;d.showModal();return()=>{d.close();if(previous instanceof HTMLElement&&previous.isConnected)previous.focus()}},[])
  return <dialog className="dash-dialog" ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();close()}}><div className="dash-section-head"><h2>{title}</h2><button aria-label="Close dialog" onClick={close}>×</button></div>{children}</dialog>
 }
 const label=(s:string)=>new Date(s+'T00:00:00Z').toLocaleDateString('en-NG',{timeZone:'UTC',month:'short',year:'2-digit'})

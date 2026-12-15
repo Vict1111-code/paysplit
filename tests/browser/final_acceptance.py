@@ -1,0 +1,66 @@
+"""Actual admin reporting and inbox components, synthetic data only."""
+from pathlib import Path
+import os
+from playwright.sync_api import sync_playwright, expect
+BASE="http://127.0.0.1:4173"
+OUT=Path(os.environ.get("PAYSPLIT_VISUAL_EVIDENCE","/tmp/paysplit-visual-evidence"))
+OUT.mkdir(parents=True,exist_ok=True)
+with sync_playwright() as p:
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1440,"height":1050})
+    errors=[]
+    page.on("pageerror",lambda e:errors.append(str(e)))
+    page.route("**/*",lambda route:route.continue_() if route.request.url.startswith(BASE+"/") else route.abort())
+    page.goto(BASE+"/tests/browser/final-acceptance.html")
+    expect(page.get_by_role("heading",name="Wallet financial overview")).to_be_visible()
+    expect(page.get_by_text("Confirmed net salary",exact=False)).to_be_visible()
+    expect(page.get_by_text("Provider confirmed but unposted: 0",exact=False)).to_be_visible()
+    page.locator("summary").filter(has_text="₦1,000.00 · Posted").first.click()
+    page.get_by_role("button",name="Inspect customer").click()
+    expect(page.get_by_text("Inspected owner: af000000-0000-4000-8000-000000000001")).to_be_visible()
+    page.get_by_role("button",name="Wallets",exact=True).click()
+    expect(page.get_by_role("heading",name="Emergency savings · Emergency")).to_be_visible()
+    page.get_by_role("button",name="Beneficiaries",exact=True).click()
+    expect(page.get_by_role("heading",name="Family support · Fixture bank · ••••0091")).to_be_visible()
+    page.get_by_role("button",name="Transactions",exact=True).click()
+    expect(page.get_by_role("heading",name="Recent salary split runs")).to_be_visible()
+    page.screenshot(path=str(OUT/"admin-report-desktop.png"),full_page=True,animations="disabled")
+    for state in ["disabled","error","invalid","available"]:
+        page.get_by_label("Report fixture").select_option(state)
+        if state=="disabled":
+            expect(page.get_by_text("Wallet accounting release is not enabled.")).to_be_visible()
+        elif state in ["error","invalid"]:
+            expect(page.get_by_role("alert")).to_have_text("Wallet reporting unavailable. Refresh before making decisions.")
+        else:
+            expect(page.get_by_text("Confirmed net salary",exact=False)).to_be_visible()
+    for state in ["empty","error","invalid","available"]:
+        page.get_by_label("Inbox fixture").select_option(state)
+        page.get_by_role("button",name="Open notification inbox").click()
+        dlg=page.get_by_role("dialog",name="Notifications")
+        expect(dlg).to_be_visible()
+        if state=="empty":
+            expect(dlg.get_by_text("No matching notices.")).to_be_visible()
+        elif state in ["error","invalid"]:
+            expect(dlg.get_by_role("alert")).to_have_text("Notices unavailable. Refresh to retry.")
+        else:
+            expect(dlg.get_by_text("Email: Accepted by email service")).to_be_visible()
+            expect(dlg.get_by_text("Email: Email preference disabled")).to_be_visible()
+            dlg.get_by_label("Notice category").select_option("Transfer")
+            expect(dlg.get_by_text("Transfer failed",exact=True)).to_be_visible()
+            expect(dlg.get_by_text("Confirmed salary credit",exact=True)).to_have_count(0)
+            dlg.get_by_label("Notice category").select_option("all")
+            dlg.get_by_role("button",name="Refresh notices").click()
+            expect(dlg.get_by_text("Salary split processed",exact=True)).to_be_visible()
+            page.screenshot(path=str(OUT/"notification-inbox-desktop.png"),animations="disabled")
+        page.keyboard.press("Escape")
+        expect(dlg).to_have_count(0)
+        expect(page.get_by_role("button",name="Open notification inbox")).to_be_focused()
+    page.set_viewport_size({"width":390,"height":844})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    page.screenshot(path=str(OUT/"admin-report-mobile.png"),full_page=True,animations="disabled")
+    page.get_by_role("button",name="Open notification inbox").click()
+    expect(page.get_by_role("dialog",name="Notifications").get_by_text("Salary split processed",exact=True)).to_be_visible()
+    page.screenshot(path=str(OUT/"notification-inbox-mobile.png"),animations="disabled")
+    assert not errors,errors
+    browser.close()
+print("Final component browser acceptance passed; screenshots use synthetic data")
