@@ -69,3 +69,11 @@ dialog input[name=token] { letter-spacing:.25em;font-size:19px }
 @media(max-width:390px){ .setupSteps,.setupActions { grid-template-columns:1fr } }
 dialog .summaryChoice { display:flex;align-items:center;gap:8px }
 dialog .summaryChoice input { width:18px;height:18px;margin:0 }
+
+/* Light authenticated surfaces must not inherit the public landing page palette. */
+.workspace{color:var(--ink);background-color:#f6f8fb;color-scheme:light}
+.workspace p{color:#475569}
+.workspace small,.workspace em{color:#475569}
+.workspace [role=status]{color:#65430b}
+.workspace [role=alert]{color:#922c14}
+.workspace .welcome p,.workspace .welcome small{color:#dce4e9}
