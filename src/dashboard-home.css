@@ -52,3 +52,10 @@
  .dash-activity-date{grid-column:1/-1;grid-row:3;color:#666}
 }
 @media(max-width:360px){.dash-metrics{grid-template-columns:1fr}.dash-header-actions button:last-child{max-width:82px}}
+
+/* Keep the hero dark; use readable blue for text and white-on-blue actions. */
+.dash-primary{background:#086ca8;color:#fff}
+.dash-primary:hover{background:#075a90}
+.dash-account-line button{color:#075a95}
+.dash-notice p{color:#fff}
+.dash-greeting p{color:#dce4e9}

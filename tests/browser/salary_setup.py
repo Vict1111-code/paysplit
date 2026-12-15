@@ -1,5 +1,6 @@
 """Real salary wizard UI with in-memory persisted-plan port and fixture editors."""
 from playwright.sync_api import sync_playwright, expect
+from contrast import assert_contrast
 from pathlib import Path
 import os
 OUT=Path(os.environ.get('PAYSPLIT_VISUAL_EVIDENCE','/tmp/paysplit-visual-evidence'))
@@ -18,6 +19,8 @@ with sync_playwright() as p:
     context.route("**/*",guard)
     page.goto(BASE+"/tests/browser/salary-setup.html")
     expect(page.get_by_role("heading",name="Configure your Salary Partitions")).to_be_visible()
+    assert_contrast(page.locator(".setup-note"))
+    assert_contrast(page.get_by_role("button",name="Save and next"))
     page.screenshot(path=str(OUT/"salary-setup-income-mobile.png"),full_page=True,animations="disabled")
     page.get_by_label("Expected salary amount").fill("850000")
     page.get_by_label("Expected payday of month").select_option("31")

@@ -12,3 +12,6 @@
 .salary-setup>form{border:1px solid #e4e8ec;border-radius:14px;padding:16px}.salary-setup>form input,.salary-setup>form select{box-sizing:border-box;width:100%;text-align:left;border:1px solid #dce3ea;border-radius:9px;padding:12px;color:#172637;background:white}
 .salary-setup>footer,.salary-setup>form footer{border-top:1px solid #e5e7eb;margin-top:16px;padding:14px 0 2px}.salary-setup footer button{border:1px solid #dce3ea;border-radius:9px;min-height:44px;padding:10px 16px;flex:1}.salary-setup footer .button{background:#2fa6ea;border-color:#2fa6ea;color:#fff}.salary-setup footer .button:disabled{opacity:.55}
 .salary-setup .split-directory{margin:12px 0}.salary-setup .split-summary-metrics{grid-template-columns:1fr 1fr}.salary-setup .split-summary-metrics>div:first-child{grid-column:1/-1}
+
+.salary-setup .setup-note,.salary-setup .setup-steps small{color:#475569}
+.salary-setup footer .button{background:#086ca8;border-color:#086ca8;color:#fff}

@@ -63,3 +63,12 @@
  .workspace .dash-dialog:has(.kyc-flow){padding:10px}
 }
 @media(max-width:360px){.kyc-region-options{grid-template-columns:1fr}}
+
+/* Explicit colors on the form, independent of the application shell. */
+.kyc-fields{color:#172637;background-color:#fff}
+.kyc-fields p,.native-kyc .kyc-form-heading p{color:#475569}
+.kyc-fields small,.native-kyc .kyc-methods legend,.native-kyc .kyc-consent{color:#475569}
+.workspace .native-kyc .button{background:#086ca8;color:#fff}
+.workspace .native-kyc .button:hover:not(:disabled){background:#075a90}
+.workspace .kyc-fields [role=alert]{color:#922c14;background:#fff4db}
+.kyc-fields .kyc-number-field input::placeholder{color:#64748b}
