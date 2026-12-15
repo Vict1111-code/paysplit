@@ -110,3 +110,14 @@ test('customer mismatch is rejected before any financial reads',async()=>{
  const f=fixture({rpc:{data:{profile:{id:id(99)},revision:'fixture'},error:null}})
  assert.equal((await f.send({body:{operation:'customer',target:owner}})).status,409);assert.equal(f.calls.length,2)
 })
+
+test('wallet overview is gated, session bound and rejects extra inputs',async()=>{
+ const body={operation:'wallet_overview'}
+ const f=fixture({rpc:{data:{state:'denied'},error:null}})
+ assert.equal((await f.send({body})).status,403)
+ assert.deepEqual(f.calls[1],['wallet_admin_overview',{actor_id:actor,session_key:session}])
+ const d=fixture({env:{PAYSPLIT_ACCOUNTING_FENCE:'false'}})
+ assert.deepEqual(await d.send({body}),{status:200,body:{state:'disabled'}})
+ assert.equal(d.calls.length,1)
+ assert.equal((await f.send({body:{...body,target:owner}})).status,400)
+})

@@ -1,3 +1,4 @@
+import {AdminWalletOverview} from './AdminWalletOverview'
 import {AdminWalletRecords,type FinancialInspection} from './AdminWalletRecords'
 import React, { useEffect, useState, useRef } from 'react'
 import type { User } from '@supabase/supabase-js'
@@ -184,6 +185,7 @@ export function Admin({user,reset}:{user:User,reset:()=>void}) {
         ['Total users',customers.length],['Verified users',count],['Not verified',customers.length-count],
         ['Legacy confirmed salary',money(credits.reduce((sum,c)=>sum+BigInt(c.amount),0n))]
       ]}/>}
+      {(page==='Overview'||page==='Pay-ins')&&!detail&&<AdminWalletOverview request={adminRequest} inspect={inspect} showFunding={page==='Pay-ins'}/>}
       {page==='Overview' && <div className="adminGrid">{directory}{transactions}</div>}
       {page==='Transactions' && transactions}
       {page==='Pay-ins' && requests}
