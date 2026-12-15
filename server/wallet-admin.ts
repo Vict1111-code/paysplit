@@ -1,3 +1,4 @@
+import {assessmentFundingPreparationAllowed,sandboxFinancialHold} from './sandbox-financial-hold.js'
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {fundingConfiguration} from './wallet-funding.js'
 import {walletAdminInput,walletAdminEnabled,type WalletSubmit} from '../shared/wallet-admin.js'
@@ -10,7 +11,9 @@ function submissionEnabled(env:Record<string,string|undefined>){
 export async function walletAdminOperation(db:SupabaseClient,actor:string,session:string,operation:unknown,target:unknown,payload:unknown,env:Record<string,string|undefined>=process.env,submitFunding?:SubmitFunding){
  let input:ReturnType<typeof walletAdminInput>
  try{input=walletAdminInput(operation,target,payload)}catch{return {status:400,body:{state:'invalid'}}}
- if(!walletAdminEnabled(env))return {status:200,body:{state:'disabled'}}
+ const hosted=sandboxFinancialHold(env)
+ if(hosted&&!assessmentFundingPreparationAllowed(input.operation,env))return {status:503,body:{state:'disabled'}}
+ if(!hosted&&!walletAdminEnabled(env))return {status:200,body:{state:'disabled'}}
  const args={actor_id:actor,session_key:session,owner_id:input.owner}
  if(input.operation==='wallet_review'){
   const r=await db.rpc('review_wallet_funding',args)
@@ -19,7 +22,7 @@ export async function walletAdminOperation(db:SupabaseClient,actor:string,sessio
   if(r.data.state==='held')return {status:200,body:{state:'held'}}
   if(r.data.state!=='review_only'||r.data.customer!==input.owner||r.data.funding_enabled!==false)throw Error('Invalid review')
   // SQL projection is intentionally masked; never forward raw table records.
-  return {status:200,body:{...r.data,submission_enabled:!!submitFunding&&submissionEnabled(env)}}
+  return {status:200,body:{...r.data,submission_enabled:!hosted&&!!submitFunding&&submissionEnabled(env)}}
  }
  if(input.operation==='wallet_submit'){
   if(!submitFunding||!submissionEnabled(env))return {status:503,body:{state:'disabled'}}

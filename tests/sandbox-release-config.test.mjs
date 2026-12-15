@@ -36,3 +36,9 @@ test('public assessment uses only the fresh isolated key, never legacy fallback'
  assert.equal(checkSandboxRelease(production,24).state,'offline_configuration_pass')
  for(const patch of [{PAYSPLIT_SANDBOX_SERVER_KEY_PENDING:undefined},{PAYSPLIT_SANDBOX_SERVER_KEY_PENDING:'sb_secret_'},{VERCEL_ENV:'preview'},{VITE_SUPABASE_URL:'https://'+shared+'.supabase.co'}])assert.equal(checkSandboxRelease({...production,...patch},24).state,'held')
 })
+
+test('preparation-only flag requires the isolated production assessment',()=>{
+ const prod={...onboarding,VERCEL_ENV:'production',PAYSPLIT_PUBLIC_SANDBOX_ASSESSMENT:'true',PAYSPLIT_SANDBOX_SERVER_KEY_PENDING:'sb_secret_new_fixture',PAYSPLIT_ASSESSMENT_FUNDING_PREPARATION:'true'}
+ assert.equal(checkSandboxRelease(prod,24).state,'offline_configuration_pass')
+ for(const patch of [{VERCEL_ENV:'preview'},{PAYSPLIT_PUBLIC_SANDBOX_ASSESSMENT:'false'},{PAYSPLIT_WALLET_SUBMISSION:'true'},{PAYSPLIT_WALLET_FUNDING:'true'},{PAYSPLIT_ASSESSMENT_FUNDING_PREPARATION:'invalid'}])assert.equal(checkSandboxRelease({...prod,...patch},24).state,'held')
+})

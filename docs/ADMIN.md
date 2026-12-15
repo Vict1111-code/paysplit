@@ -27,3 +27,7 @@ Expect exactly one row. Never grant access from user-controlled metadata. To rev
 ## Access tests
 
 Run [the rollback-only SQL suite](../supabase/tests/admin.sql) in a disposable test project. It uses synthetic identities, membership, session and account fixtures. The admin_payins table intentionally has row security without client policies. Only the trusted server can read its unmasked recipient fields. Supabase may report this as an informational advisory.
+
+## Hosted assessment preparation
+
+When `PAYSPLIT_ASSESSMENT_FUNDING_PREPARATION=true` on the isolated production assessment, authorized operators can review, prepare and cancel unclaimed wallet salary requests. The operation is a database staging record, not a deposit. The general hosted financial hold remains active; `wallet_submit`, legacy submissions, recovery, worker processing and external transfers remain blocked. Do not enable financial flags to bypass the hold. A separate reviewed provider-acceptance stage is required for any credit.

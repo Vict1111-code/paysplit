@@ -42,6 +42,7 @@ export function WalletAdminPanel({owner,request}:{owner:string,request:Request})
    {ready.rules.map(r=><p key={r.id}>#{r.priority} {r.name} → {r.destination} · {r.kind==='fixed'?money(r.amount):r.amount/100+'%'} · {r.destination_kind}</p>)}
    {ready.rules.some(r=>r.destination_kind==='beneficiary')&&<p>External beneficiary allocation is held pending verified fees.</p>}
    <h3>Funding status</h3>
+   {!ready.submission_enabled&&<p role="status">Preparation only. Submitting credits and moving money are disabled.</p>}
    {ready.funding_cycle&&<p>Current funding cycle · {ready.funding_cycle.slice(0,7)} (WAT)</p>}<p>{walletAdminMessage(ready.funding_request)}</p>
    {ready.funding_request&&<p>Request {ready.funding_request.id} · {money(ready.funding_request.amount)} · {ready.funding_request.state}{ready.funding_request.cycle&&' · Cycle '+ready.funding_request.cycle.slice(0,7)}</p>}
    {ready.funding_request?.state==='ready'&&ready.funding_request.can_cancel&&!submitting&&(
