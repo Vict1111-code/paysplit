@@ -20,3 +20,9 @@ The working branch is `feature/salary-preview`. The default branch contains docu
 6. Inspect the customer activity panel and compare the text record with ledger and provider results. Monitor actual email delivery separately. No live money is supported.
 
 The automated tests exercise synthetic events and transactional database fixtures. They do not prove connectivity to HePaid, Dojah, SMTP or the hosted application.
+
+## Isolated native onboarding stage
+
+The offline checker defaults to the disabled baseline. To check a dedicated onboarding-only configuration, run `npm run sandbox:config-check` with `PAYSPLIT_SANDBOX_STAGE=onboarding` in a trusted local environment (Node 24). Supply the distinct expected sandbox and shared project refs, matching client/server credentials, pinned HePaid test product/organization, Dojah sandbox base URL and test credentials. The three required flags are `PAYSPLIT_ACCOUNTING_FENCE`, `PAYSPLIT_WALLET_ONBOARDING`, and `PAYSPLIT_CUSTOM_KYC`. All other wallet flags and simulated biometrics remain false or unset. Financial recovery is independent of provisioning; recovery of an already claimed provisioning operation is still available via the native onboarding endpoint.
+
+This offline check does not authenticate keys, confirm that their project matches, verify provider availability or prove that legacy financial routes are disabled. Before a hosted onboarding test, separately verify deployment isolation, legacy payment-route restrictions, test-only provider credentials and authorization to provision a test wallet. Do not enable funding, submission, worker or allocation flags. No financial submissions are authorized by a passing check.
