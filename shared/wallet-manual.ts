@@ -1,4 +1,4 @@
-export type ManualLine={destination:string,priority:number,requested:number,available:number,state:'wallet'|'skipped',reason:string|null}
+export type ManualLine={destination:string,priority:number,requested:number,available:number,state:'wallet'|'beneficiary'|'skipped',reason:string|null}
 export type ManualReview={state:'ready',revision:string,payment:string,gross:number,net:number,remaining:number,lines:ManualLine[],canExecute:boolean}|{state:'disabled'|'held'|'no_credit'|'no_rules'|'beneficiary_held'}
 const integer=(x:unknown):x is number=>typeof x==='number'&&Number.isSafeInteger(x)&&x>=0
 const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)

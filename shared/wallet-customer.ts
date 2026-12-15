@@ -24,7 +24,7 @@ export function walletPlanBalances(destinations:Pick<Destination,'id'|'kind'>[],
  const balances:Record<string,bigint>={}
  let total=0n
  for(const d of report.destinations){
-  if(!record(d)||!uuid(d.id)||!expected.delete(d.id)||typeof d.balanceKobo!=='string'||!/^\d+$/.test(d.balanceKobo))throw Error('Incomplete savings projection')
+  if(!record(d)||!uuid(d.id)||(!expected.delete(d.id)&&d.archived!==true)||typeof d.balanceKobo!=='string'||!/^\d+$/.test(d.balanceKobo))throw Error('Incomplete savings projection')
   balances[d.id]=BigInt(d.balanceKobo);total+=balances[d.id]
  }
  if(expected.size||total!==BigInt(report.totalKobo))throw Error('Savings projection changed; refresh')

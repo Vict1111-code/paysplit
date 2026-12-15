@@ -58,7 +58,7 @@ import {historyLabels,type HistoryEntry} from '../shared/wallet-history.ts'
 import type {WalletStatement} from '../shared/wallet-statement.ts'
 export function walletStatementPdf(s:WalletStatement){
  const d=(v:string)=>decimal(BigInt(v))
- return pdfMake.createPdf(document('Wallet salary ledger statement',[
+ return pdfMake.createPdf(document(s.simulation?'SIMULATION — salary ledger statement':'Wallet salary ledger statement',[
  {text:s.start+' to '+s.end+' / NGN / Posted entries only',margin:[0,0,0,14]},
  'Internal savings allocations are salary ledger debits, not external transfers. Pending reservations are excluded. This is not a provider wallet balance statement.',
  {columns:[['Opening',s.openingKobo],['Credits',s.incomingKobo],['Debits',s.outgoingKobo],['Closing',s.closingKobo]].map(([name,value])=>({
@@ -74,8 +74,8 @@ export function walletStatementPdf(s:WalletStatement){
 export function walletEntryPdf(r:HistoryEntry){
  const fields=[['Movement',historyLabels[r.kind]],['Amount','NGN '+decimal(BigInt(r.amountKobo))],
  ['Salary ledger',r.direction==='debit'?'Debit':'Credit'],['Posted (WAT)',new Date(r.postedAt).toLocaleString('en-GB',{timeZone:'Africa/Lagos'})],
- ['Journal reference',r.reference],['Status','Posted']]
- return pdfMake.createPdf(document('Wallet journal receipt',[
+ ['Journal reference',r.reference],['Status',r.simulation?'Simulated — no bank settlement':'Posted']]
+ return pdfMake.createPdf(document(r.simulation?'SIMULATION — transaction receipt':'Wallet journal receipt',[
  {layout:'lightHorizontalLines',table:{widths:[130,'*'],body:fields.map(([label,value])=>[
  {text:label,color:'#485b72',margin:[0,8,0,8]},{text:value,bold:true,margin:[0,8,0,8]}])}},
  'Records a posted journal movement only; not proof of bank settlement. Later reversals appear separately.'

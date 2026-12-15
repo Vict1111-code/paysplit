@@ -1,3 +1,4 @@
+import {simulationActions,simulationInterface} from '../server/simulation-interface.js'
 import {simulationEnabled,simulationCustomer,simulationRpc} from '../server/simulation.js'
 import {sandboxFinancialHold,sandboxPaymentAllowed} from '../server/sandbox-financial-hold.js'
 import {ownWalletAnalytics} from '../server/wallet-analytics.js'
@@ -88,6 +89,10 @@ export default {
       const body = await req.json()
       if(['simulation-summary','simulation-review','simulation-run'].includes(body?.action)){
         const result=await simulationCustomer(db,user.id,auth.slice(7),body,process.env)
+        return reply(result.status,result.body)
+      }
+      if(simulationEnabled(process.env)&&simulationActions.has(body?.action)&&await accountingMode(db,user.id)==='wallet'){
+        const result=await simulationInterface(db,user.id,auth.slice(7),body,process.env)
         return reply(result.status,result.body)
       }
       if(!sandboxPaymentAllowed(body?.action))return reply(503,{code:'SANDBOX_FINANCIAL_HELD'})

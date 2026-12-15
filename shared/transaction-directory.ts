@@ -15,11 +15,13 @@ export function parseHistory(value:unknown):WalletHistory{
   if(!r||typeof r!=='object'||!kinds.includes(r.kind)||typeof r.reference!=='string'||seen.has(r.reference)||typeof r.postedAt!=='string'||!/(Z|[+-]\d{2}:\d{2})$/.test(r.postedAt)||!Number.isFinite(Date.parse(r.postedAt))||typeof r.amountKobo!=='string'||!/^\d{1,12}$/.test(r.amountKobo)||BigInt(r.amountKobo)<1n||BigInt(r.amountKobo)>999999999999n)throw Error('Invalid posting')
   const kind=r.kind as HistoryKind,[prefix,...ids]=(r.reference as string).split(':')
   const direction=['salary','reversal','fee_return'].includes(kind)?'credit':'debit'
-  if(prefix!==prefixes[kind]||ids.length!==(kind==='saving'?2:1)||!ids.every(id=>uuid.test(id))||r.direction!==direction)throw Error('Invalid posting reference')
+  const sim=v.simulation===true
+  const valid=sim?r.simulation===true&&prefix==='sim'&&ids[0]===prefixes[kind]&&['salary','saving','payout'].includes(kind)&&ids.length===(kind==='salary'?2:3)&&ids.slice(1).every(id=>uuid.test(id)):r.simulation!==true&&prefix===prefixes[kind]&&ids.length===(kind==='saving'?2:1)&&ids.every(id=>uuid.test(id))
+  if(!valid||r.direction!==direction)throw Error('Invalid posting reference')
   seen.add(r.reference)
-  return {reference:r.reference,postedAt:r.postedAt,kind,direction,amountKobo:r.amountKobo}
+  return {reference:r.reference,postedAt:r.postedAt,kind,direction,amountKobo:r.amountKobo,...(sim?{simulation:true,destination:typeof r.destination==='string'?r.destination:undefined}:{})}
  })
- return {rows,truncated:v.truncated}
+ return {rows,truncated:v.truncated,...(v.simulation===true?{simulation:true}:{})}
 }
 export function transactionGroup(kind:HistoryKind){return groups[kind]}
 export function filterHistory(rows:HistoryEntry[],f:TransactionFilter,today:string){
@@ -27,7 +29,7 @@ export function filterHistory(rows:HistoryEntry[],f:TransactionFilter,today:stri
  const q=f.query.trim().toLowerCase()
  return rows.filter(r=>{
   const day=lagosDay(r.postedAt)
-  return (f.group==='all'||groups[r.kind]===f.group)&&(!f.kind||r.kind===f.kind)&&(!f.start||day>=f.start)&&(!f.end||day<=f.end)&&(historyLabels[r.kind]+' '+r.reference).toLowerCase().includes(q)
+  return (f.group==='all'||groups[r.kind]===f.group)&&(!f.kind||r.kind===f.kind)&&(!f.start||day>=f.start)&&(!f.end||day<=f.end)&&(historyLabels[r.kind]+' '+r.reference+' '+(r.destination??'')).toLowerCase().includes(q)
  })
 }
 export function historyPage(rows:HistoryEntry[],requested:number){
