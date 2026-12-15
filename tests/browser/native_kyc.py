@@ -92,6 +92,9 @@ with sync_playwright() as p:
     cont.click()
     expect(page.locator(".kyc-steps [aria-current=step]")).to_contain_text("Biometrics / Liveness")
     page.screenshot(path=str(OUT/"kyc-biometrics-mobile.png"),full_page=True,animations="disabled")
+    auto=page.get_by_role("checkbox",name="Automatically capture and verify when ready")
+    expect(auto).to_be_checked()
+    auto.uncheck()
     page.evaluate("window.denyCamera = true")
     page.get_by_role("button",name="Enable camera").click()
     expect(page.get_by_role("alert")).to_contain_text("Camera access")
@@ -128,9 +131,18 @@ with sync_playwright() as p:
     page.get_by_role("button",name="Enable camera").click()
     page.wait_for_function("document.querySelector('video')?.videoWidth > 0")
     state["fail"]=True
-    expect(page.get_by_role("button",name="Capture and verify")).to_be_enabled()
-    page.get_by_role("button",name="Capture and verify").click()
+    expect(page.locator(".camera-guidance")).to_contain_text("capturing in")
+    page.evaluate("window.fixtureFaces=[]")
+    expect(page.locator(".camera-guidance")).to_contain_text("Move your face inside the oval")
+    page.wait_for_timeout(2300)
+    assert len(verifies)==0
+    page.evaluate("delete window.fixtureFaces")
+    expect(page.locator(".camera-guidance")).to_contain_text("capturing in")
+    page.screenshot(path=str(OUT/"kyc-auto-capture-mobile.png"),full_page=True,animations="disabled")
+    # No capture button click: the stable countdown must submit exactly once.
     expect(page.get_by_role("button",name="Recover salary account")).to_be_visible()
+    assert len(verifies)==1
+    page.wait_for_timeout(2300)
     assert len(verifies)==1
     page.wait_for_function("window.fixtureTracks.every(t=>t.readyState==='ended')")
     page.get_by_role("button",name="Recover salary account").click()
