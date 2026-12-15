@@ -7,7 +7,7 @@ import React, { useEffect, useState, useRef } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { client } from './client'
 import { hundredths,money } from '../shared/plan.ts'
-import { eligibleReason,lagosDay,summarize,type Customer,type Credit } from '../shared/admin.ts'
+import { eligibleReason,lagosDay,summarize,expectedSalary,type Customer,type Credit } from '../shared/admin.ts'
 import { phoneNG } from '../shared/account.ts'
 import './admin.css'
 import { WalletAdminPanel } from './WalletAdminPanel'
@@ -194,7 +194,7 @@ export function Admin({user,reset}:{user:User,reset:()=>void}) {
         <button disabled={busy} onClick={()=>visit('Manage users')}>← All users</button>
         <Stats items={[[ 'Wallets',detail.destinations.filter(d=>d.kind==='wallet').length],
           ['Beneficiaries',detail.destinations.filter(d=>d.kind==='beneficiary').length],
-          ['Active rules',rules.length],['Expected payday',customer.payday??'Not set']]}/>
+          ['Active rules',rules.length],['Expected salary (₦)',expectedSalary(customer)],['Expected payday',customer.payday??'Not set']]}/>
         <section className="panel">
           <p>{customer.email} · {customer.state} · Accounting: {financial?.mode??'unavailable'}</p>{legacy&&<p>{customer.bank} {mask(customer.suffix)}</p>}{financial?.mode==='frozen'&&<p role="status">Financial records held during account migration.</p>}
           {legacy&&(eligibleReason(customer) || (pending(customer.id)?'Request pending': !pay &&

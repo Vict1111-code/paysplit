@@ -62,7 +62,7 @@ begin
  if public.simulation_admin_transactions(u,su)->>'state'<>'denied' then raise exception 'Unauthorized global transactions'; end if;
  p:=public.simulation_admin_transactions(a,sa);
  if p->>'simulation'<>'true' or jsonb_array_length(p->'rows')<>5 or p->>'truncated'<>'false' or (select count(*) from jsonb_array_elements(p->'rows') x where x->>'kind'='salary')<>2 then raise exception 'Global transaction mismatch: %',p; end if;
-end $;
+end $$;
 reset role;
 do $$ begin
  if has_function_privilege('authenticated','public.simulation_admin_transactions(uuid,uuid)','EXECUTE') or has_function_privilege('anon','public.simulation_admin_transactions(uuid,uuid)','EXECUTE') or has_function_privilege('authenticated','public.simulation_admin_overview(uuid,uuid)','EXECUTE') or has_function_privilege('anon','public.simulation_admin_overview(uuid,uuid)','EXECUTE') or has_table_privilege('authenticated','public.simulation_credits','SELECT') or has_table_privilege('service_role','public.simulation_credits','INSERT') or has_function_privilege('authenticated','public.simulation_admin(uuid,uuid,uuid,text,uuid,bigint)','EXECUTE') or has_function_privilege('anon','public.simulation_due_batch()','EXECUTE') then raise exception 'Simulation privilege bypass'; end if;
