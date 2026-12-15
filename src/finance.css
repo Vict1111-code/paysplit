@@ -1,0 +1,52 @@
+.workspace nav,.tabs,.income,.ruleLine { display:flex;align-items:center;gap:20px;flex-wrap:wrap }
+.workspace nav button,.tabs button { color:#49566b;border-bottom:2px solid transparent;text-transform:capitalize }
+.workspace [aria-pressed=true] { border-color:#2199e9;color:#075a95 }
+.finance { width:min(1160px,90%); margin:24px auto; padding-bottom:80px; color:#223549 }
+.finance h1 { font-size:32px;letter-spacing:-.05em }
+.finance p { color:#526579;font-size:15px;margin:14px 0;max-width:none }
+.tabs { margin:16px 0 24px; border-bottom:1px solid #dae3ec }
+.tabs input { max-width:240px;margin:0 0 8px auto;text-align:left }
+.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px }
+.cards article { overflow-wrap:anywhere;background:linear-gradient(125deg,#e1f7ef,#fff 62%) }
+.cards article:nth-child(3n+2) { background:linear-gradient(125deg,#ffecdf,#fff 62%) }
+.cards article:nth-child(3n) { background:linear-gradient(125deg,#ece4ff,#fff 62%) }
+.cards strong { font-size:22px;display:block;text-align:left }
+.cards progress { display:block;accent-color:#122139;width:100%;margin:14px 0 4px }
+.income { padding:24px;background:linear-gradient(120deg,#dbf1ff,#fff);border-radius:16px }
+.income input { display:block;margin-top:5px;text-align:left }
+.income span { margin-left:auto }
+.income strong { display:block;font-size:20px }
+.ruleLine { padding:14px 22px; background:white;border-bottom:1px solid #e2e8ef; overflow-wrap:anywhere }
+.ruleLine>div { flex:1;min-width:140px }
+.ruleLine>span { text-transform:capitalize }
+.editor fieldset>div[hidden] { display:none }
+.finance [role=alert] {color:#9a3412}
+.editor [role=status] { width:auto;background:#effaf7;padding:8px }
+@media(max-width:700px){
+ .workspace header { flex-wrap:wrap }
+ .workspace nav { order:3;width:100%;justify-content:space-between;gap:6px }
+ .tabs input { max-width:none }
+ .finance h1 { font-size:24px }
+ .income span { margin:0 }
+ .ruleLine { gap:12px }
+}
+
+/* Split Rules.svg: allocation summary and structured rules table. */
+.split-directory{margin:18px 0;color:#171b1c;min-width:0}
+.split-summary{padding:24px;border:1px solid #dce8f0;border-radius:18px;background:linear-gradient(180deg,#e6f4fd,#fff);min-width:0}
+.split-summary-metrics{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));gap:18px}
+.split-summary-metrics div{display:grid;gap:5px;min-width:0}.split-summary-metrics span{font-size:12px;color:#506479}.split-summary-metrics strong{font-size:clamp(18px,2vw,28px);overflow-wrap:anywhere;text-align:left}.split-summary-metrics .split-remaining{color:#237445}
+.split-progress-label{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:20px 0 7px;font-size:12px;color:#506479}.split-progress{height:19px;background:#e9edf0;border-radius:6px;display:flex;overflow:hidden}.split-progress span{height:100%;min-width:0}
+.split-legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:10px;font-size:12px}.split-legend span{display:flex;align-items:center;gap:5px;overflow-wrap:anywhere}.split-legend i{width:9px;height:9px;border-radius:50%;background:#e9edf0;flex:none}.split-summary p{font-size:12px;margin:12px 0 0}
+.split-rule-panel{background:#fff;border:1px solid #e0e5e8;border-radius:18px;padding:12px;margin-top:18px;min-width:0}
+.split-rule-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:6px 8px 12px}.split-rule-toolbar h2{font-size:17px;margin:0}.split-rule-toolbar>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.split-rule-toolbar input{width:min(180px,100%);margin:0;padding:8px 10px;font-size:13px;text-align:left}
+.split-filters{display:flex;gap:3px;background:#f0f1f2;border-radius:10px;padding:3px;flex-wrap:wrap}.split-filters button{color:#333;text-transform:capitalize;border-radius:7px;padding:6px 9px;font-size:12px}.split-filters button[aria-pressed=true]{background:#fff;color:#075a95}
+.split-table-wrap{overflow-x:auto;border:1px solid #e4e8ec;border-radius:12px}.split-table-wrap table{width:100%;border-collapse:collapse;font-size:12px}.split-table-wrap th,.split-table-wrap td{text-align:left;padding:12px 8px;border-bottom:1px solid #edf0f2;overflow-wrap:anywhere}.split-table-wrap th{background:#f9fafb;color:#526579;font-weight:500}.split-table-wrap td strong,.split-table-wrap td small{display:block;text-align:left}.split-table-wrap td small{font-size:11px;color:#526579;letter-spacing:0}.split-row-actions{display:flex;gap:4px;flex-wrap:wrap}.split-row-actions button{padding:5px 6px;color:#075a95;font-size:12px}.split-row-actions button:last-child{color:#a33131}
+.split-rule-status{display:inline-block;border-radius:20px;padding:4px 8px;background:#f3ede0;color:#765627;text-transform:capitalize}.split-rule-status[data-status=active]{background:#e8f6eb;color:#21663a}.split-rule-status[data-status=draft]{background:#edf1f5;color:#526579}
+.split-rule-panel footer,.split-rule-empty{padding:12px;color:#526579;font-size:12px}.split-rule-empty{text-align:center;padding:30px 12px}
+.split-directory button:focus-visible{outline:2px solid #0968ad;outline-offset:2px}
+@media(max-width:800px){.split-summary{padding:14px}.split-summary-metrics{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.split-summary-metrics>div:first-child{grid-column:1/-1}.split-table-wrap{overflow:visible}.split-table-wrap table,.split-table-wrap tbody{display:block}.split-table-wrap thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.split-table-wrap tbody tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:10px;border-bottom:1px solid #e4e8ec}.split-table-wrap td{display:block;border:0;padding:0;min-width:0}.split-table-wrap td:before{content:attr(data-label);display:block;font-size:10px;color:#526579;margin-bottom:3px}.split-table-wrap td:last-child{grid-column:1/-1}.split-row-actions button{min-height:36px}}
+
+.split-summary{background-color:#fff}
+.split-summary p,.split-legend{color:#475569}
+.split-summary-metrics span,.split-progress-label{color:#475569}

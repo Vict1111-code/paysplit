@@ -1,0 +1,93 @@
+{
+  "version": "20261214205200",
+  "filename": "20261214205200_wallet_financial_release.sql",
+  "baseline": [
+    {
+      "path": "supabase/migrations/20261213124902_profiles.sql",
+      "blob": "55c642457bccd4dbb3c4d6622ac0ca0e2b2a35de"
+    },
+    {
+      "path": "supabase/migrations/20261213125032_restrict_rls_trigger.sql",
+      "blob": "a7b11a0d8e430e076e7fe3e227e7ccee19a4c153"
+    },
+    {
+      "path": "supabase/migrations/20261213125350_customer_onboarding.sql",
+      "blob": "aec9790f1086351234facb9571d4f7947714adf1"
+    },
+    {
+      "path": "supabase/migrations/20261213130851_financial_foundation.sql",
+      "blob": "24345fdf0e12e269f3178d98b72eced99a677ee6"
+    },
+    {
+      "path": "supabase/migrations/20261213134546_salary_execution.sql",
+      "blob": "ad3ab6c392703928c1ab508a07f730d706b3ffac"
+    },
+    {
+      "path": "supabase/migrations/20261213141254_admin_console.sql",
+      "blob": "9c6d1956fdb24a5cfbbc9bc462620e3d15e7f76d"
+    },
+    {
+      "path": "supabase/migrations/20261213143153_split_email_preferences.sql",
+      "blob": "21ac820eca296c707be09de46bc159e7dadbbef0"
+    },
+    {
+      "path": "supabase/migrations/20261214144028_financial_plan_and_beneficiary_totals.sql",
+      "blob": "3e95860dbd7af3e957d4219db306847672be2eea"
+    }
+  ],
+  "sources": [
+    {
+      "path": "supabase/staging/wallet_registry.sql",
+      "blob": "af6317f8b9d381b56373797c33f957f5bb69347a"
+    },
+    {
+      "path": "supabase/staging/wallet_funding.sql",
+      "blob": "3ee23f1f447d533ec5da61c0427162f84e18114b"
+    },
+    {
+      "path": "supabase/staging/wallet_credit_inbox.sql",
+      "blob": "be20ea0a221b6d7e9fec4c9c98a2c7fe0b3aa7ee"
+    },
+    {
+      "path": "supabase/staging/wallet_atomic_ledger.sql",
+      "blob": "5c945447617f676a004efcec5e8e5a0aabd9de88"
+    },
+    {
+      "path": "supabase/staging/wallet_split_orchestration.sql",
+      "blob": "805a59d8fc176ad31543e9e218ebee960fdb8d85"
+    },
+    {
+      "path": "supabase/staging/wallet_direct_recovery.sql",
+      "blob": "5a4ae6e50fb261fe443fd4f685cdf0128803c054"
+    },
+    {
+      "path": "supabase/staging/wallet_bank_recovery.sql",
+      "blob": "6ad8d4a3aa8b80e7d3798411cc97748282ccd424"
+    },
+    {
+      "path": "supabase/staging/wallet_payout_recovery.sql",
+      "blob": "d497fda50e7ac888691f493c04ccf2b921d3a710"
+    },
+    {
+      "path": "supabase/staging/wallet_movement_identity.sql",
+      "blob": "0807a1b0757f8799e3cd2a36c8ce4e2246467e43"
+    },
+    {
+      "path": "supabase/staging/wallet_dispatch_gate.sql",
+      "blob": "29fe27c4b65272999120ed7e82c4868dadbf0738"
+    },
+    {
+      "path": "supabase/staging/wallet_cutover_fence.sql",
+      "blob": "4c4c01111c33912a57a07f930e94ddd16be79a95"
+    },
+    {
+      "path": "supabase/staging/wallet_recovery_queue.sql",
+      "blob": "cf604ecdc41e21c7b67d3a22fd1356ac83392136"
+    },
+    {
+      "path": "supabase/staging/wallet_submission_release.sql",
+      "blob": "9f2bed3fbefbd5bf668353c50386641a86b2e4a9"
+    }
+  ],
+  "finalAudit": "supabase/release/wallet_release_audit.sql"
+}

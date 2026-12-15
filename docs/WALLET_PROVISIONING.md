@@ -1,0 +1,7 @@
+# Wallet account provisioning — staging contract
+
+Issue #15. Provider adapter only; not connected to onboarding yet. Create the customer's Test NGN wallet with reference salary_wallet_<user UUID> and the same idempotency key, using the identity returned by authenticated KYC. Do not send customer.phone (would invite linking); accept only unlinked, active, owner-matched accounts and zero initial balance for staging. A nonzero wallet is a reconciliation case, not safe to migrate automatically.
+
+The provider response documents fundingAccount.accounts bank coordinates but no fundingAccount UUID. Do not substitute the wallet UUID for a virtual-account UUID. The future registry should store customer UUID, provider wallet UUID, deterministic wallet reference, verified bank coordinates, staged/active state, and timestamps. The authenticated frontend should see only authorized display fields; server-only operations enforce ownership and eligibility. Preserve all existing onboarding IDs and old admin payment records. Raw identity numbers are never retained in this registry.
+
+Before cutover: independently confirm legacy account has no incoming/pending movements, reconcile both provider histories, prevent two active collection paths, implement signed external wallet-credit ingestion and authoritative direct credit ingestion, update admin eligibility and wallet-funded payouts, reserve fees, test rollback/recovery. No production mutation in this PR.

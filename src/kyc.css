@@ -1,0 +1,74 @@
+/* Figma KYC export: light blue progress rail and white form surface. */
+.kyc-flow{display:grid;grid-template-columns:minmax(190px,1fr) minmax(0,2fr);gap:24px;align-items:stretch}
+.kyc-steps{padding:24px;background:linear-gradient(180deg,#e8f5ff,#f7fbff);border-radius:12px;color:#172637}
+.kyc-steps ol{list-style:none;padding:0;margin:24px 0;display:grid;gap:18px}
+.kyc-steps li{display:flex;gap:10px;align-items:center;color:#526678;font-size:.94rem}
+.kyc-steps li:before{content:'';width:12px;height:12px;border:2px solid #7894a8;border-radius:50%;flex:none}
+.kyc-steps li[data-done="true"]{color:#075b91;font-weight:600}
+.kyc-steps li[data-done="true"]:before{background:#147bb9;border-color:#147bb9}
+.kyc-fields{min-width:0;padding:16px 8px}
+@media(max-width:680px){.kyc-flow{grid-template-columns:1fr;gap:12px}.kyc-steps{padding:16px}.kyc-steps ol{margin:12px 0;gap:10px}.kyc-fields{padding:8px 0}}
+
+.native-kyc form{display:grid;gap:16px}.native-kyc fieldset{display:flex;flex-wrap:wrap;gap:16px}.native-kyc label{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.native-camera{max-width:400px;aspect-ratio:4/3;border-radius:16px;background:#0b1219;overflow:hidden;margin:16px 0;position:relative}.native-camera video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}.native-camera:after{content:'';position:absolute;inset:8% 22%;border:2px solid #cbeaff;border-radius:50%;pointer-events:none}.native-kyc button{margin:6px 8px 6px 0}
+
+.kyc-fields .kyc-status-message{background:#fff4db;color:#65430b;border:1px solid #e9cb8b;border-radius:10px;padding:12px;max-width:none;margin:12px 0;overflow-wrap:anywhere}
+
+/* Exported KYC.svg, KYC-1.svg and KYC-4.svg: pale rail and inset white form. */
+.workspace .kyc-flow{grid-template-columns:minmax(180px,35%) minmax(0,1fr);gap:14px;padding:14px;border:1px solid #e5e7eb;border-radius:24px;background:#fbfdff;min-width:0}
+.workspace .kyc-steps{display:flex;flex-direction:column;align-items:center;text-align:center;background:linear-gradient(180deg,#e6f3fc,#fbfdfd);border-radius:20px;padding:24px 18px;min-width:0}
+.kyc-illustration{width:min(160px,70%);height:auto;margin:8px auto 16px}
+.workspace .kyc-steps ol{width:100%;gap:16px;margin:0 0 24px}
+.workspace .kyc-steps li{display:flex;flex-direction:column;gap:5px;font-size:14px;color:#65737d}
+.workspace .kyc-steps li:before{display:none}
+.kyc-step-dot{width:23px;height:23px;display:grid;place-items:center;border:1px solid #a6b9c9;border-radius:50%;font-size:12px}
+.workspace .kyc-steps li[aria-current=step]{color:#096dad;font-weight:650}
+.kyc-steps li[aria-current=step] .kyc-step-dot{background:#168bd0;color:white;border-color:#168bd0}
+.kyc-steps li[data-done=true] .kyc-step-dot{background:#171b1c;color:white;border-color:#171b1c}
+.workspace .kyc-steps p{font-size:12px;line-height:1.5;margin:12px auto;color:#475866;max-width:28ch}
+.workspace .kyc-fields{background:#fff;border:1px solid #e2e5e8;border-radius:18px;padding:clamp(18px,4vw,50px);min-width:0;box-shadow:0 0 0 5px #f4f5f6}
+.workspace .kyc-fields>h2{font-size:clamp(19px,2vw,25px);color:#171b1c}
+.native-kyc{color:#17202a}
+.native-kyc .kyc-sandbox-note{background:#edf6fd;border:1px solid #cfe5f6;border-radius:10px;padding:10px;font-size:12px;color:#38556d}
+.native-kyc .kyc-form-heading h3{font-size:20px;font-weight:600;margin:0}
+.native-kyc .kyc-form-heading p{font-size:13px;margin:4px 0 8px}
+.kyc-region-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kyc-region{position:relative;border:1px solid #dce3ea;border-radius:10px;padding:11px;display:flex;flex-direction:column;gap:4px;text-align:left;min-width:0}
+.kyc-region strong{font-size:13px}.kyc-region small{font-size:11px!important;letter-spacing:0!important;font-weight:400!important;color:#536475!important}
+.kyc-region[data-selected=true]{border-color:#17202a}.kyc-region>span{position:absolute;top:10px;right:10px;color:#168bd0}
+.kyc-region[aria-disabled=true]{background:#f6f7f8;color:#66727e}
+.workspace .native-kyc .kyc-methods{margin:0;gap:8px}
+.native-kyc .kyc-methods legend{font-size:12px;font-weight:600;margin-bottom:6px}
+.workspace .native-kyc .kyc-methods label{margin:0;padding:9px 13px;border:1px solid #dce3ea;border-radius:9px;cursor:pointer}
+.native-kyc .kyc-methods label:has(input:checked){border-color:#168bd0;background:#edf6fd;color:#096dad}
+.workspace .native-kyc .kyc-number-field{display:flex;flex-direction:column;align-items:stretch;font-size:13px;gap:6px}
+.native-kyc .kyc-number-field input{width:100%;box-sizing:border-box;min-width:0;border:1px solid #d8e0e7;border-radius:9px;background:white;color:#17202a;padding:12px}
+.workspace .native-kyc .kyc-consent{display:grid;grid-template-columns:18px minmax(0,1fr);align-items:start;font-size:12px;line-height:1.5}
+.native-kyc .kyc-consent input{width:18px;height:18px;margin:0;accent-color:#168bd0}
+.workspace .native-kyc .button{background:#2fa6ea;color:#fff;border-radius:9px;padding:12px 18px}
+.native-kyc .kyc-continue{width:100%;margin:8px 0 0;min-height:44px}
+.native-kyc .button:disabled{opacity:.55;cursor:not-allowed}
+.workspace .native-kyc .native-camera{margin:18px auto;width:100%;max-width:500px;aspect-ratio:16/9;border-radius:16px}
+.native-camera:after{inset:8% 28%;border-color:#60d394}
+.workspace .kyc-fields [role=status],.workspace .kyc-fields [role=alert]{width:100%;max-width:none;box-sizing:border-box;margin:12px 0;padding:10px;border-radius:9px;color:#65430b;background:#fff4db;font-size:13px}
+.workspace .dash-dialog:has(.kyc-flow){width:min(1200px,96vw);padding:16px}
+.workspace .dash-dialog .kyc-flow{display:grid}
+.workspace .dash-dialog .kyc-steps{display:flex}
+@media(max-width:760px){
+ .workspace .kyc-flow,.workspace .dash-dialog .kyc-flow{grid-template-columns:minmax(0,1fr);padding:10px}
+ .workspace .kyc-steps{padding:12px}
+ .kyc-illustration,.workspace .kyc-steps p{display:none}
+ .workspace .kyc-steps ol{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0}
+ .workspace .kyc-steps li{font-size:11px;text-align:center}
+ .workspace .kyc-fields{padding:16px}
+ .workspace .dash-dialog:has(.kyc-flow){padding:10px}
+}
+@media(max-width:360px){.kyc-region-options{grid-template-columns:1fr}}
+
+/* Explicit colors on the form, independent of the application shell. */
+.kyc-fields{color:#172637;background-color:#fff}
+.kyc-fields p,.native-kyc .kyc-form-heading p{color:#475569}
+.kyc-fields small,.native-kyc .kyc-methods legend,.native-kyc .kyc-consent{color:#475569}
+.workspace .native-kyc .button{background:#086ca8;color:#fff}
+.workspace .native-kyc .button:hover:not(:disabled){background:#075a90}
+.workspace .kyc-fields [role=alert]{color:#922c14;background:#fff4db}
+.kyc-fields .kyc-number-field input::placeholder{color:#64748b}

@@ -1,0 +1,31 @@
+{
+  "name": "paysplit",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "node --import ./scripts/source-ts-resolution.mjs --test tests/*.test.mjs",
+    "preview": "vite preview",
+    "sandbox:preflight": "node --import ./scripts/source-ts-resolution.mjs scripts/wallet-sandbox-preflight.mjs",
+    "sandbox:config-check": "node scripts/check-sandbox-release.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.90.0",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pdfmake": "^0.3.6",
+    "nodemailer": "^10.6.6",
+    "pdfmake": "^0.3.16",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.1"
+  }
+}

@@ -1,0 +1,66 @@
+* { box-sizing: border-box }
+body { background: radial-gradient(ellipse at 22% 78%,#133952,transparent 56%),#080b0e; color:white; font: 16px/1.5 system-ui,sans-serif; min-height:100vh }
+header, main, #guide { width:min(1160px,90%); margin:auto }
+header,.heading,.total,.logo { display:flex; align-items:center; justify-content:space-between; gap:12px }
+header { padding:28px 0; font-size:14px; gap:28px }
+.logo { margin-right:auto; font-size:21px; font-weight:650; letter-spacing:-1px }
+i { width:25px; height:25px; background:linear-gradient(135deg,#37aafa 46%,transparent 47% 53%,#37aafa 54%); border-radius:8px }
+a { color:inherit; text-decoration:none }
+.button { display:inline-block; background:#41afff; padding:12px 20px; border-radius:9px; font-weight:650; color:#041a29 }
+.button:hover { background:#82ccff }
+main { display:grid; grid-template-columns:1fr 1fr; align-items:center; gap:6%; padding:7vh 0 10vh }
+small,em { color:#58baff; font-style:normal }
+small { letter-spacing:.18em; font-weight:bold }
+h1 { font-size:clamp(52px,6vw,86px); line-height:1.01; letter-spacing:-.065em; font-weight:550; margin:22px 0 }
+p { color:#c8d6e4; max-width:44ch; font-size:18px; margin:0 0 32px }
+#planner { background:white; color:#122139; padding:clamp(18px,3vw,36px); border-radius:22px; box-shadow:0 32px 100px #0006; font-size:14px; min-width:0 }
+h2 { letter-spacing:-.04em; margin:0; font-size:23px }
+button { background:none; color:#0464ab; border:none; cursor:pointer; padding:10px 0 }
+input { font:inherit; font-variant-numeric:tabular-nums; width:100%; padding:9px; border:1px solid #ccd6e0; border-radius:7px; text-align:right; color:inherit }
+.salary { display:block; background:#edf7ff; padding:14px; margin-top:16px; border-radius:12px }
+.salary input { background:transparent; font-size:29px; font-weight:bold; text-align:left; padding:0; border:0 }
+.bar { background:#e7edf4; height:12px; display:flex; gap:2px; border-radius:12px; overflow:hidden; margin:24px 0 14px }
+.row { display:grid; grid-template-columns:1.6fr 1fr 1.15fr; gap:8px; align-items:center; border-bottom:1px solid #edf0f4; padding:10px 0 }
+b { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:7px }
+output,strong { text-align:right; overflow-wrap:anywhere; min-width:0; font-weight:600 }
+.total { margin:20px 0; font-weight:600 }
+strong { font-size:21px }
+footer { color:#59687a; font-size:12px }
+#planner p { color:#993909; font-size:14px; margin:12px 0 }
+#guide { border-top:1px solid #ffffff30; padding:36px 0 }
+#guide p { max-width:76ch; margin-top:12px; font-size:16px }
+@media(max-width:900px){
+  main { grid-template-columns:1fr; gap:36px; padding:36px 0 }
+  header a:nth-child(2) { display:none }
+  #planner { font-size:13px }
+  input { font-size:16px }
+  .row { grid-template-columns:1.25fr 1fr 1fr }
+  .heading h2 { font-size:19px }
+}
+
+:root { --ink:#122139; --line:#ccd6e0; --accent:#41afff }
+h1 { font-size:clamp(42px,5vw,72px) }
+button,select { font:inherit }
+.login { color:white }
+button:disabled { opacity:.65; cursor:wait }
+:focus-visible { outline:3px solid #168aed; outline-offset:3px }
+dialog { color:var(--ink); width:min(420px,92vw); padding:32px; border:none; border-radius:18px; text-align:center; font-size:14px }
+dialog::backdrop { background:#05090dc9; backdrop-filter:blur(6px) }
+dialog i { display:block; margin:0 auto 12px; background:linear-gradient(135deg,#05090d 46%,transparent 47% 53%,#05090d 54%) }
+dialog .close { position:absolute; right:12px; top:4px; font-size:24px; padding:5px 10px; color:#475569 }
+dialog p { color:#475569; font-size:14px; overflow-wrap:anywhere; margin:12px auto }
+dialog [role=alert] { color:#9a3412 }
+dialog fieldset { display:grid; border:0; padding:0; margin:14px 0 0; min-width:0 }
+dialog label { display:block; text-align:left; margin-bottom:14px; overflow-wrap:anywhere }
+dialog input,dialog select { width:100%; background:white; border:1px solid var(--line); border-radius:8px; padding:11px; text-align:left; margin-top:5px; font-size:16px }
+dialog input[name=token] { text-align:center; letter-spacing:.5em; font-size:22px }
+.names { display:flex; gap:10px }
+.names label { min-width:0 }
+dialog .button { margin:8px 0 }
+@media(max-width:600px){
+ header { gap:12px; font-size:13px }
+ header .button { padding:10px }
+ header .logo { font-size:17px; gap:6px }
+ dialog { padding:26px 18px }
+ .names { display:block }
+}

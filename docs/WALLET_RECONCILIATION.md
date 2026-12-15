@@ -1,0 +1,11 @@
+# Wallet reconciliation contract (issue #31)
+
+Read-only candidate; no route or financial mutation. Provider available plus inTransit must match booked customer salary and savings liabilities at a reconciled observation point. InTransit includes actual provider-confirmed pending withdrawals and their fees; local unsubmitted reservations do not debit the provider. Retain local full fee reservations until terminal settlement. Compare available and inTransit separately even if their sum matches. Unknown credit net, uncertain POSTs, unsettled terminal receipts, fee overruns, unknown provider movements and changed snapshots all produce holds. Matching snapshots are diagnostics, not authority to dispatch or to infer an individual payment.
+
+## Statement evidence blocker
+
+The supplied HePaid wallet GET documentation specifies available and inTransit. Webhook docs mention TopUp, MoveIn and MoveOut statement entries, but the supplied excerpts do not specify the statement endpoint, pagination or complete movement schema. The official documentation site was inaccessible during this implementation. Do not guess the route, assume unknown movement types, manufacture transaction IDs or use a balance delta as a payment receipt.
+
+Required before implementing recovery: official wallet statement request and response contract, sample actual sandbox response for the already confirmed direct wallet credit (reference and transaction identifiers, amount, direction, fee and timestamps; redact secrets and personal information), pagination semantics, supported movement types and how withdrawals/reversals appear. Actual idempotent replay, transfer fee schedule and wallet withdrawal proof remain separate acceptance gates. Reconcile only server-authenticated, wallet-bound evidence; verify statement completeness and snapshot freshness. Never set statementCoverageVerified from client input or solely from matching totals.
+
+Future integration: build the authoritative local snapshot from one consistent DB read, bind both provider reads to the same wallet and test mode, include every posted and unsettled movement, verify statement completeness and prevent changes between reconciliation and a separate authorized dispatch claim. This pure diagnostic cannot authorize a transfer. No deployed routes, migrations or accounts changed.

@@ -1,0 +1,23 @@
+# PaySplit tool choices
+
+## Application
+
+| Decision | Why it fits | Trade-off |
+| --- | --- | --- |
+| React and TypeScript | Shared types describe forms, split rules and statement records. Components keep the public calculator, customer dashboard and admin console separate. | Types do not validate incoming data. Server handlers and database constraints still validate untrusted inputs. |
+| Vite and CSS | The project needs a responsive web client with an interactive dashboard. The build generates static assets and the design can be adjusted directly against the supplied exports. | Vite alone cannot execute the hosted API handlers. |
+| Node 24 and Vercel Functions | One repository serves the client and same-origin TypeScript handlers. Secrets for privileged requests stay on the server. | Functions can end before external work finishes. Persisted reservations and reconciliation are essential. |
+| Supabase Auth and PostgreSQL | Auth handles customer sessions and email codes. PostgreSQL provides transactional postings, unique constraints and row policies. The admin console additionally checks active sessions and membership. | Provider settings and email templates must be configured outside Git. |
+| SQL migrations | Transactions, row policies, restricted grants and posting functions are explicit and testable. | PostgreSQL-specific features increase migration effort if the database platform changes. |
+| Integer kobo and basis points | Fixed amounts and percentages follow one rounding policy. Large aggregate values are converted to BigInt from decimal strings. | Sub-kobo amounts round down, leaving the difference in salary. |
+
+## Integrations
+
+- **Dojah EasyOnboard** hosts the Nigeria identity and liveness flow. PaySplit checks the result by server-stored reference before requesting an account. A published sandbox widget and verification of its response fields are required.
+- **HePaid** provides the intended test account, name lookup, inbound credit and payout APIs. A signed credit is the funding signal. An outgoing admin transfer has a separate reference and cannot prove a deposit arrived. The sandbox gateway's ability to route transfers back to dedicated accounts remains unverified.
+- **Nodemailer** uses an SMTP sender over TLS. Notification rows keep delivery independent from payment status. Interrupted or failed email deliveries need review.
+- **pdfmake** builds receipts and paginated account statements in the browser, avoiding a separate document service. Fonts and rendering code load on the first PDF request. CSV uses quoted cells and protects spreadsheet formula prefixes.
+
+## Delivery
+
+Node’s test runner exercises pure calculation and provider validation logic. Supabase rollback scripts test permissions and database invariants. Chrome with Playwright was used for local fixture-based journeys and hosted public-route checks. GitHub Actions runs the clean install, tests and build. Its environment check reports missing settings without transferring values to Vercel. Vercel hosts the sandbox and schedules daily reconciliation. Free-plan limits and service eligibility must be revisited before expanding beyond this assessment.
