@@ -1,3 +1,4 @@
+import {adminFinancialInspection} from './admin-financial-inspection.js'
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {walletAdminOperation,type SubmitFunding} from './wallet-admin.js'
 type AdminDependencies={
@@ -53,6 +54,19 @@ export function createAdminHandler(deps:AdminDependencies) { return {
       if (result.error) return reply(400)
       if (result.data?.denied) return reply(403)
       if (result.data?.blocked) return reply(409)
+      if(operation==='customer'){
+        if(!target||result.data?.profile?.id!==target)return reply(409)
+        const financial=await adminFinancialInspection(db,target,deps.env())
+        // A second authorized customer read after the financial projections
+        // prevents returning records after membership/session revocation.
+        if(financial.mode!=='legacy'){
+          const check=await db.rpc('admin_console',{actor_id:user.id,session_key:session,operation:'customer',target,payload:{}})
+          if(check.error)return reply(503)
+          if(check.data?.denied)return reply(403)
+          if(check.data?.profile?.id!==target||check.data.revision!==result.data.revision)return reply(409)
+        }
+        return reply(200,{...result.data,financial})
+      }
       if (!payment) return reply(200,result.data)
       if (operation==='reconcile' && !result.data.ok) return reply(404)
       const id=operation==='submit' ? result.data.id : target
