@@ -1,3 +1,4 @@
+import {AdminSimulationTransactions} from './AdminSimulationTransactions'
 import {AdminFinancialTable,FinancialState} from './AdminFinancialTable'
 import {AdminCustomerDirectory,AdminCustomerIdentity} from './AdminCustomerDirectory'
 import {AdminWalletOverview} from './AdminWalletOverview'
@@ -6,7 +7,7 @@ import React, { useEffect, useState, useRef } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { client } from './client'
 import { hundredths,money } from '../shared/plan.ts'
-import { eligibleReason,lagosDay,summarize,type Customer,type Credit } from '../shared/admin.ts'
+import { eligibleReason,lagosDay,summarize,expectedSalary,type Customer,type Credit } from '../shared/admin.ts'
 import { phoneNG } from '../shared/account.ts'
 import './admin.css'
 import { WalletAdminPanel } from './WalletAdminPanel'
@@ -16,6 +17,7 @@ type Details = { simulation_enabled?:boolean,financial:FinancialInspection,profi
   id:string,name:string,category:string,kind:string,bank:string,suffix:string,balance:string,target:number
 }[] }
 type Overview = {
+  simulation_enabled?:boolean,
   admin:{first_name:string,last_name:string,phone:string},customers:Customer[],credits:Credit[],
   runs:{id:string,actor:string,customer:string,state:string,amount:number,created_at:string}[]
 }
@@ -137,7 +139,7 @@ export function Admin({user,reset}:{user:User,reset:()=>void}) {
     <select aria-label="Status" value={status} onChange={e=>{setStatus(e.target.value);setDirectoryPage(1)}}>
       <option value="">All statuses</option>{values.map(v=><option key={v}>{v}</option>)}</select>
   </div>
-  const transactions=<section className="panel"><h2>{page==='Overview'?'Recent legacy salary receipts':'Legacy salary transactions'}</h2>
+  const transactions=data.simulation_enabled&&!customer?<AdminSimulationTransactions request={adminRequest} name={name} inspect={inspect} compact={page==='Overview'}/>:<section className="panel"><h2>{page==='Overview'?'Recent legacy salary receipts':'Legacy salary transactions'}</h2>
     {page!=='Overview' && <div className="tools">{filter(['successful','partial','pending','failed','available','additional'])}
       <input type="date" aria-label="Payment date in Lagos" value={day} onChange={e=>setDay(e.target.value)}/></div>}
     {!records.length && <p>No matching salary receipts.</p>}
@@ -178,12 +180,12 @@ export function Admin({user,reset}:{user:User,reset:()=>void}) {
       {(busy||message) && <p role="status">{busy?'Working…':message}</p>}
       {!detail && ['Overview','Manage users'].includes(page) && <Stats items={[
         ['Total users',customers.length],['Verified users',count],['Not verified',customers.length-count],
-        ['Legacy confirmed salary',money(credits.reduce((sum,c)=>sum+BigInt(c.amount),0n))]
+        ...(data.simulation_enabled?[]:[['Legacy confirmed salary',money(credits.reduce((sum,c)=>sum+BigInt(c.amount),0n))] as [string,React.ReactNode]])
       ]}/>}
       {(page==='Overview'||page==='Pay-ins')&&!detail&&<AdminWalletOverview request={adminRequest} inspect={inspect} showFunding={page==='Pay-ins'}/>}
       {page==='Overview' && <div className="adminGrid">{directory}{transactions}</div>}
       {page==='Transactions' && transactions}
-      {page==='Pay-ins' && requests}
+      {page==='Pay-ins' && !data.simulation_enabled && requests}
       {page==='Audit' && <section className="panel"><h2>Latest 100 admin events</h2>
         {audit.map(a=><p key={a.id}>{a.logged_at} · {a.action}<br/>Actor {a.actor}{a.subject && ' · Subject '+a.subject}</p>)}</section>}
       {page==='Manage users' && !detail && directory}
@@ -192,7 +194,7 @@ export function Admin({user,reset}:{user:User,reset:()=>void}) {
         <button disabled={busy} onClick={()=>visit('Manage users')}>← All users</button>
         <Stats items={[[ 'Wallets',detail.destinations.filter(d=>d.kind==='wallet').length],
           ['Beneficiaries',detail.destinations.filter(d=>d.kind==='beneficiary').length],
-          ['Active rules',rules.length],['Expected payday',customer.payday??'Not set']]}/>
+          ['Active rules',rules.length],['Expected salary (₦)',expectedSalary(customer)],['Expected payday',customer.payday??'Not set']]}/>
         <section className="panel">
           <p>{customer.email} · {customer.state} · Accounting: {financial?.mode??'unavailable'}</p>{legacy&&<p>{customer.bank} {mask(customer.suffix)}</p>}{financial?.mode==='frozen'&&<p role="status">Financial records held during account migration.</p>}
           {legacy&&(eligibleReason(customer) || (pending(customer.id)?'Request pending': !pay &&

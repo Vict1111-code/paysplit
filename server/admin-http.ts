@@ -50,6 +50,15 @@ export function createAdminHandler(deps:AdminDependencies) { return {
         const result=await simulationAdmin(db,user.id,session,target,operation,payload,env)
         return reply(result.status,result.body)
       }
+      if(operation==='simulation_transactions'){
+        if(target!==null||Object.keys(payload).length)return reply(400)
+        if(!simulationEnabled(env))return reply(200,{state:'disabled'})
+        const r=await db.rpc('simulation_admin_transactions',{actor_id:user.id,session_key:session})
+        if(r.error)return reply(503)
+        if(r.data?.state==='denied')return reply(403)
+        if(r.data?.state!=='available'||r.data.simulation!==true)return reply(503)
+        return reply(200,r.data)
+      }
       if(!sandboxAdminAllowed(operation,env))return reply(503,{code:'SANDBOX_FINANCIAL_HELD'})
       if(operation==='wallet_overview'){
         if(target!==null||Object.keys(payload).length)return reply(400)
@@ -97,6 +106,7 @@ export function createAdminHandler(deps:AdminDependencies) { return {
         }
         return reply(200,{...result.data,financial,...(financial.mode==='wallet'&&simulationEnabled(env)?{simulation_enabled:true}:{})})
       }
+      if(operation==='overview'&&simulationEnabled(env))return reply(200,{...result.data,simulation_enabled:true})
       if (!payment) return reply(200,result.data)
       if (operation==='reconcile' && !result.data.ok) return reply(404)
       const id=operation==='submit' ? result.data.id : target

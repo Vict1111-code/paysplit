@@ -14,6 +14,9 @@ with sync_playwright() as p:
     page.goto(BASE+"/tests/browser/admin-directory.html")
     expect(page.get_by_role("heading",name="Fixture Person")).to_be_visible()
     expect(page.get_by_text("•••• 0091",exact=True)).to_be_visible()
+    expect(page.locator('td[data-label="Expected salary (₦)"]').first).to_have_text("₦250,000.00")
+    expect(page.locator('td[data-label="Expected salary (₦)"]').nth(1)).to_have_text("Not set")
+    expect(page.locator(".admin-customer-identity").get_by_text("₦250,000.00",exact=True)).to_be_visible()
     expect(page.get_by_role("button",name="Salary pay-in")).to_have_count(1)
     expect(page.get_by_text("Verification required",exact=True)).to_be_visible()
     for width in [320,390,768,1440]:

@@ -59,10 +59,13 @@ begin
  if public.simulation_admin_overview(u,su)->>'state'<>'denied' then raise exception 'Unauthorized overview'; end if;
  p:=public.simulation_admin_overview(a,sa);
  if p->>'simulation'<>'true' or p->>'net_received'<>'50000000' or p->>'spendable'<>'35000000' or p->>'savings'<>'10000000' or p->>'receipts'<>'2' then raise exception 'Overview mismatch: %',p; end if;
+ if public.simulation_admin_transactions(u,su)->>'state'<>'denied' then raise exception 'Unauthorized global transactions'; end if;
+ p:=public.simulation_admin_transactions(a,sa);
+ if p->>'simulation'<>'true' or jsonb_array_length(p->'rows')<>5 or p->>'truncated'<>'false' or (select count(*) from jsonb_array_elements(p->'rows') x where x->>'kind'='salary')<>2 then raise exception 'Global transaction mismatch: %',p; end if;
 end $$;
 reset role;
 do $$ begin
- if has_function_privilege('authenticated','public.simulation_admin_overview(uuid,uuid)','EXECUTE') or has_function_privilege('anon','public.simulation_admin_overview(uuid,uuid)','EXECUTE') or has_table_privilege('authenticated','public.simulation_credits','SELECT') or has_table_privilege('service_role','public.simulation_credits','INSERT') or has_function_privilege('authenticated','public.simulation_admin(uuid,uuid,uuid,text,uuid,bigint)','EXECUTE') or has_function_privilege('anon','public.simulation_due_batch()','EXECUTE') then raise exception 'Simulation privilege bypass'; end if;
+ if has_function_privilege('authenticated','public.simulation_admin_transactions(uuid,uuid)','EXECUTE') or has_function_privilege('anon','public.simulation_admin_transactions(uuid,uuid)','EXECUTE') or has_function_privilege('authenticated','public.simulation_admin_overview(uuid,uuid)','EXECUTE') or has_function_privilege('anon','public.simulation_admin_overview(uuid,uuid)','EXECUTE') or has_table_privilege('authenticated','public.simulation_credits','SELECT') or has_table_privilege('service_role','public.simulation_credits','INSERT') or has_function_privilege('authenticated','public.simulation_admin(uuid,uuid,uuid,text,uuid,bigint)','EXECUTE') or has_function_privilege('anon','public.simulation_due_batch()','EXECUTE') then raise exception 'Simulation privilege bypass'; end if;
  if exists(select from public.journal where user_id in ('e5100000-0000-4000-8000-000000000002','e5100000-0000-4000-8000-000000000003')) or exists(select from public.wallet_candidate_journal where user_id in ('e5100000-0000-4000-8000-000000000002','e5100000-0000-4000-8000-000000000003')) then raise exception 'Real ledger contamination'; end if;
 end $$;
 rollback;
