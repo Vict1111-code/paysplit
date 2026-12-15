@@ -44,7 +44,7 @@ export function createAdminHandler(deps:AdminDependencies) { return {
       if(!record(input))return reply(400)
       const {operation,target=null,payload={}}=input
       if(typeof operation!=='string'||(target!==null&&!uuid(target))||!record(payload))return reply(400)
-      if(!sandboxAdminAllowed(operation,deps.env()))return reply(503,{code:'SANDBOX_FINANCIAL_HELD'})
+      if(!sandboxAdminAllowed(operation,env))return reply(503,{code:'SANDBOX_FINANCIAL_HELD'})
       if(operation==='wallet_overview'){
         if(target!==null||Object.keys(payload).length)return reply(400)
         if(deps.env().PAYSPLIT_ACCOUNTING_FENCE!=='true')return reply(200,{state:'disabled'})
@@ -54,7 +54,7 @@ export function createAdminHandler(deps:AdminDependencies) { return {
         return reply(200,parseWalletOverview(r.data))
       }
       if (operation==='wallet_review'||operation==='wallet_prepare'||operation==='wallet_cancel'||operation==='wallet_submit') {
-        const result=await walletAdminOperation(db,user.id,session,operation,target,payload,deps.env(),deps.submitFunding)
+        const result=await walletAdminOperation(db,user.id,session,operation,target,payload,env,deps.submitFunding)
         return reply(result.status,result.body)
       }
       if (!['overview','customer','settings','password_change','submit','reconcile','audit'].includes(operation))

@@ -44,3 +44,15 @@ test('all Vercel-hosted assessment builds hold financial execution even without 
   assert.equal(sandboxAdminAllowed('submit',env),false)
  }
 })
+
+test('isolated production preparation exception never releases financial execution',()=>{
+ const ref='abcdefghijklmnopqrst',shared='bcdefghijklmnopqrstu'
+ const env={VERCEL_ENV:'production',PAYSPLIT_PUBLIC_SANDBOX_ASSESSMENT:'true',PAYSPLIT_SANDBOX_STAGE:'onboarding',PAYSPLIT_ASSESSMENT_FUNDING_PREPARATION:'true',PAYSPLIT_EXPECTED_SANDBOX_PROJECT_REF:ref,PAYSPLIT_SHARED_PROJECT_REF:shared,VITE_SUPABASE_URL:'https://'+ref+'.supabase.co',PAYSPLIT_ACCOUNTING_FENCE:'true',PAYSPLIT_WALLET_ONBOARDING:'true',PAYSPLIT_CUSTOM_KYC:'true',HEPAID_SECRET_KEY:'hp_test_sk_fixture'}
+ for(const operation of ['wallet_review','wallet_prepare','wallet_cancel'])assert.equal(sandboxAdminAllowed(operation,env),true)
+ for(const operation of ['wallet_submit','submit','reconcile','unknown'])assert.equal(sandboxAdminAllowed(operation,env),false)
+ assert.equal(sandboxPaymentAllowed('manual',env),false)
+ assert.throws(()=>requireSandboxFinancialExecution(env))
+ for(const patch of [{PAYSPLIT_ASSESSMENT_FUNDING_PREPARATION:'false'},{VERCEL_ENV:'preview'},{PAYSPLIT_PUBLIC_SANDBOX_ASSESSMENT:'false'},{VITE_SUPABASE_URL:'https://'+shared+'.supabase.co'},{PAYSPLIT_WALLET_SUBMISSION:'true'},{PAYSPLIT_WALLET_ADMIN:'true'},{PAYSPLIT_WALLET_FUNDING:'true'},{HEPAID_SECRET_KEY:'hp_live_sk_fixture'},{PAYSPLIT_SANDBOX_STAGE:'baseline'}]){
+  for(const operation of ['wallet_review','wallet_prepare','wallet_cancel','wallet_submit'])assert.equal(sandboxAdminAllowed(operation,{...env,...patch}),false)
+ }
+})
