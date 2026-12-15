@@ -1,14 +1,14 @@
 # PaySplit
 
-[Open the sandbox](https://paysplit-weld.vercel.app) · [Release review](docs/RELEASE_REVIEW.md) · [Tool choices](docs/TOOL_CHOICES.md)
+[Open the assessment](https://paysplit-weld.vercel.app) · [Admin console](https://paysplit-weld.vercel.app/admin) · [Current status](docs/PROJECT_STATUS.md) · [Architecture decisions](docs/ARCHITECTURE_DECISIONS.md) · [Production readiness](docs/PRODUCTION_READINESS.md) · [Demo script](docs/DEMO_SCRIPT.md)
 
-PaySplit helps people plan how much of each salary goes to savings and beneficiaries, and how much stays available. Try the browser-based salary planner without signing in. It uses sample amounts and moves no money. The sandbox can check HePaid directly without a webhook signing secret. After verification and account provisioning, choose **Check deposits** under Recent activity. Scheduled checks run daily at 06:00 UTC (07:00 Lagos).
+PaySplit helps people plan how much of each salary goes to savings and beneficiaries, and how much stays available. Try the browser-based salary planner without signing in. It uses sample amounts and moves no money. The hosted assessment holds all actual financial execution. The separately labeled simulation mode demonstrates salary funding, immediate and scheduled splits, savings, external beneficiary simulations, history and statements. It uses no actual money. The existing HePaid adapters remain available for reviewed future provider acceptance.
 
 [Product requirements](docs/PRD.md) · [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md) · [Preview code](https://github.com/Vict1111-code/paysplit/tree/feature/salary-preview)
 
 ## Administration
 
-Open `/admin` on a server-enabled deployment. Follow the [admin guide](docs/ADMIN.md) to authorize a test operator, inspect split results and review sandbox pay-ins. Only confirmed HePaid credits trigger automatic splits.
+Open `/admin` on a server-enabled deployment. Follow the [admin guide](docs/ADMIN.md) to authorize a test operator, inspect split results and review sandbox pay-ins. The provider-backed workflow requires verified credits. The separate [assessment simulation](docs/SIMULATION.md) supports admin test deposits and customer-reviewed immediate or daily scheduled splits. No real bank account is credited.
 
 ## Try the preview
 
@@ -47,7 +47,7 @@ Try ₦120,000. The first two rules allocate ₦12,000 and ₦100,000. Both rema
 
 The preview uses React, TypeScript and Vite. The form lives in `src/main.tsx`, styles in `src/style.css`, calculation logic in `shared/allocate.ts` and tests in `tests/allocate.test.mjs`. Amounts use integer kobo. Rates use basis points, where 100 basis points equals 1%.
 
-The planner accepts priorities 1–10, sorts equal priorities by creation time and uses the ID for identical timestamps. Account screens use Supabase Auth when configured. Owner isolation passed transactional SQL tests. End-to-end email delivery and session flows still need verification. Live KYC and collection accounts, transfer execution, and live admin pay-in verification remain open. See the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) for verification steps and release criteria.
+The planner accepts priorities 1–10, sorts equal priorities by creation time and uses the ID for identical timestamps. Account screens use Supabase Auth when configured. Owner isolation passed transactional SQL tests. The operator reported successful hosted authentication acceptance; the current evidence and remaining checks are in [project status](docs/PROJECT_STATUS.md). Live KYC and collection accounts, transfer execution, and live admin pay-in verification remain open. See the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) for verification steps and release criteria.
 
 ## Enable account screens
 
@@ -88,7 +88,7 @@ Run [the access checks](supabase/tests/profile_access.sql) as a single transacti
 
 The [salary execution migration](supabase/migrations/20261213134546_salary_execution.sql) follows the financial migration. It is already applied on PaySplit. Run the [payment checks](supabase/tests/payments.sql) in a disposable sandbox. Use the [deployment checklist](docs/SANDBOX.md) for environment settings and provider tests.
 
-The first successful full NGN credit to an active dedicated sandbox account in each Lagos calendar month triggers the active rules. Additional deposits remain in the salary balance. A credit received with no active rules can be reviewed and confirmed using **Run Now** after activation. Rule changes invalidate the previous review. The payday estimate cannot trigger a transfer.
+For the historical provider-backed design (currently held), the first successful full NGN credit to an active dedicated sandbox account in each Lagos calendar month triggers the active rules. Additional deposits remain in the salary balance. A credit received with no active rules can be reviewed and confirmed using **Run Now** after activation. Rule changes invalidate the previous review. The payday estimate cannot trigger a real transfer. Simulation-only execution uses the saved date and daily cron.
 
 Open **Transactions** to search posted entries, select inclusive Lagos dates, filter movement types and download PDF receipts or PDF and CSV statements. Opening and closing balances include all posted salary movements. Use **My profile** to opt out of split-summary email. Apply the [preferences migration](supabase/migrations/20261213143153_split_email_preferences.sql) after the admin migration on fresh databases.
 

@@ -13,8 +13,8 @@
 
 ## Integrations
 
-- **Dojah EasyOnboard** hosts the Nigeria identity and liveness flow. PaySplit checks the result by server-stored reference before requesting an account. A published sandbox widget and verification of its response fields are required.
-- **HePaid** provides the intended test account, name lookup, inbound credit and payout APIs. A signed credit is the funding signal. An outgoing admin transfer has a separate reference and cannot prove a deposit arrived. The sandbox gateway's ability to route transfers back to dedicated accounts remains unverified.
+- **Dojah** is the selected identity provider. The current native PaySplit camera and BVN/NIN workflow calls Dojah sandbox validation with strict evidence checks; historical hosted-widget paths remain held in assessment hosting. See [architecture decisions](ARCHITECTURE_DECISIONS.md).
+- **HePaid** provides the intended test account, name lookup, inbound credit and payout APIs. A verified provider credit is the intended funding signal. Actual hosted execution is held; the separate simulation ledger provides test-only credits and allocations. An outgoing admin transfer has a separate reference and cannot prove a deposit arrived. The sandbox gateway's ability to route transfers back to dedicated accounts remains unverified.
 - **Nodemailer** uses an SMTP sender over TLS. Notification rows keep delivery independent from payment status. Interrupted or failed email deliveries need review.
 - **pdfmake** builds receipts and paginated account statements in the browser, avoiding a separate document service. Fonts and rendering code load on the first PDF request. CSV uses quoted cells and protects spreadsheet formula prefixes.
 
