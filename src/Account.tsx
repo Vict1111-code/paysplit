@@ -1,3 +1,4 @@
+import {ProfileSettingsLayout,ProfileDetailsFields,type ProfileIdentity} from './ProfileSettingsLayout'
 import {CustomerNotices} from './CustomerNotices'
 import {settingsInput} from '../shared/customer-settings.ts'
 import './customer-settings.css'
@@ -62,6 +63,7 @@ function AccountDialog({ step, user, change }: {
   const code = step === 'verify' || step === 'recovery'
   const newPassword = step === 'signup' || step === 'reset'
   const uid = user?.id
+  const identity:ProfileIdentity={id:uid??'',first:typeof user?.user_metadata?.first_name==='string'?user.user_metadata.first_name:'',last:typeof user?.user_metadata?.last_name==='string'?user.user_metadata.last_name:'',email:user?.email??'',createdAt:user?.created_at??'',verifiedEmail:!!user?.email_confirmed_at}
 
   useEffect(() => {
     const dialog = ref.current!
@@ -170,13 +172,13 @@ function AccountDialog({ step, user, change }: {
     }
   }
 
-  return <dialog ref={ref} aria-labelledby="account-title" onCancel={event => {
+  return <dialog ref={ref} className={step==='profile'?'account-settings-dialog':undefined} aria-labelledby="account-title" onCancel={event => {
     event.preventDefault()
     if (!busy) change(null)
   }}>
     <button className="close" aria-label="Close" disabled={busy} onClick={() => change(null)}>×</button>
-    {step==='welcome' ? <span className="successMark" aria-hidden="true">✓</span> : <i aria-hidden="true"/>}
-    <h2 id="account-title">{titles[step]}</h2>
+    {step==='welcome' ? <span className="successMark" aria-hidden="true">✓</span> : step!=='profile'&&<i aria-hidden="true"/>}
+    <h2 id="account-title">{step==='profile'?'Profile & Settings':titles[step]}</h2>{step==='profile'&&<p className="profile-breadcrumb">Dashboard / Profile &amp; Settings</p>}
     {!client ? <p>Account access is awaiting Supabase configuration. You can still try the salary planner.</p> :
     step==='welcome' ? <>
       <p>Your email is verified. Continue with your profile or explore your dashboard first.</p>
@@ -208,16 +210,12 @@ function AccountDialog({ step, user, change }: {
         {code && <label>Enter the verification code sent to {email}
           <input name="token" inputMode="numeric" pattern="[0-9]{6,10}" maxLength={10} required autoComplete="one-time-code"/>
         </label>}
-        {step === 'profile' && <>
+        {step === 'profile' && <ProfileSettingsLayout identity={identity} onClose={()=>change(null)}>
           <div className="settings-tabs" aria-label="Account settings">{([['details','Profile & salary'],['notices','Notifications'],['security','Security']] as const).map(([id,label])=><button type="button" key={id} aria-pressed={tab===id} onClick={()=>setTab(id)}>{label}</button>)}</div>
-          {tab==='details'&&<><p>{user?.email}</p><p>{user?.user_metadata?.first_name} {user?.user_metadata?.last_name}</p>
-          <label>Country<select disabled><option>Nigeria</option></select></label>
-          <label>Mobile number<input type="tel" autoComplete="tel" required value={phone} onChange={e => setPhone(e.target.value)}/></label>
-          {exists&&<><label>Expected monthly salary (₦)<input inputMode="decimal" value={salary} onChange={e=>setSalary(e.target.value)} placeholder="Not configured"/></label><label>Expected payday<select aria-label="Expected payday" value={payday} onChange={e=>setPayday(e.target.value)}><option value="">Not configured</option>{Array.from({length:31},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</select></label><p>Planning estimates only. Dedicated account details are available on the dashboard.</p></>}
-          <label className="summaryChoice"><input type="checkbox" checked={summaries} onChange={e=>setSummaries(e.target.checked)}/>Email me split summaries</label><p>Service and security alerts stay enabled. In-app notices remain available.</p></>}
-          {tab==='notices'&&uid&&<CustomerNotices key={uid} userId={uid}/>}
-          {tab==='security'&&<><h3>Account security</h3><p>{user?.email}</p><p>{user?.email_confirmed_at?'Email verified':'Email verification required'}</p><button type="button" disabled={!user?.email_confirmed_at||!user.email} onClick={()=>{recoveryOwner.current=user!.id;resetOwner.current=null;setEmail(user!.email!);go('forgot')}}>Change password with email verification</button><p>We send a recovery code to your registered email before accepting a new password.</p></>}
-        </>}
+          {tab==='details'&&<ProfileDetailsFields identity={identity} phone={phone} setPhone={setPhone} salary={salary} setSalary={setSalary} payday={payday} setPayday={setPayday} summaries={summaries} setSummaries={setSummaries} exists={exists}/>}
+          {tab==='notices'&&uid&&<section className="profile-section"><CustomerNotices key={uid} userId={uid}/></section>}
+          {tab==='security'&&<><h3>Security</h3><section className="profile-section profile-security"><div><h4>Password</h4><p>{identity.email}</p><p>{identity.verifiedEmail?'Email verified':'Email verification required'}</p></div><button type="button" disabled={!user?.email_confirmed_at||!user.email} onClick={()=>{recoveryOwner.current=user!.id;resetOwner.current=null;setEmail(user!.email!);go('forgot')}}>Change password with email verification</button><p className="profile-field-note">We send a recovery code to your registered email before accepting a new password.</p></section></>}
+        </ProfileSettingsLayout>}
         {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
         {(step!=='profile'||tab==='details')&&<button className="button" disabled={step === 'profile' && (!uid||!profileReady)}>
