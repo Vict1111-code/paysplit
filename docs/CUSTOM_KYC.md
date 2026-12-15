@@ -13,3 +13,6 @@ The capture screen uses pinned MediaPipe Tasks Vision 0.10.32, BlazeFace short-r
 
 ## Official sandbox test identities
 The authenticated, available native KYC status response returns the documented Dojah sandbox test values (BVN 22222222222, NIN 70123456789). The identity step offers a method-specific fill button only when that server capability is present; filling a number clears consent and does not submit or approve identity. Source: https://docs.dojah.io/api-reference/get-started/sandbox-test-data . Provider evidence and wallet provisioning checks remain mandatory.
+
+## Automatic capture
+After explicit consent and camera activation, automatic capture is enabled by default. Fresh, uninterrupted ready positioning for two seconds triggers one capture and the existing provider verification request. Moving away, stale frames, tab hiding, toggling auto off, stopping or leaving the camera cancel the countdown. Manual capture remains available on ready or clearly labeled detector-unavailable fallback. A failure requires user action to start another attempt; no automatic retry or KYC approval is introduced.

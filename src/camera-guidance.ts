@@ -27,29 +27,36 @@ function lightLevel(video:HTMLVideoElement,canvas:HTMLCanvasElement){
  return total/(data.length/4)
 }
 export function useCameraGuidance(camera:boolean,video:RefObject<HTMLVideoElement|null>,factory:CameraDetectorFactory=createCameraDetector){
- const [code,setCode]=useState<GuidanceCode>('loading'),fresh=useRef(0)
+ const [code,setCode]=useState<GuidanceCode>('loading'),fresh=useRef(0),latest=useRef<GuidanceCode>('loading'),readySince=useRef<number|null>(null)
  useEffect(()=>{
-  setCode('loading');fresh.current=0
+  latest.current='loading';readySince.current=null;setCode('loading');fresh.current=0
   if(!camera)return
   let active=true,detector:CameraDetector|undefined,timer:ReturnType<typeof setTimeout>|undefined,last=-1,previous:{count:number,box?:FaceBox}={count:0}
   const canvas=document.createElement('canvas');canvas.width=32;canvas.height=24
-  function unavailable(){if(active){fresh.current=0;setCode('unavailable')}}
+  function publish(next:GuidanceCode){
+   if(next==='ready'){if(latest.current!=='ready'||readySince.current===null)readySince.current=performance.now()}else readySince.current=null
+   latest.current=next;setCode(next)
+  }
+  function unavailable(){if(active){fresh.current=0;publish('unavailable')}}
+  function visibility(){if(document.hidden){previous={count:0};fresh.current=0;readySince.current=null;if(detector)publish('loading')}}
+  document.addEventListener('visibilitychange',visibility)
   const deadline=setTimeout(()=>{unavailable()},20000)
   function tick(){
    if(!active||!detector)return
    const v=video.current
    try{
-    if(v&&v.readyState>=2&&v.videoWidth&&v.currentTime!==last){
+    if(!document.hidden&&v&&v.readyState>=2&&v.videoWidth&&v.currentTime!==last){
      last=v.currentTime
      const faces=detector.detect(v),light=lightLevel(v,canvas)
      const result=stableGuidance(previous,frameGuidance(faces,light),faces[0])
-     previous=result;fresh.current=performance.now();setCode(result.code)
-    }else if(fresh.current&&performance.now()-fresh.current>1000){previous={count:0};fresh.current=0;setCode('loading')}
+     previous=result;fresh.current=performance.now();publish(result.code)
+    }else if(fresh.current&&performance.now()-fresh.current>1000){previous={count:0};fresh.current=0;publish('loading')}
     timer=setTimeout(tick,200)
    }catch{detector.close();detector=undefined;unavailable()}
   }
   void factory().then(d=>{clearTimeout(deadline);if(!active){d.close();return}detector=d;tick()}).catch(()=>{clearTimeout(deadline);unavailable()})
-  return()=>{active=false;clearTimeout(deadline);clearTimeout(timer);detector?.close();fresh.current=0;canvas.width=0;canvas.height=0}
+  return()=>{active=false;document.removeEventListener('visibilitychange',visibility);clearTimeout(deadline);clearTimeout(timer);detector?.close();fresh.current=0;readySince.current=null;latest.current='loading';canvas.width=0;canvas.height=0}
  },[camera,video,factory])
- return {code,canCapture:()=>code==='unavailable'||(code==='ready'&&performance.now()-fresh.current<1000)}
+ const freshReady=()=>!document.hidden&&latest.current==='ready'&&readySince.current!==null&&performance.now()-fresh.current<750
+ return {code,canCapture:()=>!document.hidden&&(latest.current==='unavailable'||freshReady()),automaticReadySince:()=>freshReady()?readySince.current:null}
 }

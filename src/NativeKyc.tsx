@@ -16,11 +16,13 @@ export function KycProgress({current,profileComplete,verified}:{current:1|2|3,pr
 export function NativeKyc({userId,onComplete,onAvailability,onStep,children,transport=request,createGuide}:{userId:string,onComplete:()=>Promise<void>,onAvailability:(value:boolean)=>void,onStep?:(step:2|3)=>void,children:React.ReactNode,transport?:typeof request,createGuide?:CameraDetectorFactory}){
  const [availability,setAvailability]=useState<boolean>(),[reason,setReason]=useState(''),[state,setState]=useState('new'),[method,setMethod]=useState<'bvn'|'nin'>('bvn'),[number,setNumber]=useState(''),[consent,setConsent]=useState(false)
  const [testIdentities,setTestIdentities]=useState<{bvn:string,nin:string}|null>(null)
+ const [autoCapture,setAutoCapture]=useState(true),[countdown,setCountdown]=useState<number|null>(null)
+ const captureClaimed=useRef(false)
  const [step,setStep]=useState(2),[busy,setBusy]=useState(false),[camera,setCamera]=useState(false),[error,setError]=useState('')
  useEffect(()=>{onStep?.(step===3?3:2)},[step,onStep])
  const stream=useRef<MediaStream|null>(null),video=useRef<HTMLVideoElement>(null),alive=useRef(true),working=useRef(false)
  const guide=useCameraGuidance(camera,video,createGuide)
- function stop(){stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;setCamera(false)}
+ function stop(){setCountdown(null);stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;setCamera(false)}
  async function status(){
   const r=await transport(userId,{action:'status'})
   if(!alive.current)return
@@ -33,7 +35,7 @@ export function NativeKyc({userId,onComplete,onAvailability,onStep,children,tran
  return()=>{alive.current=false;stream.current?.getTracks().forEach(t=>t.stop());stream.current=null}},[userId])
  async function openCamera(){
   if(working.current)return
-  working.current=true;setBusy(true);setError('')
+  working.current=true;captureClaimed.current=false;setBusy(true);setError('')
   try{
    const media=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false})
    if(!alive.current){media.getTracks().forEach(t=>t.stop());return}
@@ -42,17 +44,37 @@ export function NativeKyc({userId,onComplete,onAvailability,onStep,children,tran
   finally{working.current=false;if(alive.current)setBusy(false)}
  }
  useEffect(()=>{if(camera&&video.current&&stream.current){video.current.srcObject=stream.current;void video.current.play().catch(()=>setError('Camera could not start.'))}},[camera])
- async function submit(){
-  if(working.current||!guide.canCapture()||!video.current?.videoWidth||!consent||!/^\d{11}$/.test(number))return
+ async function submit(automatic=false){
+  if(!alive.current||captureClaimed.current||working.current||!camera||!stream.current?.getVideoTracks().some(t=>t.readyState==='live')||!guide.canCapture()||!video.current?.videoWidth||!consent||!/^\d{11}$/.test(number))return
+  if(automatic&&(!autoCapture||guide.automaticReadySince()===null))return
+  captureClaimed.current=true;working.current=true
   const v=video.current,canvas=document.createElement('canvas'),scale=Math.min(1,640/Math.max(v.videoWidth,v.videoHeight));canvas.width=Math.round(v.videoWidth*scale);canvas.height=Math.round(v.videoHeight*scale)
-  const context=canvas.getContext('2d');if(!context){setError('Capture unavailable.');stop();return}
-  context.drawImage(v,0,0,canvas.width,canvas.height)
-  const image=canvas.toDataURL('image/jpeg',0.8).split(',')[1];canvas.width=0;canvas.height=0
-  stop();working.current=true;setBusy(true);setError('')
+  const context=canvas.getContext('2d');if(!context){working.current=false;setError('Capture unavailable.');stop();return}
+  let image:string
+  try{context.drawImage(v,0,0,canvas.width,canvas.height);image=canvas.toDataURL('image/jpeg',0.8).split(',')[1];if(!image)throw Error('Capture unavailable.')}
+  catch{working.current=false;stop();setError('Capture unavailable. Enable camera and try again.');return}
+  finally{canvas.width=0;canvas.height=0}
+  stop();setBusy(true);setError('')
   try{const result=await transport(userId,{action:'verify',method,number,image,consent:true});if(result.state!=='complete')throw Error('Verification outcome unavailable. Refresh.');setNumber('');setConsent(false);setState('complete');await onComplete()}
   catch(e){setNumber('');setConsent(false);setStep(2);setError(e instanceof Error?e.message:'Verification unavailable.');await status().catch(()=>{});await onComplete().catch(()=>{})}
   finally{working.current=false;if(alive.current)setBusy(false)}
  }
+ // An uninterrupted two-second ready period, after the user explicitly enables the camera.
+ const latestSubmit=useRef(submit)
+ useEffect(()=>{latestSubmit.current=submit})
+ useEffect(()=>{
+  setCountdown(null)
+  if(!camera||!autoCapture||busy||!consent||step!==3||guide.code!=='ready')return
+  const began=performance.now()
+  const timer=setInterval(()=>{
+   const ready=guide.automaticReadySince()
+   if(ready===null||captureClaimed.current||working.current||!stream.current){setCountdown(null);return}
+   const remaining=2000-(performance.now()-Math.max(began,ready))
+   if(remaining>0){setCountdown(Math.ceil(remaining/1000));return}
+   setCountdown(null);void latestSubmit.current(true)
+  },100)
+  return()=>clearInterval(timer)
+ },[camera,autoCapture,busy,consent,step,guide.code])
  async function recover(){
   if(working.current)return
   working.current=true;setBusy(true);setError('')
@@ -69,8 +91,9 @@ export function NativeKyc({userId,onComplete,onAvailability,onStep,children,tran
  {testIdentities&&<div className="kyc-test-identity"><div><strong>Sandbox test identity</strong><small>Use Dojah’s documented test {method.toUpperCase()} instead of real identity data.</small></div><button type="button" disabled={busy} onClick={()=>{setNumber(testIdentities[method]);setConsent(false);setError('')}}>Use sandbox test {method.toUpperCase()}</button></div>}
  <label className="kyc-consent"><input type="checkbox" required checked={consent} onChange={e=>setConsent(e.target.checked)}/> I consent to sending the test identity and camera capture to Dojah for verification.</label>
  <button className="button kyc-continue" disabled={busy||!consent||number.length!==11}>Continue to biometrics</button></form>:<>
- <div className="kyc-form-heading"><h3>Biometrics / Liveness · Step 3 of 3</h3><p>Follow the live positioning tips. Keep your face inside the oval in even lighting. Dojah evaluates liveness and identity matching after capture.</p></div>
- {camera?<><div className="native-camera" data-guidance={guide.code}><video ref={video} autoPlay muted playsInline aria-label="Camera preview"/></div><div className="camera-guidance" data-guidance={guide.code} role="status" aria-live="polite" aria-atomic="true"><span aria-hidden="true">{guide.code==='ready'?'✓':guide.code==='loading'?'…':'◎'}</span><div><strong>{guidanceMessages[guide.code]}</strong><small>{guide.code==='unavailable'?'Manual positioning only; provider verification still required.':'Live capture guidance · not identity approval'}</small></div></div><button className="button" disabled={busy||!['ready','unavailable'].includes(guide.code)} onClick={submit}>Capture and verify</button><button disabled={busy} onClick={stop}>Stop camera</button></>:<button className="button" disabled={busy} onClick={openCamera}>Enable camera</button>}
+ <div className="kyc-form-heading"><h3>Biometrics / Liveness · Step 3 of 3</h3><p>Follow the live positioning tips. Keep your face inside the oval in even lighting. With automatic capture enabled, your image is captured and sent to Dojah after you hold the correct position for two seconds. You can turn it off or stop the camera at any time before capture.</p></div>
+ <label className="kyc-auto-capture"><input type="checkbox" checked={autoCapture} disabled={busy} onChange={e=>{setAutoCapture(e.target.checked);setCountdown(null)}}/> Automatically capture and verify when ready</label>
+ {camera?<><div className="native-camera" data-guidance={guide.code}><video ref={video} autoPlay muted playsInline aria-label="Camera preview"/>{countdown!==null&&<span className="kyc-capture-countdown" aria-hidden="true">{countdown}</span>}</div><div className="camera-guidance" data-guidance={guide.code} role="status" aria-live="polite" aria-atomic="true"><span aria-hidden="true">{guide.code==='ready'?'✓':guide.code==='loading'?'…':'◎'}</span><div><strong>{countdown!==null&&guide.code==='ready'?'Hold still — capturing in '+countdown:guidanceMessages[guide.code]}</strong><small>{guide.code==='unavailable'?'Manual positioning only; provider verification still required.':'Live capture guidance · not identity approval'}</small></div></div><button className="button" disabled={busy||!['ready','unavailable'].includes(guide.code)} onClick={()=>void submit()}>Capture and verify</button><button disabled={busy} onClick={stop}>Stop camera</button></>:<button className="button" disabled={busy} onClick={openCamera}>Enable camera</button>}
  <button className="kyc-back" disabled={busy} onClick={()=>{stop();setStep(2)}}>Back</button></>}
  {busy&&<p role="status">Processing verification…</p>}{error&&<p role="alert">{error}</p>}</div>
 }
