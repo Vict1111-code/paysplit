@@ -1,3 +1,4 @@
+import {AdminFinancialTable,FinancialState} from './AdminFinancialTable'
 import {AdminCustomerDirectory,AdminCustomerIdentity} from './AdminCustomerDirectory'
 import {AdminWalletOverview} from './AdminWalletOverview'
 import {AdminWalletRecords,type FinancialInspection} from './AdminWalletRecords'
@@ -226,7 +227,7 @@ export function Admin({user,reset}:{user:User,reset:()=>void}) {
           {tab==='Profile & verification' ? <><h2>{customer.state}</h2>
             <p>Phone {mask(customer.phone_suffix)} · {customer.method?.toUpperCase()??'No ID check'} · Joined {lagosDay(customer.created_at)}</p>
             {legacy?<p>Salary account · {customer.bank} {mask(customer.suffix)}</p>:<p>Use wallet account review for masked salary coordinates.</p>}</> :
-            tab==='Split rules' ? ruleList(detail.rules) : <>
+            tab==='Split rules' ? <AdminFinancialTable title="All Split Rules" columns={['Rule name','Destination','Priority','Allocation method','Status']} rows={detail.rules.map(r=>({key:r.id,search:[r.name,r.destination,r.status,r.kind].join(' '),cells:[r.name,r.destination,r.priority,ruleValue(r),<FinancialState state={r.status}/>]}))} empty="No saved rules."/> : <>
               <h2>{tab}</h2>
               {detail.destinations.filter(d=>d.kind===(tab==='Wallets'?'wallet':'beneficiary')).map(d=>
                 <article key={d.id}><h3>{d.name} · {d.category}</h3>
