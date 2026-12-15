@@ -40,7 +40,7 @@ export function Account({ children }: { children: React.ReactNode }) {
       <><header><a className="logo" href="#home"><i/>PaySplit</a>
       <a href="#guide">How it works</a><button className="login" onClick={() => setStep('login')}>Login ↗</button>
       <button className="button" onClick={() => setStep('signup')}>Get started →</button></header>{children}</>}
-    {step && <AccountDialog step={step} user={user} change={next => { setStep(next); if (!next) refresh(n => n + 1) }}/>}
+    {step && <AccountDialog step={step} user={user} change={next => { setStep(next); if (!next && step==='profile') refresh(n => n + 1) }}/>}
   </>
 }
 
