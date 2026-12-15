@@ -30,3 +30,9 @@ test('onboarding-only stage requires explicit gates, leaves financial operations
   assert.equal(checkSandboxRelease({...onboarding,...patch},24).state,'held')
  }
 })
+
+test('public assessment uses only the fresh isolated key, never legacy fallback',()=>{
+ const production={...onboarding,VERCEL_ENV:'production',PAYSPLIT_PUBLIC_SANDBOX_ASSESSMENT:'true',PAYSPLIT_SANDBOX_SERVER_KEY_PENDING:'sb_secret_new_fixture'}
+ assert.equal(checkSandboxRelease(production,24).state,'offline_configuration_pass')
+ for(const patch of [{PAYSPLIT_SANDBOX_SERVER_KEY_PENDING:undefined},{PAYSPLIT_SANDBOX_SERVER_KEY_PENDING:'sb_secret_'},{VERCEL_ENV:'preview'},{VITE_SUPABASE_URL:'https://'+shared+'.supabase.co'}])assert.equal(checkSandboxRelease({...production,...patch},24).state,'held')
+})

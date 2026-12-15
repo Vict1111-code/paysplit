@@ -19,15 +19,14 @@ export default {
     const env = process.env
     if(sandboxFinancialHold(env))return reply({message:'Use in-app PaySplit verification. Previous hosted records require operator review.'},503)
     const url = env.VITE_SUPABASE_URL
-    const secret = env.SUPABASE_SECRET_KEY
-    if (!url || !secret || !env.DOJAH_APP_ID || !env.DOJAH_SECRET_KEY || !env.DOJAH_WIDGET_ID)
+    if (!url || !env.DOJAH_APP_ID || !env.DOJAH_SECRET_KEY || !env.DOJAH_WIDGET_ID)
       return reply({ message: 'Verification is awaiting sandbox configuration.' }, 503)
 
     const requestId = crypto.randomUUID()
     let stage = 'configuration'
     try {
       widgetId(env)
-      serverSecret(env)
+      const secret=serverSecret(env)
       stage = 'authentication'
       const db = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } })
       const { data: { user }, error } = await db.auth.getUser(token)

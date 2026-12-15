@@ -1,3 +1,4 @@
+import {databaseSecret} from './providers.js'
 import {sandboxAdminAllowed} from './sandbox-financial-hold.js'
 import {parseWalletOverview} from '../shared/admin-wallet-overview.js'
 import {adminFinancialInspection} from './admin-financial-inspection.js'
@@ -20,9 +21,11 @@ export function createAdminHandler(deps:AdminDependencies) { return {
     if (request.method!=='POST') return reply(405)
     const token = request.headers.get('authorization')?.match(/^Bearer (\S+)$/)?.[1]
     if (!token) return reply(401)
-    const { VITE_SUPABASE_URL:url, SUPABASE_SECRET_KEY:secret, HEPAID_SECRET_KEY:key } = deps.env()
-    if (!url || !secret) return reply(503)
+    const env=deps.env()
+    const { VITE_SUPABASE_URL:url, HEPAID_SECRET_KEY:key } = env
     try {
+      const secret=databaseSecret(env)
+      if(!url||!secret)return reply(503)
       const db=deps.client(url,secret)
       const {data:{user},error}=await db.auth.getUser(token)
       if (error || !user?.email_confirmed_at || !uuid(user.id)) return reply(401)

@@ -39,8 +39,18 @@ export function sandboxSimulationEnabled(env: Config) {
     !!env.DOJAH_WEBHOOK_SECRET
 }
 
+// Vercel does not allow renaming sensitive keys. The production assessment
+// explicitly selects its own key; never fall back to the legacy credential.
+export function databaseSecret(env: Config) {
+  if(env.PAYSPLIT_PUBLIC_SANDBOX_ASSESSMENT!=='true')return env.SUPABASE_SECRET_KEY
+  const ref=env.PAYSPLIT_EXPECTED_SANDBOX_PROJECT_REF,shared=env.PAYSPLIT_SHARED_PROJECT_REF
+  if(env.VERCEL_ENV!=='production'||env.PAYSPLIT_SANDBOX_STAGE!=='onboarding'||!ref||!/^[a-z0-9]{20}$/.test(ref)||!shared||!/^[a-z0-9]{20}$/.test(shared)||ref===shared||env.VITE_SUPABASE_URL!=='https://'+ref+'.supabase.co')throw new ProviderError('SUPABASE_ASSESSMENT_TARGET')
+  const key=env.PAYSPLIT_SANDBOX_SERVER_KEY_PENDING?.trim()
+  if(!key?.startsWith('sb_secret_')||key.length<=10)throw new ProviderError('SUPABASE_ASSESSMENT_SECRET')
+  return key
+}
 export function serverSecret(env: Config) {
-  const key = env.SUPABASE_SECRET_KEY?.trim()
+  const key = databaseSecret(env)?.trim()
   if (!key?.startsWith('sb_secret_') || key.length <= 'sb_secret_'.length)
     throw new ProviderError('SUPABASE_SECRET_CONFIG')
   return key
