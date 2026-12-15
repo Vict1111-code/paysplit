@@ -91,7 +91,10 @@ export default {
         return reply(result.status,result.body)
       }
       if(!sandboxPaymentAllowed(body?.action))return reply(503,{code:'SANDBOX_FINANCIAL_HELD'})
-      if(body.action==='accounting') return reply(200,await customerAccountingSummary(db,user.id))
+      if(body.action==='accounting'){
+        const summary=await customerAccountingSummary(db,user.id)
+        return reply(200,{...summary,...(summary.mode==='wallet'&&simulationEnabled(process.env)?{simulation_enabled:true}:{})})
+      }
       const mode=await accountingMode(db,user.id)
       if(body.action==='wallet-analytics'){
         if(mode!=='wallet')return reply(409,{code:'ACCOUNTING_MODE_HELD'})

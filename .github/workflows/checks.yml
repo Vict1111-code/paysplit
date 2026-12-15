@@ -210,6 +210,7 @@ jobs:
             sleep 1
           done
           python tests/browser/wallet_admin.py
+          python tests/browser/simulation.py
           python tests/browser/native_kyc.py
           python tests/browser/wallet_transactions.py
           python tests/browser/salary_setup.py
