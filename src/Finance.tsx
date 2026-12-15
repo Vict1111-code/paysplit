@@ -75,7 +75,7 @@ function Dialog({ close, children, busy }: { close:()=>void, children:React.Reac
 export function Finance({ userId, initial, showRules, accountingMode='legacy',setup=false,initialCreate=false }: { userId:string, initial:Page, showRules:()=>void,accountingMode?:'legacy'|'wallet',setup?:boolean,initialCreate?:boolean }) {
   const [page,setPage] = useState(initial)
   const [data,setData] = useState<Data>()
-  const [modal,setModal] = useState<Modal>(initialCreate&&initial==='wallet'?'wallet':undefined)
+  const [modal,setModal] = useState<Modal|undefined>(initialCreate&&initial==='wallet'?'wallet':undefined)
   const [selected,select] = useState('')
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
