@@ -7,7 +7,7 @@ import './wallet-analytics.css'
 const cash=(s:string)=>money(BigInt(s))
 const percent=(n:number|null)=>n===null?'Not available':n.toFixed(1)+'%'
 const label=(s:string)=>new Date(s+'T00:00:00Z').toLocaleDateString('en-NG',{month:'short',year:'2-digit',timeZone:'UTC'})
-export function WalletAnalytics({userId,revision,onConfigure,onRules,transport}:{userId:string,revision:number,onConfigure:()=>void,onRules:()=>void,transport?:()=>Promise<unknown>}){
+export function WalletAnalytics({userId,revision,onConfigure,onRules,transport,simulation=false}:{userId:string,revision:number,onConfigure:()=>void,onRules:()=>void,transport?:()=>Promise<unknown>,simulation?:boolean}){
  const [data,setData]=useState<Analytics>(),[error,setError]=useState(''),[retry,setRetry]=useState(0),[selected,setSelected]=useState(''),[exportError,setExportError]=useState('')
  useEffect(()=>{
   let active=true;setData(undefined);setError('');setExportError('')
@@ -35,9 +35,9 @@ export function WalletAnalytics({userId,revision,onConfigure,onRules,transport}:
   setExportError('')
   let url:string|undefined
   try{
-   url=URL.createObjectURL(new Blob([analyticsCsv(data)],{type:'text/csv;charset=utf-8'}))
+   url=URL.createObjectURL(new Blob([(simulation?'SIMULATION — test funds only\r\n':'')+analyticsCsv(data)],{type:'text/csv;charset=utf-8'}))
    const link=document.createElement('a')
-   link.href=url;link.download='PaySplit-analytics-'+data.months[0].cycle.slice(0,7)+'-'+data.cycle.slice(0,7)+'.csv'
+   link.href=url;link.download=(simulation?'PaySplit-SIMULATED-analytics-':'PaySplit-analytics-')+data.months[0].cycle.slice(0,7)+'-'+data.cycle.slice(0,7)+'.csv'
    link.click()
   }catch{setExportError('Could not download analytics. Retry.')}
   finally{if(url){const objectUrl=url;setTimeout(()=>URL.revokeObjectURL(objectUrl),1000)}}

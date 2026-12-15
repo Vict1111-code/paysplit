@@ -21,11 +21,11 @@ export function salaryAccountView(owner:string,registry:unknown,onboarding:unkno
 export function walletPlanBalances(destinations:Pick<Destination,'id'|'kind'>[],report:unknown):Record<string,bigint>{
  if(!record(report)||!Array.isArray(report.destinations)||typeof report.totalKobo!=='string'||!/^\d+$/.test(report.totalKobo))throw Error('Savings balances unavailable')
  const expected=new Set(destinations.filter(d=>d.kind==='wallet').map(d=>d.id))
- const balances:Record<string,bigint>={}
+ const balances:Record<string,bigint>={},seen=new Set<string>()
  let total=0n
  for(const d of report.destinations){
-  if(!record(d)||!uuid(d.id)||!expected.delete(d.id)||typeof d.balanceKobo!=='string'||!/^\d+$/.test(d.balanceKobo))throw Error('Incomplete savings projection')
-  balances[d.id]=BigInt(d.balanceKobo);total+=balances[d.id]
+  if(!record(d)||!uuid(d.id)||seen.has(d.id)||(!expected.delete(d.id)&&d.archived!==true)||typeof d.balanceKobo!=='string'||!/^\d+$/.test(d.balanceKobo))throw Error('Incomplete savings projection')
+  seen.add(d.id);balances[d.id]=BigInt(d.balanceKobo);total+=balances[d.id]
  }
  if(expected.size||total!==BigInt(report.totalKobo))throw Error('Savings projection changed; refresh')
  return balances

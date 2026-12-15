@@ -177,6 +177,7 @@ jobs:
       - name: Apply isolated simulation ledger candidate and run regression tests
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/drafts/simulation-ledger.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/drafts/simulation-overview.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/simulation.sql
       - name: Verify final schema through integrated lifecycle (simulated provider)
         run: node --import ./scripts/source-ts-resolution.mjs supabase/tests/wallet_lifecycle.mjs
@@ -211,6 +212,7 @@ jobs:
           done
           python tests/browser/wallet_admin.py
           python tests/browser/simulation.py
+          python tests/browser/unified_simulation.py
           python tests/browser/native_kyc.py
           python tests/browser/wallet_transactions.py
           python tests/browser/salary_setup.py

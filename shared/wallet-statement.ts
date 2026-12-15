@@ -3,7 +3,7 @@ import {decimal,validRange} from './statement.js'
 import {validateWalletPostings,historyLabels,type HistoryEntry} from './wallet-history.js'
 export const STATEMENT_LIMIT=500
 export type StatementRow=HistoryEntry&{day:string,balanceKobo:string}
-export type WalletStatement={start:string,end:string,openingKobo:string,incomingKobo:string,outgoingKobo:string,closingKobo:string,rows:StatementRow[]}
+export type WalletStatement={start:string,end:string,openingKobo:string,incomingKobo:string,outgoingKobo:string,closingKobo:string,rows:StatementRow[],simulation?:boolean}
 export function walletStatementRange(start:unknown,end:unknown,today=lagosDay(new Date().toISOString())){
  if(typeof start!=='string'||typeof end!=='string'||!validRange(start,end)||end>today||
  Date.parse(end)-Date.parse(start)>365*86400000)throw Error('Invalid statement range')
@@ -32,9 +32,9 @@ export function buildWalletStatement(owner:string,start:string,end:string,input:
 const quote=(v:string)=>'"'+v.replaceAll('"','""')+'"'
 export function walletStatementCsv(s:WalletStatement){
  return '\ufeff'+[
- ['Date (WAT)','Journal reference','Sandbox movement','Debit (NGN)','Credit (NGN)','Salary ledger balance (NGN)'],
+ ['Date (WAT)','Journal reference',s.simulation?'SIMULATED movement':'Sandbox movement','Debit (NGN)','Credit (NGN)','Salary ledger balance (NGN)'],
  [s.start,'','Opening balance','','',decimal(BigInt(s.openingKobo))],
- ...s.rows.map(r=>[r.day,r.reference,historyLabels[r.kind],
+ ...s.rows.map(r=>[r.day,r.reference,(s.simulation?'Simulated ':'')+historyLabels[r.kind],
  r.direction==='debit'?decimal(BigInt(r.amountKobo)):'',r.direction==='credit'?decimal(BigInt(r.amountKobo)):'',decimal(BigInt(r.balanceKobo))]),
  [s.end,'','Closing balance',decimal(BigInt(s.outgoingKobo)),decimal(BigInt(s.incomingKobo)),decimal(BigInt(s.closingKobo))]
  ].map(r=>r.map(quote).join(',')).join('\r\n')+'\r\n'

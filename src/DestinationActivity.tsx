@@ -8,14 +8,14 @@ import './destination-directory.css'
 export type DestinationActivityRow={key:string,destinationId:string,destination:string,category:string,reference:string|null,date:string|null,status:string,amount:bigint,direction:'in'|'out'|'request',fee?:bigint}
 export type LegacyWalletRow={wallet_id:string,posted_at:string,credit:string,amount_kobo:number|string}
 export function savingsActivity(report:SavingsView):DestinationActivityRow[]{
- return report.destinations.flatMap(d=>d.recent.map(e=>({key:e.reference,destinationId:d.id,destination:d.name,category:d.category,reference:e.reference,date:e.postedAt,status:'Posted',amount:BigInt(e.amountKobo),direction:'in' as const})))
+ return report.destinations.flatMap(d=>d.recent.map(e=>({key:e.reference,destinationId:d.id,destination:d.name,category:d.category,reference:e.reference,date:e.postedAt,status:e.simulation?'Simulated':'Posted',amount:BigInt(e.amountKobo),direction:'in' as const})))
 }
 export function legacySavingsActivity(rows:LegacyWalletRow[],destinations:Destination[]):DestinationActivityRow[]{
  const map=new Map(destinations.filter(d=>d.kind==='wallet').map(d=>[d.id,d]))
  return rows.flatMap((e,i)=>{const d=map.get(e.wallet_id);return d?[{key:'legacy-'+i,destinationId:d.id,destination:d.name,category:d.category,reference:null,date:e.posted_at,status:'Posted',amount:BigInt(e.amount_kobo),direction:e.credit==='wallet'?'in' as const:'out' as const}]:[]})
 }
 export function payoutActivity(d:Destination,wallet:BeneficiaryView|undefined,legacy:BeneficiaryMovement[]):DestinationActivityRow[]{
- return wallet?wallet.recent.map(e=>({key:e.id,destinationId:d.id,destination:d.name,category:d.category,reference:e.id,date:e.claimedAt,status:e.state,amount:BigInt(e.principalKobo),fee:BigInt(e.postedFeeKobo),direction:'request' as const})):legacy.map(e=>({key:e.id,destinationId:d.id,destination:d.name,category:d.category,reference:e.id,date:e.created_at,status:e.state,amount:BigInt(e.requested),direction:'request' as const}))
+ return wallet?wallet.recent.map(e=>({key:e.id,destinationId:d.id,destination:d.name,category:d.category,reference:e.id,date:e.claimedAt,status:e.id.startsWith('sim:')?'Simulated '+e.state:e.state,amount:BigInt(e.principalKobo),fee:BigInt(e.postedFeeKobo),direction:'request' as const})):legacy.map(e=>({key:e.id,destinationId:d.id,destination:d.name,category:d.category,reference:e.id,date:e.created_at,status:e.state,amount:BigInt(e.requested),direction:'request' as const}))
 }
 const dateLabel=(date:string|null)=>date?new Date(date).toLocaleString('en-NG',{timeZone:'Africa/Lagos'}):'Not claimed'
 export function DestinationActivity({title,rows,scope,onDetails,loading=false,error=false,transfers=false}:{title:string,rows:DestinationActivityRow[],scope:string,onDetails?:(id:string)=>void,loading?:boolean,error?:boolean,transfers?:boolean}){

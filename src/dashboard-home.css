@@ -59,3 +59,5 @@
 .dash-account-line button{color:#075a95}
 .dash-notice p{color:#fff}
 .dash-greeting p{color:#dce4e9}
+
+.simulation-mode-notice{margin:0;padding:8px 16px;background:#f3f8fc;border-bottom:1px solid #d6e5f1;color:#254d68;font-size:13px;text-align:center}.simulation-mode-notice button{margin-left:8px;font-size:inherit}

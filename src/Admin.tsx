@@ -1,4 +1,3 @@
-import {AdminSimulation} from './SimulationPanel'
 import {AdminFinancialTable,FinancialState} from './AdminFinancialTable'
 import {AdminCustomerDirectory,AdminCustomerIdentity} from './AdminCustomerDirectory'
 import {AdminWalletOverview} from './AdminWalletOverview'
@@ -221,11 +220,10 @@ export function Admin({user,reset}:{user:User,reset:()=>void}) {
             <button disabled={busy} onClick={()=>{ setPay(false);setReview(undefined) }}>Cancel</button>
           </>}
         </section>
-        {detail?.simulation_enabled===true&&<AdminSimulation key={'simulation:'+customer.id} owner={customer.id} request={adminRequest}/>}
-         <WalletAdminPanel key={customer.id} owner={customer.id} request={adminRequest}/>
+         <WalletAdminPanel key={customer.id} owner={customer.id} request={adminRequest} simulation={detail?.simulation_enabled===true} onCredit={async()=>{const fresh=await adminRequest<Details>('customer',customer.id);setDetail(fresh)}}/>
         <nav className="admin-inspection-tabs" aria-label="Customer inspection">{['Transactions','Split rules','Wallets','Beneficiaries','Profile & verification'].map(t=>
           <button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}</nav>
-        {financial?.mode==='wallet'&&['Transactions','Wallets','Beneficiaries'].includes(tab)?<AdminWalletRecords data={financial} tab={tab}/>:!legacy&&['Transactions','Wallets','Beneficiaries'].includes(tab)?<section className="panel"><p>Financial records unavailable for this accounting mode.</p></section>:tab==='Transactions' ? transactions : <section className="panel">
+        {financial?.mode==='wallet'&&['Transactions','Wallets','Beneficiaries'].includes(tab)?<AdminWalletRecords data={financial} tab={tab} simulation={detail?.simulation_enabled===true}/>:!legacy&&['Transactions','Wallets','Beneficiaries'].includes(tab)?<section className="panel"><p>Financial records unavailable for this accounting mode.</p></section>:tab==='Transactions' ? transactions : <section className="panel">
           {tab==='Profile & verification' ? <><h2>{customer.state}</h2>
             <p>Phone {mask(customer.phone_suffix)} · {customer.method?.toUpperCase()??'No ID check'} · Joined {lagosDay(customer.created_at)}</p>
             {legacy?<p>Salary account · {customer.bank} {mask(customer.suffix)}</p>:<p>Use wallet account review for masked salary coordinates.</p>}</> :

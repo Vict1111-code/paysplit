@@ -1,8 +1,8 @@
 // Read-only view of already-posted wallet journal entries, never a payment instruction.
 export const HISTORY_LIMIT=100
 export type HistoryKind='salary'|'deposit_fee'|'saving'|'payout'|'payout_fee'|'reversal'|'fee_return'
-export type HistoryEntry={reference:string,postedAt:string,kind:HistoryKind,direction:'credit'|'debit',amountKobo:string}
-export type WalletHistory={rows:HistoryEntry[],truncated:boolean}
+export type HistoryEntry={reference:string,postedAt:string,kind:HistoryKind,direction:'credit'|'debit',amountKobo:string,simulation?:boolean,destination?:string}
+export type WalletHistory={rows:HistoryEntry[],truncated:boolean,simulation?:boolean}
 export const historyLabels:Record<HistoryKind,string>={
  salary:'Salary credit',deposit_fee:'Deposit fee',saving:'Savings allocation',payout:'Bank payout',
  payout_fee:'Transfer fee',reversal:'Payout reversal',fee_return:'Transfer fee return'

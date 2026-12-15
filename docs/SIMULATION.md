@@ -25,3 +25,9 @@ The candidate implements a separate credit/run/allocation ledger, service-only s
 Sign in to /admin, open Manage users, inspect an eligible wallet customer, and find Simulated salary funding. Enter a test amount and review/confirm the credit. The customer signs in, refreshes the Assessment simulation panel on Dashboard or Transactions, expands the deposit, reviews Run Split Now, and confirms. Saved active rules and payday are authoritative. The history, totals and exports are separate from provider reporting. Existing provider-backed balances can remain zero.
 
 Disable PAYSPLIT_ASSESSMENT_SIMULATION and redeploy to hide the mode without deleting records. Never copy its amounts into provider tables. The existing cron route uses the simulation-only batch while enabled.
+
+## Unified interface
+
+The application selects the assessment simulation data source on the server for wallet-mode customers. Dashboard, Transactions, Destination, Analytics and Run Now use their existing components and API contracts. The administrator uses the existing wallet funding form and customer inspection. A small assessment notice, simulated references/statuses and labelled exports distinguish test records. Turning the simulation flag off and redeploying restores provider-backed read models without deleting simulation records; it does not authorize real financial execution. The isolated test ledger is never copied to the provider journal. Complete projections currently require at most 200 credits, and statements at most 500 postings; exceeding a limit fails closed rather than displaying incomplete totals.
+
+The existing admin Wallet financial overview and Pay-ins report use a separate admin-session-authorized simulation aggregate RPC when the flag is enabled; provider recovery monitoring is hidden in this mode. The simulator remains test-only.
