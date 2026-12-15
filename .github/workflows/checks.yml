@@ -211,6 +211,7 @@ jobs:
           python tests/browser/salary_setup.py
           python tests/browser/wallet_split.py
           python tests/browser/destination_directory.py
+          python tests/browser/dashboard_home.py
 
   configuration:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/salary-preview'
