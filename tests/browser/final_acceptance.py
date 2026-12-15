@@ -72,6 +72,8 @@ with sync_playwright() as p:
         expect(analytics.get_by_role("heading",name="Analytics",exact=True)).to_be_visible()
         assert analytics.locator(".wallet-analytics").evaluate("(el)=>el.scrollWidth <= el.clientWidth + 1"),width
         expect(analytics.get_by_role("img",name="Net salary partition")).to_be_visible()
+        assert analytics.locator(".analytics-month-label").evaluate_all("""els=>els.every((el,i)=>{const a=el.getBoundingClientRect();const next=els[i+1]?.getBoundingClientRect();return !next||a.right<=next.left+1})"""),width
+        assert analytics.locator(".analytics-month-label").evaluate_all("els=>els.every(el=>el.scrollWidth<=el.clientWidth+1)"),width
     analytics.locator(".wallet-analytics").screenshot(path=str(OUT/"analytics-desktop.png"),animations="disabled")
     page.set_viewport_size({"width":390,"height":844})
     analytics.locator(".wallet-analytics").screenshot(path=str(OUT/"analytics-mobile.png"),animations="disabled")
@@ -97,6 +99,11 @@ with sync_playwright() as p:
     expect(export).to_have_count(0)
     analytics.get_by_label("Analytics fixture state").select_option("available")
     expect(export).to_be_visible()
+    analytics.get_by_label("Analytics fixture state").select_option("large")
+    expect(analytics.locator(".analytics-large-remainder strong")).to_have_text("₦9,007,199,254,740,743.99")
+    page.set_viewport_size({"width":320,"height":844})
+    assert analytics.locator(".analytics-large-remainder").evaluate("(el)=>el.scrollWidth<=el.clientWidth+1")
+    analytics.locator(".wallet-analytics").screenshot(path=str(OUT/"analytics-large-value-mobile.png"),animations="disabled")
     assert not errors,errors
     browser.close()
 print("Final component browser acceptance passed; screenshots use synthetic data")

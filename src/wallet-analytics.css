@@ -31,3 +31,19 @@
 .workspace .dash-dialog:has(.wallet-analytics){width:min(1440px,96vw);padding:12px}.workspace .dash-dialog .wallet-analytics{width:100%}
 @media(max-width:800px){.analytics-layout{grid-template-columns:1fr;padding:8px}.analytics-metrics{gap:8px}.analytics-metrics article{padding:12px}.analytics-metrics strong{margin:14px 0 6px;font-size:21px}.analytics-layout .analytics-cashflow{padding:9px}}
 @media(max-width:400px){.analytics-page-heading{padding:8px 2px 12px}.analytics-diverging{height:240px;gap:4px}.analytics-axis{max-width:50px;font-size:9px}.analytics-cohort{padding:0 2px}.analytics-cohort small{font-size:9px}.analytics-metrics small{font-size:12px}.analytics-metrics strong{font-size:19px}.analytics-partition-legend strong{font-size:13px}}
+
+/* Final mobile screenshot review: distinct cohort labels and stable partition typography. */
+.wallet-analytics{background-color:#f6f8fb}
+.wallet-analytics .analytics-chart-head small,.wallet-analytics .analytics-partition-legend small,.wallet-analytics .analytics-partition-inner>small,.wallet-analytics .analytics-large-remainder small{color:#475569;font-weight:400;letter-spacing:0;font-size:12px;line-height:1.45;text-transform:none}
+.wallet-analytics .analytics-cohort .analytics-month-label{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 3px;line-height:1.2;bottom:-32px;white-space:normal;font-size:11px;font-weight:500;letter-spacing:0;color:#475569;padding:0 1px}
+.analytics-month-label span{display:block;max-width:100%;overflow-wrap:anywhere}
+.analytics-diverging{padding-bottom:42px}
+.analytics-axis{position:relative;flex:0 0 clamp(44px,12%,100px);max-width:100px;display:block;text-align:right;color:#475569}
+.analytics-axis span{position:absolute;right:0;max-width:100%;line-height:1.15;overflow-wrap:anywhere}
+.analytics-axis span:first-child{top:0}.analytics-axis span:nth-child(2){top:50%;transform:translateY(-50%)}.analytics-axis span:last-child{bottom:0}
+.analytics-partition-legend{gap:12px 10px}
+.wallet-analytics .analytics-partition-legend strong{font-size:clamp(13px,1.2vw,17px);line-height:1.4;letter-spacing:0}
+.analytics-large-remainder{background:#f4f8fb;border-radius:8px;padding:9px;margin:0 0 12px;min-width:0}.analytics-large-remainder strong{display:block;font-size:16px;text-align:center;overflow-wrap:anywhere}
+.wallet-analytics .analytics-account-summary strong{text-align:left}
+.wallet-analytics .analytics-chart-note,.wallet-analytics .analytics-note{color:#475569}
+@media(max-width:550px){.wallet-analytics .analytics-cohort .analytics-month-label{flex-direction:column;gap:2px;font-size:10px}.analytics-axis{flex-basis:48px}.analytics-partition-inner .analytics-ring{width:min(215px,100%)}}
