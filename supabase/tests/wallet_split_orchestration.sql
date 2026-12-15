@@ -33,6 +33,8 @@ begin
  if exists(select from public.wallet_split_runs) or exists(select from public.wallet_payout_reservations) then raise exception 'partial execution'; end if;
  plan:=public.plan_wallet_credit(u,p,quotes);
  if plan->>'remaining'<>'0' or plan->'lines'->0->>'requested'<>'4000'
+ or plan->'lines'->0->>'available' is distinct from plan->>'net'
+ or (plan->'lines'->3->>'available')::numeric is distinct from (plan->>'remaining')::numeric
  or plan->'lines'->2->>'state'<>'wallet' or plan->'lines'->3->>'state'<>'skipped'
  then raise exception 'unexpected initial plan'; end if;
  result:=public.execute_wallet_split(u,p,'automatic',quotes);

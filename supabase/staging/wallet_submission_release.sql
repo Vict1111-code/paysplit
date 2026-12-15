@@ -249,7 +249,7 @@ begin
  select coalesce(jsonb_agg(jsonb_build_object('payment',r.payment_id,'cycle',r.cycle,'intent',r.intent,
  'createdAt',r.created_at,'source',c.source,'gross',r.plan->'gross','net',r.plan->'net','plannedRemainder',r.plan->'remaining',
  'lines',(select coalesce(jsonb_agg(jsonb_build_object('destination',l.value->>'label','priority',l.value->'priority',
- 'requested',l.value->'requested','reason',l.value->'reason',
+ 'requested',l.value->'requested','available',l.value->'available','feeReserved',l.value->'feeReserved','reason',l.value->'reason',
  'state',case when l.value->>'state'='skipped' then 'skipped'
  when l.value->>'state'='wallet' and exists(select from public.wallet_candidate_journal j where j.user_id=owner_id and j.payment_id=r.payment_id and j.wallet_id=(l.value->>'destination')::uuid and j.reference='saving:'||r.payment_id||':'||(l.value->>'destination') and j.debit='salary' and j.credit='wallet' and j.amount_kobo=(l.value->>'requested')::bigint) then 'saved'
  when l.value->>'state'='payout' then coalesce((select p.state from public.wallet_payout_reservations p where p.user_id=owner_id and p.payment_id=r.payment_id and p.destination_id=(l.value->>'destination')::uuid),'unconfirmed')

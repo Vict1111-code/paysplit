@@ -132,7 +132,7 @@ try{
  if public.execute_reconciled_wallet_manual(u,s,clock_timestamp(),100000,0,s->'movements')->>'state' is distinct from 'executed' then raise exception 'Manual allocation failed'; end if;
  if public.execute_reconciled_wallet_manual(u,s,clock_timestamp(),100000,0,s->'movements')->>'state' is distinct from 'held' then raise exception 'Duplicate manual allocation'; end if;
  h:=public.wallet_split_history(u);
- if jsonb_array_length(h)<>1 or h->0->>'intent' is distinct from 'manual' or h->0->'lines'->0->>'state' is distinct from 'saved' then raise exception 'Manual history mismatch'; end if;
+ if jsonb_array_length(h)<>1 or h->0->>'intent' is distinct from 'manual' or h->0->'lines'->0->>'available' is distinct from h->0->>'net' or h->0->'lines'->0->>'state' is distinct from 'saved' then raise exception 'Manual history mismatch'; end if;
  if public.wallet_savings_worker_candidate(u)->>'state' is distinct from 'idle' then raise exception 'Automatic candidate remained eligible'; end if;
  end $manual_test$; rollback;`)
  const allocation=savingsAllocationPort(db,owner)
