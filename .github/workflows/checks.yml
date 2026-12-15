@@ -212,6 +212,15 @@ jobs:
           python tests/browser/wallet_split.py
           python tests/browser/destination_directory.py
           python tests/browser/dashboard_home.py
+          python tests/browser/final_acceptance.py
+      - name: Publish synthetic visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paysplit-visual-evidence
+          path: /tmp/paysplit-visual-evidence/*.png
+          if-no-files-found: warn
+          retention-days: 14
 
   configuration:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/salary-preview'
