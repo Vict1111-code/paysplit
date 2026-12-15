@@ -67,6 +67,18 @@ with sync_playwright() as p:
     analytics=page.get_by_role("region",name="Analytics fixture")
     export=analytics.get_by_role("button",name="Export six-month CSV")
     expect(export).to_be_visible()
+    for width in [320,390,768,1440]:
+        page.set_viewport_size({"width":width,"height":900})
+        expect(analytics.get_by_role("heading",name="Analytics",exact=True)).to_be_visible()
+        assert analytics.locator(".wallet-analytics").evaluate("(el)=>el.scrollWidth <= el.clientWidth + 1"),width
+        expect(analytics.get_by_role("img",name="Net salary partition")).to_be_visible()
+    analytics.locator(".wallet-analytics").screenshot(path=str(OUT/"analytics-desktop.png"),animations="disabled")
+    page.set_viewport_size({"width":390,"height":844})
+    analytics.locator(".wallet-analytics").screenshot(path=str(OUT/"analytics-mobile.png"),animations="disabled")
+    analytics.get_by_label("Salary month").select_option("2026-07-01")
+    expect(analytics.get_by_text("No confirmed salary",exact=True)).to_be_visible()
+    analytics.get_by_role("button",name="Dec 26: savings ₦250.00, transfers ₦0.00").click()
+    expect(analytics.get_by_label("Salary month")).to_have_value("2026-12-01")
     analytics.get_by_label("Salary month").select_option("2026-07-01")
     with page.expect_download() as event:
         export.click()
