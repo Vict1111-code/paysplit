@@ -1,3 +1,4 @@
+import {simulationAdmin} from './simulation.js'
 import {databaseSecret} from './providers.js'
 import {sandboxAdminAllowed} from './sandbox-financial-hold.js'
 import {parseWalletOverview} from '../shared/admin-wallet-overview.js'
@@ -44,6 +45,10 @@ export function createAdminHandler(deps:AdminDependencies) { return {
       if(!record(input))return reply(400)
       const {operation,target=null,payload={}}=input
       if(typeof operation!=='string'||(target!==null&&!uuid(target))||!record(payload))return reply(400)
+      if(operation==='simulation_summary'||operation==='simulation_credit'){
+        const result=await simulationAdmin(db,user.id,session,target,operation,payload,env)
+        return reply(result.status,result.body)
+      }
       if(!sandboxAdminAllowed(operation,env))return reply(503,{code:'SANDBOX_FINANCIAL_HELD'})
       if(operation==='wallet_overview'){
         if(target!==null||Object.keys(payload).length)return reply(400)

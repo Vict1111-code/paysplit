@@ -22,6 +22,8 @@ export function checkSandboxRelease(env,nodeMajor){
  if(!present(pub)||!(pub.startsWith('sb_publishable_')||legacyRole(pub,'anon')))failures.push('publishable_key_invalid')
  const assessment=env.PAYSPLIT_PUBLIC_SANDBOX_ASSESSMENT==='true'
  if(assessment&&(env.VERCEL_ENV!=='production'||!onboarding))failures.push('public_assessment_target_required')
+ const sim=env.PAYSPLIT_ASSESSMENT_SIMULATION
+ if(sim!==undefined&&sim!=='false'&&!(sim==='true'&&assessment&&env.VERCEL_ENV==='production'&&onboarding))failures.push('assessment_simulation_target_required')
  const prep=env.PAYSPLIT_ASSESSMENT_FUNDING_PREPARATION
  if(prep!==undefined&&prep!=='false'&&!(prep==='true'&&assessment&&env.VERCEL_ENV==='production'&&onboarding))failures.push('assessment_funding_preparation_target_required')
  const secret=assessment?env.PAYSPLIT_SANDBOX_SERVER_KEY_PENDING:env.SUPABASE_SECRET_KEY
