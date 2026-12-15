@@ -81,3 +81,19 @@ export function walletEntryPdf(r:HistoryEntry){
  'Records a posted journal movement only; not proof of bank settlement. Later reversals appear separately.'
  ]))
 }
+
+import type {SimulationReport} from './SimulationPanel'
+export function simulationStatementPdf(s:SimulationReport){
+ const rows:string[][]=[]
+ for(const c of s.credits){
+  rows.push([new Date(c.credited_at).toLocaleDateString('en-GB',{timeZone:'Africa/Lagos'}),'Simulated salary credit\n'+c.id,decimal(BigInt(c.amount_kobo)),'Simulated'])
+  if(c.run)for(const l of c.allocations)rows.push([new Date(c.run.executed_at).toLocaleDateString('en-GB',{timeZone:'Africa/Lagos'}),l.destination_name+' / '+l.destination_kind+'\n'+c.id,decimal(BigInt(l.amount_kobo)),l.status==='planned'?'Simulated completed':l.status])
+ }
+ return pdfMake.createPdf(document('SIMULATION — test statement',[
+  'Not a bank statement or proof of settlement. No real funds or external bank credits. All amounts in NGN; simulated fees are zero.',
+  {columns:[['Received',s.received_kobo],['Available',s.available_kobo],['Savings',s.savings_kobo],['Beneficiaries',s.beneficiary_kobo]].map(([name,value])=>({stack:[name,{text:decimal(BigInt(value)),bold:true,fontSize:12}]})),margin:[0,14,0,18]},
+  s.truncated?'Latest 200 deposits only. Totals cover all simulated deposits.':'All recorded simulated deposits.',
+  {layout:'lightHorizontalLines',fontSize:9,table:{headerRows:1,widths:[60,'*',75,95],body:[['Date (WAT)','Movement / reference','Amount','Status'].map(text=>({text,bold:true,fillColor:'#dcefff'})),...rows]}},
+  'Simulated statement for assessment use only.'
+ ]))
+}

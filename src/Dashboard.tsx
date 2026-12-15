@@ -1,3 +1,4 @@
+import {CustomerSimulation} from './SimulationPanel'
 import {AccountLoadError,readAccountWithRetry,retryableAccountStatus} from '../shared/account-bootstrap.ts'
 import {CustomerNotices} from './CustomerNotices'
 import {DashboardHome,DashboardDialog} from './DashboardHome'
@@ -32,7 +33,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
   const [salarySetup,setSalarySetup]=useState(false)
   const [page,setPage] = useState<'dashboard'|'wallet'|'rules'|'transactions'>('dashboard')
   const [data, setData] = useState<{ profile: boolean, status: Status | null, payday?: number, wallets: bigint, received: bigint, allocated: bigint, remaining: bigint, reserved: bigint }>()
-  const [accounting,setAccounting] = useState<{mode:'legacy'|'frozen'|'wallet',salary_kobo?:string,savings_kobo?:string,reserved_kobo?:string,spendable_kobo?:string,onboarding?:boolean}>()
+  const [accounting,setAccounting] = useState<{mode:'legacy'|'frozen'|'wallet',salary_kobo?:string,savings_kobo?:string,reserved_kobo?:string,spendable_kobo?:string,onboarding?:boolean,simulation_enabled?:boolean}>()
   const [method, setMethod] = useState('bvn')
   const [message, setMessage] = useState('')
   const [verificationMessage,setVerificationMessage]=useState('')
@@ -153,6 +154,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
   if(!permitted&&!enrolling)return <div className="workspace figma-workspace">{header}<section className="panel account-bootstrap" aria-busy={loadingAccount}><h2>{accounting?.mode==='frozen'?'Account temporarily restricted':loadingAccount?'Loading your dashboard…':'Account unavailable'}</h2><p role={accountError&&!loadingAccount?'alert':'status'}>{accounting?.mode==='frozen'?'Financial activity is temporarily unavailable during account migration.':loadingAccount?'Securely checking your account.':accountError?'We could not verify your account. Retry or sign in again.':'Checking account access.'}</p>{!loadingAccount&&<button onClick={()=>void load().catch(()=>{})}>Retry account check</button>}</section></div>
   return <div className="workspace figma-workspace">{header}
    {message&&<p role="status">{message}</p>}
+   {mode==='wallet'&&!enrolling&&accounting?.simulation_enabled===true&&<CustomerSimulation key={user.id+':'+page} userId={user.id}/>}
    {enrolling?<section className="finance">{kyc}</section>:page==='dashboard'?(data||mode==='wallet'?<DashboardHome key={user.id+':'+mode} name={name} ready={ready} profile={hasProfile} load={homeLoad} revision={analyticsRevision} actions={actions}/>:<section className="finance"><p>Loading your account…</p><button onClick={()=>load().catch(()=>setMessage('Unable to load account.'))}>Refresh</button></section>):page==='transactions'?(mode==='wallet'?<WalletHistoryView userId={user.id}/>:<Statements userId={user.id}/>):hasProfile?<Finance key={user.id+':'+page+':'+createWallet} userId={user.id} initial={page} showRules={()=>go('rules')} accountingMode={mode} initialCreate={createWallet}/>:<section className="finance"><h2>Complete your profile</h2><button onClick={profile}>Add your phone number first →</button></section>}
    {homeDialog==='onboarding'&&!enrolling&&data&&<DashboardDialog title="Complete Onboarding" close={()=>{setVerificationMessage('');setCanRestart(false);setHomeDialog(undefined)}}>{kyc}</DashboardDialog>}
    {homeDialog==='account'&&<DashboardDialog title="Salary account details" close={()=>setHomeDialog(undefined)}>{mode==='wallet'?<WalletSalaryAccount userId={user.id}/>:active&&status?<section className="panel"><p>{status.bank} · {status.account_name}</p><strong>{status.account_number}</strong><button onClick={()=>navigator.clipboard.writeText(status.account_number!).then(()=>setMessage('Account number copied.')).catch(()=>setMessage('Select account number to copy.'))}>Copy number</button><p>Sandbox only. Never send real money.</p></section>:<p>Account not yet available.</p>}</DashboardDialog>}

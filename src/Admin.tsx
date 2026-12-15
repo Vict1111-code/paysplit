@@ -1,3 +1,4 @@
+import {AdminSimulation} from './SimulationPanel'
 import {AdminFinancialTable,FinancialState} from './AdminFinancialTable'
 import {AdminCustomerDirectory,AdminCustomerIdentity} from './AdminCustomerDirectory'
 import {AdminWalletOverview} from './AdminWalletOverview'
@@ -12,7 +13,7 @@ import './admin.css'
 import { WalletAdminPanel } from './WalletAdminPanel'
 
 type Rule = {id:string,name:string,destination:string,amount:number,priority:number,status:string,kind:string}
-type Details = { financial:FinancialInspection,profile:Customer, revision:string, rules:Rule[], destinations:{
+type Details = { simulation_enabled?:boolean,financial:FinancialInspection,profile:Customer, revision:string, rules:Rule[], destinations:{
   id:string,name:string,category:string,kind:string,bank:string,suffix:string,balance:string,target:number
 }[] }
 type Overview = {
@@ -220,7 +221,8 @@ export function Admin({user,reset}:{user:User,reset:()=>void}) {
             <button disabled={busy} onClick={()=>{ setPay(false);setReview(undefined) }}>Cancel</button>
           </>}
         </section>
-        <WalletAdminPanel key={customer.id} owner={customer.id} request={adminRequest}/>
+        {detail?.simulation_enabled===true&&<AdminSimulation key={'simulation:'+customer.id} owner={customer.id} request={adminRequest}/>}
+         <WalletAdminPanel key={customer.id} owner={customer.id} request={adminRequest}/>
         <nav className="admin-inspection-tabs" aria-label="Customer inspection">{['Transactions','Split rules','Wallets','Beneficiaries','Profile & verification'].map(t=>
           <button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}</nav>
         {financial?.mode==='wallet'&&['Transactions','Wallets','Beneficiaries'].includes(tab)?<AdminWalletRecords data={financial} tab={tab}/>:!legacy&&['Transactions','Wallets','Beneficiaries'].includes(tab)?<section className="panel"><p>Financial records unavailable for this accounting mode.</p></section>:tab==='Transactions' ? transactions : <section className="panel">

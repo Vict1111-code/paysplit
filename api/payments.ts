@@ -1,3 +1,4 @@
+import {simulationEnabled,simulationCustomer,simulationRpc} from '../server/simulation.js'
 import {sandboxFinancialHold,sandboxPaymentAllowed} from '../server/sandbox-financial-hold.js'
 import {ownWalletAnalytics} from '../server/wallet-analytics.js'
 import {reviewManual,runManual,ownSplitHistory} from '../server/wallet-manual.js'
@@ -31,6 +32,10 @@ export default {
       const db=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}})
       if (req.method==='GET') {
         if (!cron || auth!=='Bearer '+cron) return reply(401)
+        if(simulationEnabled(process.env)){
+          const result=await simulationRpc(db,'simulation_due_batch')
+          return reply(result.status,{simulation:result.body})
+        }
         if(sandboxFinancialHold())return reply(503,{code:'SANDBOX_FINANCIAL_HELD'})
         if (!key?.startsWith('hp_test_sk_')) return reply(503)
         const failed=await syncAccounts(db,key)
@@ -81,8 +86,15 @@ export default {
       const {data:{user},error} = await db.auth.getUser(auth.slice(7))
       if (error || !user?.email_confirmed_at) return reply(401)
       const body = await req.json()
+      if(['simulation-summary','simulation-review','simulation-run'].includes(body?.action)){
+        const result=await simulationCustomer(db,user.id,auth.slice(7),body,process.env)
+        return reply(result.status,result.body)
+      }
       if(!sandboxPaymentAllowed(body?.action))return reply(503,{code:'SANDBOX_FINANCIAL_HELD'})
-      if(body.action==='accounting') return reply(200,await customerAccountingSummary(db,user.id))
+      if(body.action==='accounting'){
+        const summary=await customerAccountingSummary(db,user.id)
+        return reply(200,{...summary,...(summary.mode==='wallet'&&simulationEnabled(process.env)?{simulation_enabled:true}:{})})
+      }
       const mode=await accountingMode(db,user.id)
       if(body.action==='wallet-analytics'){
         if(mode!=='wallet')return reply(409,{code:'ACCOUNTING_MODE_HELD'})
