@@ -27,6 +27,7 @@ begin
   if r::boolean then raise exception 'Unexpected release data: %',t; end if;
  end loop;
  foreach f in array array[
+ 'paysplit_private.wallet_credit_notice()','paysplit_private.wallet_split_notice()','paysplit_private.wallet_payout_notice()',
  'public.prepare_wallet_funding(uuid,uuid,uuid,uuid,uuid,text,bigint)',
  'public.claim_wallet_funding(uuid,uuid,uuid)',
  'public.claim_reviewed_wallet_funding(uuid,uuid,uuid)',
