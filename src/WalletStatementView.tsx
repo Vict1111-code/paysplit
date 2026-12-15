@@ -44,7 +44,7 @@ export function WalletStatementView({userId}:{userId:string}){
   }catch{setError('Could not export report. Retry.')}finally{setExporting(false)}
  }
  const ready=report&&report.start===start&&report.end===end
- return <section className="panel">
+ return <section className="panel" id="wallet-statement">
   <h2>Wallet salary ledger statement</h2>
   <p>Posted entries, West Africa Time. Internal savings are not external payments. Excludes pending reservations.</p>
   <div className="reportTools">
