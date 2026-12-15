@@ -35,14 +35,13 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
   const [accounting,setAccounting] = useState<{mode:'legacy'|'frozen'|'wallet',salary_kobo?:string,savings_kobo?:string,reserved_kobo?:string,spendable_kobo?:string,onboarding?:boolean}>()
   const [method, setMethod] = useState('bvn')
   const [message, setMessage] = useState('')
+  const [verificationMessage,setVerificationMessage]=useState('')
   const [loadingAccount,setLoadingAccount]=useState(true)
   const [accountError,setAccountError]=useState(false)
   const accountRequest=useRef<Promise<void>|null>(null)
   const [busy, setBusy] = useState(false)
   const [canRestart, setCanRestart] = useState(false)
-  const [nativeKyc,setNativeKyc]=useState(false)
   const inFlight = useRef(false)
-  const autoCheckedAt = useRef(0)
   const load = useCallback(():Promise<void> => {
     if(accountRequest.current)return accountRequest.current
     setLoadingAccount(true);setAccountError(false)
@@ -83,7 +82,8 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
   async function act(action: 'start' | 'check' | 'restart' | 'payday', day?: number) {
     if (inFlight.current) return
     inFlight.current = true
-    setMessage('')
+    const report=action==='payday'?setMessage:setVerificationMessage
+    report('')
     setBusy(true)
     try {
       if (action === 'payday') {
@@ -99,17 +99,17 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
             'Content-Type': 'application/json' }, body: JSON.stringify({ action, method })
         })
         if (!response.headers.get('content-type')?.includes('application/json')) {
-          setMessage('Verification requires the PaySplit API. Use the server-enabled sandbox.')
+          report('Verification requires the PaySplit API. Use the server-enabled sandbox.')
           return
         }
         const result = await response.json()
         setCanRestart(result.canRestart === true)
-        setMessage(result.message ?? (result.state === 'pending' ? 'Verification is still in progress.' : result.state === 'failed' ? 'Verification unsuccessful. Start a new check.' : ''))
+        report(result.message ?? (result.state === 'pending' ? 'Verification is still in progress.' : result.state === 'failed' ? 'Verification unsuccessful. Start a new check.' : ''))
         if (!response.ok && !result.message) throw Error()
       }
       await load()
     } catch {
-      setMessage('Unable to save or check your progress. Check your connection and try again.')
+      report('Unable to save or check your progress. Check your connection and try again.')
     } finally {
       inFlight.current = false
       setBusy(false)
@@ -118,19 +118,6 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
 
   const enrolling=accounting?.mode==='frozen'&&accounting.onboarding===true
   const status = accounting?.mode==='legacy'||enrolling?data?.status:undefined
-  useEffect(() => {
-    if (nativeKyc || !status || !['started','pending','verified'].includes(status.state)) return
-    const refresh = () => {
-      if (document.visibilityState !== 'visible' || inFlight.current) return
-      if (Date.now() - autoCheckedAt.current >= 30_000) {
-        autoCheckedAt.current = Date.now()
-        void act('check')
-      } else void load().catch(() => {})
-    }
-    window.addEventListener('focus', refresh)
-    const timer = window.setInterval(refresh, 15000)
-    return () => { window.removeEventListener('focus', refresh); window.clearInterval(timer) }
-  }, [status?.state, load,nativeKyc])
   const active = status?.state === 'active'
   const verified = status?.state === 'verified'
   const first = user.user_metadata.first_name
@@ -139,7 +126,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
   const homeLoad=useCallback(()=>loadHome(user.id,mode,data),[user.id,mode,data])
   const go=(p:typeof page)=>{setCreateWallet(false);setPage(p);if(p==='dashboard')void load().catch(()=>{})}
   const ready=mode==='wallet'||!!active,hasProfile=mode==='wallet'||!!data?.profile
-  const actions={configure:()=>setSalarySetup(true),create:()=>{setCreateWallet(true);setPage('wallet')},transactions:()=>go('transactions'),rules:()=>go('rules'),wallets:()=>go('wallet'),account:()=>setHomeDialog('account'),activity:()=>setHomeDialog('activity'),notifications:()=>setHomeDialog('notifications'),onboard:()=>setHomeDialog('onboarding')}
+  const actions={configure:()=>setSalarySetup(true),create:()=>{setCreateWallet(true);setPage('wallet')},transactions:()=>go('transactions'),rules:()=>go('rules'),wallets:()=>go('wallet'),account:()=>setHomeDialog('account'),activity:()=>setHomeDialog('activity'),notifications:()=>setHomeDialog('notifications'),onboard:()=>{setVerificationMessage('');setCanRestart(false);setHomeDialog('onboarding')}}
   const name=typeof first==='string'?first.trim().replace(/^./,c=>c.toUpperCase()):''
   const permitted=accounting?.mode==='legacy'||accounting?.mode==='wallet'
   const header=<header><a className="logo" href="#dashboard" onClick={e=>{e.preventDefault();go('dashboard')}}><i/>Paysplit</a>{permitted&&<nav aria-label="Main navigation">{([['dashboard','Dashboard'],['transactions','Transactions'],['wallet','Destination'],['rules','Split Rules']] as const).map(([id,label])=><button key={id} aria-pressed={page===id} onClick={()=>go(id)}>{label}</button>)}</nav>}<div className="dash-header-actions"><button aria-label="Search transactions" onClick={()=>go('transactions')} disabled={!permitted}><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg></button><button aria-label="Notifications" disabled={!permitted} onClick={()=>setHomeDialog('notifications')}><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M6 9a6 6 0 0 1 12 0c0 6 3 6 3 8H3c0-2 3-2 3-8M10 21h4"/></svg></button><button onClick={profile} aria-label="My profile">◉ {name||'Profile'}</button></div></header>
@@ -155,9 +142,10 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
           <button onClick={() => navigator.clipboard.writeText(status.account_number!)
             .then(() => setMessage('Account number copied.')).catch(() => setMessage('Select the account number to copy it.'))}>Copy number</button>
           <p>Sandbox only. Never send real money.</p>
-        </> : <NativeKyc key={user.id} userId={user.id} onComplete={load} onAvailability={setNativeKyc}>
+        </> : <NativeKyc key={user.id} userId={user.id} onComplete={load} onAvailability={()=>{}}>
           <p>{verified?'A previous identity verification is recorded. Check salary account status.':'Your previous verification attempt is preserved. No new Dojah window will open.'}</p>
           <button type="button" disabled={busy} onClick={()=>act('check')}>Check verification status</button>
+          {verificationMessage&&<p className="kyc-status-message" role="status">{verificationMessage}</p>}
           {canRestart&&<p>Previous session unavailable. Contact the assessment operator for account review before switching verification methods.</p>}
         </NativeKyc>}
       </div></section>):null
@@ -165,7 +153,7 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
   return <div className="workspace figma-workspace">{header}
    {message&&<p role="status">{message}</p>}
    {enrolling?<section className="finance">{kyc}</section>:page==='dashboard'?(data||mode==='wallet'?<DashboardHome key={user.id+':'+mode} name={name} ready={ready} profile={hasProfile} load={homeLoad} revision={analyticsRevision} actions={actions}/>:<section className="finance"><p>Loading your account…</p><button onClick={()=>load().catch(()=>setMessage('Unable to load account.'))}>Refresh</button></section>):page==='transactions'?(mode==='wallet'?<WalletHistoryView userId={user.id}/>:<Statements userId={user.id}/>):hasProfile?<Finance key={user.id+':'+page+':'+createWallet} userId={user.id} initial={page} showRules={()=>go('rules')} accountingMode={mode} initialCreate={createWallet}/>:<section className="finance"><h2>Complete your profile</h2><button onClick={profile}>Add your phone number first →</button></section>}
-   {homeDialog==='onboarding'&&!enrolling&&data&&<DashboardDialog title="Complete Onboarding" close={()=>setHomeDialog(undefined)}>{kyc}</DashboardDialog>}
+   {homeDialog==='onboarding'&&!enrolling&&data&&<DashboardDialog title="Complete Onboarding" close={()=>{setVerificationMessage('');setCanRestart(false);setHomeDialog(undefined)}}>{kyc}</DashboardDialog>}
    {homeDialog==='account'&&<DashboardDialog title="Salary account details" close={()=>setHomeDialog(undefined)}>{mode==='wallet'?<WalletSalaryAccount userId={user.id}/>:active&&status?<section className="panel"><p>{status.bank} · {status.account_name}</p><strong>{status.account_number}</strong><button onClick={()=>navigator.clipboard.writeText(status.account_number!).then(()=>setMessage('Account number copied.')).catch(()=>setMessage('Select account number to copy.'))}>Copy number</button><p>Sandbox only. Never send real money.</p></section>:<p>Account not yet available.</p>}</DashboardDialog>}
    {homeDialog==='activity'&&<DashboardDialog title="Salary split runs" close={()=>setHomeDialog(undefined)}>{mode==='wallet'?<WalletSplitRuns userId={user.id} refresh={load}/>:<Activity active={!!active} userId={user.id} refresh={load}/>}</DashboardDialog>}
    {homeDialog==='notifications'&&<DashboardDialog title="Notifications" close={()=>setHomeDialog(undefined)}><CustomerNotices key={user.id} userId={user.id}/></DashboardDialog>}
