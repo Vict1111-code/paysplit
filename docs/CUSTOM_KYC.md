@@ -10,3 +10,6 @@ Native verification now additionally requires the explicit onboarding stage at r
 
 ## Live camera positioning
 The capture screen uses pinned MediaPipe Tasks Vision 0.10.32, BlazeFace short-range version 1 and same-origin WASM/model assets prepared at build time. Local face boxes, eye tilt and scene luminance provide advisory messages; no intermediate frames, landmarks, or measurements are uploaded. Four stable samples are required for normal capture. If the detector is unavailable, clearly labeled manual positioning remains possible; Dojah still determines identity and liveness. No client-side guidance is an authorization or anti-spoofing check. Test with varied lighting, devices and skin tones before wider rollout.
+
+## Official sandbox test identities
+The authenticated, available native KYC status response returns the documented Dojah sandbox test values (BVN 22222222222, NIN 70123456789). The identity step offers a method-specific fill button only when that server capability is present; filling a number clears consent and does not submit or approve identity. Source: https://docs.dojah.io/api-reference/get-started/sandbox-test-data . Provider evidence and wallet provisioning checks remain mandatory.
