@@ -15,3 +15,5 @@ test('notice projection omits owner and rejects duplicate or invalid states',()=
  assert.equal(noticeCategory(r.id),'Salary')
  assert.equal(emailLabels.sending,'Delivery unconfirmed')
 })
+
+test('wallet and legacy terminal outcomes share the transfer category',()=>{for(const state of ['succeeded','failed','reversed'])assert.equal(noticeCategory(state+':wallet:fixture'),'Transfer');assert.equal(noticeCategory('done:wallet:fixture'),'Split')})
