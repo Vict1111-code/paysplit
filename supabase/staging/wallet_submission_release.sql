@@ -319,3 +319,60 @@ begin
 end $analytics$;
 revoke all on function public.wallet_dashboard_analytics(uuid) from public,anon,authenticated,service_role;
 grant execute on function public.wallet_dashboard_analytics(uuid) to service_role;
+
+-- Transactional outbox: only committed wallet events become visible to
+-- customers and the existing SMTP worker. No provider calls from triggers.
+create function paysplit_private.wallet_credit_notice()
+returns trigger language plpgsql security invoker set search_path='' as $notice$
+begin
+ insert into public.notifications(id,user_id,message)
+ values('deposit:wallet:'||new.payment_id,new.user_id,'A confirmed salary credit has been posted. Review your salary balance.')
+ on conflict(id) do nothing;
+ return new;
+end $notice$;
+create trigger wallet_credit_notice after insert on public.wallet_posted_credits
+ for each row execute function paysplit_private.wallet_credit_notice();
+
+create function paysplit_private.wallet_split_notice()
+returns trigger language plpgsql security invoker set search_path='' as $notice$
+declare has_payout boolean;
+begin
+ has_payout:=exists(select from jsonb_array_elements(new.plan->'lines') l where l.value->>'state'='payout');
+ insert into public.notifications(id,user_id,message)
+ values(case when has_payout then 'plan:wallet:' else 'done:wallet:' end||new.payment_id,new.user_id,
+ case when has_payout then 'Salary split instructions recorded. Beneficiary transfers require settlement; review your allocation status.'
+ else 'Salary split processed. Review posted savings and skipped rule outcomes.' end)
+ on conflict(id) do nothing;
+ return new;
+end $notice$;
+create trigger wallet_split_notice after insert on public.wallet_split_runs
+ for each row execute function paysplit_private.wallet_split_notice();
+
+create function paysplit_private.wallet_payout_notice()
+returns trigger language plpgsql security invoker set search_path='' as $notice$
+begin
+ if new.state is not distinct from old.state or new.state not in ('succeeded','failed','reversed') then return new; end if;
+ insert into public.notifications(id,user_id,message)
+ values(new.state||':wallet:'||new.id,new.user_id,
+ case new.state when 'succeeded' then 'A beneficiary transfer was confirmed successful.'
+ when 'failed' then 'A beneficiary transfer failed. Review the recorded outcome.'
+ else 'A beneficiary transfer was reversed. Review your updated balance.' end)
+ on conflict(id) do nothing;
+ -- A pending reservation is not a completed split. Only terminal outcomes
+ -- on all instructions may produce the final summary. Reversal gets its
+ -- own mandatory notice without duplicating the original summary.
+ if exists(select from public.wallet_split_runs r
+ where r.user_id=new.user_id and r.payment_id=new.payment_id
+ and exists(select from jsonb_array_elements(r.plan->'lines') l where l.value->>'state'='payout'))
+ and not exists(select from public.wallet_payout_reservations p
+ where p.user_id=new.user_id and p.payment_id=new.payment_id
+ and p.state not in ('succeeded','failed','reversed')) then
+ insert into public.notifications(id,user_id,message)
+ values('done:wallet:'||new.payment_id,new.user_id,'Salary split processed. Review the final allocation and transfer outcomes.')
+ on conflict(id) do nothing;
+ end if;
+ return new;
+end $notice$;
+create trigger wallet_payout_notice after update of state on public.wallet_payout_reservations
+ for each row execute function paysplit_private.wallet_payout_notice();
+revoke all on function paysplit_private.wallet_credit_notice(),paysplit_private.wallet_split_notice(),paysplit_private.wallet_payout_notice() from public,anon,authenticated,service_role;

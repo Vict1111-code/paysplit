@@ -95,3 +95,18 @@ test('submission confirmation is disabled by default and binds every reviewed fi
  assert.deepEqual(await valid.send({body}),{status:202,body:{state:'unconfirmed',id:requestId}})
  assert.equal(submissions,1)
 })
+
+test('customer inspection returns no financial report after admin denial',async()=>{
+ const f=fixture({rpc:{data:{denied:true},error:null}})
+ assert.equal((await f.send({body:{operation:'customer',target:owner}})).status,403)
+ assert.equal(f.calls.length,2)
+})
+test('legacy inspection works before candidate schema is installed',async()=>{
+ const f=fixture({env:{PAYSPLIT_ACCOUNTING_FENCE:'false'},rpc:{data:{profile:{id:owner},revision:'fixture',destinations:[],rules:[]},error:null}})
+ const r=await f.send({body:{operation:'customer',target:owner}})
+ assert.equal(r.status,200);assert.deepEqual(r.body.financial,{mode:'legacy'});assert.equal(f.calls.length,2)
+})
+test('customer mismatch is rejected before any financial reads',async()=>{
+ const f=fixture({rpc:{data:{profile:{id:id(99)},revision:'fixture'},error:null}})
+ assert.equal((await f.send({body:{operation:'customer',target:owner}})).status,409);assert.equal(f.calls.length,2)
+})

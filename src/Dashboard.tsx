@@ -1,3 +1,4 @@
+import {CustomerNotices} from './CustomerNotices'
 import {DashboardHome,DashboardDialog} from './DashboardHome'
 import {loadHome} from './dashboard-home-data'
 import {WalletAnalytics} from './WalletAnalytics'
@@ -174,13 +175,8 @@ export function Dashboard({ user, profile }: { user: User, profile: () => void }
    {homeDialog==='onboarding'&&!enrolling&&data&&<DashboardDialog title="Complete Onboarding" close={()=>setHomeDialog(undefined)}>{kyc}</DashboardDialog>}
    {homeDialog==='account'&&<DashboardDialog title="Salary account details" close={()=>setHomeDialog(undefined)}>{mode==='wallet'?<WalletSalaryAccount userId={user.id}/>:active&&status?<section className="panel"><p>{status.bank} · {status.account_name}</p><strong>{status.account_number}</strong><button onClick={()=>navigator.clipboard.writeText(status.account_number!).then(()=>setMessage('Account number copied.')).catch(()=>setMessage('Select account number to copy.'))}>Copy number</button><p>Sandbox only. Never send real money.</p></section>:<p>Account not yet available.</p>}</DashboardDialog>}
    {homeDialog==='activity'&&<DashboardDialog title="Salary split runs" close={()=>setHomeDialog(undefined)}>{mode==='wallet'?<WalletSplitRuns userId={user.id} refresh={load}/>:<Activity active={!!active} userId={user.id} refresh={load}/>}</DashboardDialog>}
-   {homeDialog==='notifications'&&<DashboardDialog title="Notifications" close={()=>setHomeDialog(undefined)}><DashboardNotices userId={user.id}/></DashboardDialog>}
+   {homeDialog==='notifications'&&<DashboardDialog title="Notifications" close={()=>setHomeDialog(undefined)}><CustomerNotices key={user.id} userId={user.id}/></DashboardDialog>}
    {homeDialog==='analytics'&&mode==='wallet'&&<DashboardDialog title="Financial analytics" close={()=>setHomeDialog(undefined)}><WalletAnalytics userId={user.id} revision={analyticsRevision} onConfigure={()=>{setHomeDialog(undefined);setSalarySetup(true)}} onRules={()=>{setHomeDialog(undefined);go('rules')}}/></DashboardDialog>}
    {mode==='wallet'&&page==='dashboard'&&!enrolling&&<section className="finance" style={{paddingBottom:20,marginTop:0}}><button onClick={()=>setHomeDialog('analytics')}>View detailed analytics ›</button></section>}
    {salarySetup&&!enrolling&&<SalarySetup key={user.id} userId={user.id} mode={mode} onClose={()=>setSalarySetup(false)} onFinish={()=>{setSalarySetup(false);go('dashboard')}}/>}</div>
-}
-function DashboardNotices({userId}:{userId:string}){
- const [notes,setNotes]=useState<string[]>(),[error,setError]=useState(false)
- useEffect(()=>{let active=true;client!.from('notifications').select('message').eq('user_id',userId).order('created_at',{ascending:false}).limit(25).then(r=>{if(active){if(r.error)setError(true);else setNotes(r.data.map(n=>n.message))}});return()=>{active=false}},[userId])
- return error?<p role="alert">Notifications unavailable.</p>:!notes?<p>Loading notifications…</p>:notes.length?<div>{notes.map((n,i)=><p key={i}>{n}</p>)}</div>:<p>No notifications yet.</p>
 }

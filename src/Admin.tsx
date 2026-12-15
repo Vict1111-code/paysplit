@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react'
+import {AdminWalletRecords,type FinancialInspection} from './AdminWalletRecords'
+import React, { useEffect, useState, useRef } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { client } from './client'
 import { hundredths,money } from '../shared/plan.ts'
@@ -8,7 +9,7 @@ import './admin.css'
 import { WalletAdminPanel } from './WalletAdminPanel'
 
 type Rule = {id:string,name:string,destination:string,amount:number,priority:number,status:string,kind:string}
-type Details = { profile:Customer, revision:string, rules:Rule[], destinations:{
+type Details = { financial:FinancialInspection,profile:Customer, revision:string, rules:Rule[], destinations:{
   id:string,name:string,category:string,kind:string,bank:string,suffix:string,balance:string,target:number
 }[] }
 type Overview = {
@@ -69,6 +70,8 @@ export function Admin({user,reset}:{user:User,reset:()=>void}) {
   const [tab,setTab]=useState('Transactions')
   const [review,setReview]=useState<{id:string,amount:number}>()
   const [pay,setPay]=useState(false)
+  const guard=useRef(false)
+  const [directoryPage,setDirectoryPage]=useState(1)
 
   async function reload() {
     const overview=await adminRequest<Overview>('overview')
@@ -76,16 +79,18 @@ export function Admin({user,reset}:{user:User,reset:()=>void}) {
   }
   useEffect(()=>{ reload().catch(e=>setMessage(e.message)).finally(()=>setBusy(false)) },[])
   async function run(fn:()=>Promise<void>) {
-    if (busy) return
+    if (busy||guard.current) return
+    guard.current=true
     setBusy(true)
     setMessage('')
     try { await fn() } catch(e) { setMessage(e instanceof Error ? e.message : 'Request failed. Refresh to check status.') }
-    finally { setBusy(false) }
+    finally { guard.current=false;setBusy(false) }
   }
   function visit(next:Page) {
     setPage(next)
     setDetail(undefined)
     setQuery('')
+    setDirectoryPage(1)
     setStatus('')
     setDay('')
     setReview(undefined)
@@ -99,7 +104,7 @@ export function Admin({user,reset}:{user:User,reset:()=>void}) {
       visit('Manage users')
       setDetail(result)
       setTab('Transactions')
-      setPay(submit)
+      setPay(submit&&result.financial?.mode==='legacy')
       window.scrollTo(0,0)
     })
   }
@@ -113,20 +118,23 @@ export function Admin({user,reset}:{user:User,reset:()=>void}) {
   const name=(id:string)=>names.get(id)??id
   const count=customers.filter(verified).length
   const customer=detail?.profile
+  const financial=detail?.financial
+  const legacy=financial?.mode==='legacy'
   const pending=(id:string)=>runs.some(r=>r.customer===id && r.state==='pending')
   const match=(value:string)=>value.toLowerCase().includes(query.trim().toLowerCase())
   const people=customers.filter(c=>match(c.name+' '+c.email) && (!status || c.state===status))
+  const pagesCount=Math.max(1,Math.ceil(people.length/10)),currentPage=Math.min(directoryPage,pagesCount)
   const records=credits.filter(c=>(!customer || c.user_id===customer.id) &&
     match(name(c.user_id)+' '+c.id) && (!day || lagosDay(c.paid_at)===day) && (!status || summarize(c).status===status))
   const rules=detail?.rules.filter(r=>r.status==='active')??[]
   const ruleList=(items:Rule[])=>items.length ? items.map(r=><p key={r.id}>
     #{r.priority} {r.name} → {r.destination} · {ruleValue(r)} · {r.status}</p>) : <p>No matching rules.</p>
   const filter=(values:string[]) => <div className="tools">
-    <input type="search" placeholder="Search" aria-label="Search" value={query} onChange={e=>setQuery(e.target.value)}/>
-    <select aria-label="Status" value={status} onChange={e=>setStatus(e.target.value)}>
+    <input type="search" placeholder="Search" aria-label="Search" value={query} onChange={e=>{setQuery(e.target.value);setDirectoryPage(1)}}/>
+    <select aria-label="Status" value={status} onChange={e=>{setStatus(e.target.value);setDirectoryPage(1)}}>
       <option value="">All statuses</option>{values.map(v=><option key={v}>{v}</option>)}</select>
   </div>
-  const transactions=<section className="panel"><h2>{page==='Overview'?'Recent salary receipts':'Salary transactions'}</h2>
+  const transactions=<section className="panel"><h2>{page==='Overview'?'Recent legacy salary receipts':'Legacy salary transactions'}</h2>
     {page!=='Overview' && <div className="tools">{filter(['successful','partial','pending','failed','available','additional'])}
       <input type="date" aria-label="Payment date in Lagos" value={day} onChange={e=>setDay(e.target.value)}/></div>}
     {!records.length && <p>No matching salary receipts.</p>}
@@ -136,15 +144,16 @@ export function Admin({user,reset}:{user:User,reset:()=>void}) {
     <h2>{page==='Overview'?'Recent users':'All users'}</h2>
     {page!=='Overview' && filter(['unverified','started','pending','failed','verified','active'])}
     {!people.length && <p>No matching customers.</p>}
-    {people.slice(0,page==='Overview'?5:undefined).map(c=><div className="person" key={c.id}>
+    {people.slice(page==='Overview'?0:(currentPage-1)*10,page==='Overview'?5:currentPage*10).map(c=><div className="person" key={c.id}>
       <button disabled={busy} onClick={()=>inspect(c.id)}>{c.name}<span>{c.email}</span></button>
       <span>{verified(c)?'Verified':c.state}</span>
       {page!=='Overview' && (c.eligible && !pending(c.id) ?
         <button className="button" disabled={busy} onClick={()=>inspect(c.id,true)}>Salary pay-in</button> :
         <span>{eligibleReason(c)||'Request pending'}</span>)}
     </div>)}
+    {page!=='Overview'&&<footer className="admin-pagination"><span>{people.length} matching customers · Page {currentPage} of {pagesCount}</span><button disabled={busy||currentPage===1} onClick={()=>setDirectoryPage(currentPage-1)}>Previous</button><button disabled={busy||currentPage===pagesCount} onClick={()=>setDirectoryPage(currentPage+1)}>Next</button></footer>}
   </section>
-  const requests=<section className="panel"><h2>Sandbox funding requests</h2>
+  const requests=<section className="panel"><h2>Legacy sandbox funding requests</h2>
     <p>Transfer status is separate from confirmed salary. Check the customer’s incoming transactions for split results.</p>
     {!runs.length && <p>No requests yet.</p>}
     {runs.map(r=><details key={r.id}><summary>{name(r.customer)} · {money(r.amount)} · {r.state}</summary>
@@ -173,7 +182,7 @@ export function Admin({user,reset}:{user:User,reset:()=>void}) {
       {(busy||message) && <p role="status">{busy?'Working…':message}</p>}
       {!detail && ['Overview','Manage users'].includes(page) && <Stats items={[
         ['Total users',customers.length],['Verified users',count],['Not verified',customers.length-count],
-        ['Confirmed salary',money(credits.reduce((sum,c)=>sum+BigInt(c.amount),0n))]
+        ['Legacy confirmed salary',money(credits.reduce((sum,c)=>sum+BigInt(c.amount),0n))]
       ]}/>}
       {page==='Overview' && <div className="adminGrid">{directory}{transactions}</div>}
       {page==='Transactions' && transactions}
@@ -187,10 +196,10 @@ export function Admin({user,reset}:{user:User,reset:()=>void}) {
           ['Beneficiaries',detail.destinations.filter(d=>d.kind==='beneficiary').length],
           ['Active rules',rules.length],['Expected payday',customer.payday??'Not set']]}/>
         <section className="panel">
-          <p>{customer.email} · {customer.state} · {customer.bank} {mask(customer.suffix)}</p>
-          {eligibleReason(customer) || (pending(customer.id)?'Request pending': !pay &&
-            <button className="button" onClick={()=>setPay(true)}>Test salary pay-in</button>)}
-          {pay && customer.eligible && !pending(customer.id) && <>
+          <p>{customer.email} · {customer.state} · Accounting: {financial?.mode??'unavailable'}</p>{legacy&&<p>{customer.bank} {mask(customer.suffix)}</p>}{financial?.mode==='frozen'&&<p role="status">Financial records held during account migration.</p>}
+          {legacy&&(eligibleReason(customer) || (pending(customer.id)?'Request pending': !pay &&
+            <button className="button" onClick={()=>setPay(true)}>Test salary pay-in</button>))}
+          {legacy && pay && customer.eligible && !pending(customer.id) && <>
             <h2>Review sandbox pay-in</h2>{ruleList(rules)}
             <p>Use test funds only. A second deposit in the same Lagos month won’t trigger a second automatic split.</p>
             {review ? <>
@@ -216,10 +225,10 @@ export function Admin({user,reset}:{user:User,reset:()=>void}) {
         <WalletAdminPanel key={customer.id} owner={customer.id} request={adminRequest}/>
         <nav>{['Transactions','Split rules','Wallets','Beneficiaries','Profile & verification'].map(t=>
           <button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}</nav>
-        {tab==='Transactions' ? transactions : <section className="panel">
+        {financial?.mode==='wallet'&&['Transactions','Wallets','Beneficiaries'].includes(tab)?<AdminWalletRecords data={financial} tab={tab}/>:!legacy&&['Transactions','Wallets','Beneficiaries'].includes(tab)?<section className="panel"><p>Financial records unavailable for this accounting mode.</p></section>:tab==='Transactions' ? transactions : <section className="panel">
           {tab==='Profile & verification' ? <><h2>{customer.state}</h2>
             <p>Phone {mask(customer.phone_suffix)} · {customer.method?.toUpperCase()??'No ID check'} · Joined {lagosDay(customer.created_at)}</p>
-            <p>Salary account · {customer.bank} {mask(customer.suffix)}</p></> :
+            {legacy?<p>Salary account · {customer.bank} {mask(customer.suffix)}</p>:<p>Use wallet account review for masked salary coordinates.</p>}</> :
             tab==='Split rules' ? ruleList(detail.rules) : <>
               <h2>{tab}</h2>
               {detail.destinations.filter(d=>d.kind===(tab==='Wallets'?'wallet':'beneficiary')).map(d=>
