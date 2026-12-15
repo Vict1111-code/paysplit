@@ -7,3 +7,48 @@
 @media(max-width:550px){.figma-workspace>header{padding:8px 12px}.figma-workspace>header nav{gap:8px;justify-content:space-between}.figma-workspace>header nav button{font-size:12px;padding:10px 0}.dash-header-actions{gap:5px}.dash-header-actions button{padding:7px}.dash-hero-inner{display:flex;flex-direction:column;align-items:stretch;padding:25px 16px 16px;gap:15px;min-height:0}.dash-notice{min-height:0;border-radius:16px;margin:0;box-shadow:none;padding:12px;gap:10px}.dash-notice p{font-size:14px}.dash-hero-actions{justify-content:space-between}.dash-primary,.dash-export{padding:10px 12px}.dash-body{padding:12px 9px}.dash-metrics{gap:8px;margin:0 0 12px}.dash-metric{padding:12px}.dash-balance{padding:12px 2px}.dash-metric>strong{margin:16px 0 6px;font-size:20px}.dash-balance-value strong{font-size:23px}.dash-metric>button{font-size:12px}.dash-financial-grid{padding:7px;gap:10px;border-radius:18px}.dash-chart{padding:12px 6px}.dash-plot{height:240px}.dash-column{padding:0 2px}.dash-axis{font-size:9px;max-width:52px}.dash-column small{font-size:9px}.dash-activity-tools input{width:100%}.dash-recent-footer{gap:7px}.dash-wallet-row strong{font-size:13px}}
 
 .account-bootstrap{width:min(600px,calc(100% - 32px));margin:72px auto;padding:28px;text-align:center}.account-bootstrap p{max-width:none;margin:16px auto}.account-bootstrap[aria-busy=true]{min-height:160px}
+
+/* Reference: dashboard.png and dashboard-2.png. Preserve real amounts and empty states. */
+.workspace.figma-workspace{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.figma-workspace>header{box-sizing:border-box;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);min-width:0}
+.figma-workspace>header .logo{min-width:0;font-size:16px;font-weight:600}
+.dash-header-actions{min-width:0}.dash-header-actions button:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.dash-hero{background:radial-gradient(ellipse at 35% 115%,#123243 0,transparent 62%),radial-gradient(ellipse at 68% 85%,#162b39 0,transparent 48%),linear-gradient(110deg,#030405,#101213 74%,#171717)}
+.dash-hero-inner{grid-template-columns:minmax(0,1fr) minmax(240px,23vw) minmax(0,1fr);min-height:clamp(270px,23.7vw,355px)}
+.dash-notice{min-height:clamp(205px,17vw,255px);gap:clamp(24px,3vw,42px)}
+.dash-notice-label{display:flex;align-items:center;gap:7px}
+.dash-notice-label svg{width:16px;height:16px}
+.dash-onboarding{margin:14px 3% 40px;background:linear-gradient(110deg,#fff,#f3f9fc);position:relative}
+.dash-onboarding::after{content:"";position:absolute;left:-2%;right:-2%;bottom:-16px;border-bottom:1px solid #e1e4e6;pointer-events:none}
+.dash-onboarding>span{display:grid;place-items:center;padding:10px;background:linear-gradient(#eaf4ff,#dceaff)}
+.dash-onboarding strong{color:#174c72}
+.dash-fund[data-recorded="true"]{background:#e8f6eb;color:#21663a}
+.dash-balance-value strong,.dash-metric>strong,.dash-wallet-row strong{overflow-wrap:anywhere;min-width:0}
+.dash-wallet-row{gap:10px;margin-bottom:5px}
+.dash-wallet-row:has(.dash-wallet-icon svg){min-height:64px}
+.dash-wallet-icon svg{width:23px;height:23px}
+.dash-home button:focus-visible,.figma-workspace>header button:focus-visible{outline:2px solid #0968ad;outline-offset:3px}
+@media(max-width:1050px){
+ .figma-workspace>header{grid-template-columns:minmax(0,1fr) minmax(0,auto)}
+ .dash-hero-inner{grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:260px}
+}
+@media(max-width:550px){
+ .figma-workspace>header nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;min-width:0}
+ .figma-workspace>header nav button{white-space:normal;line-height:1.2;min-width:0;overflow-wrap:anywhere}
+ .dash-header-actions button{padding:7px}.dash-header-actions button:last-child{max-width:105px}
+ .dash-hero-inner{min-height:0}.dash-notice{min-height:0;gap:12px}
+ .dash-onboarding{margin:4px 0 28px;padding:12px;gap:10px}.dash-onboarding>div{min-width:120px}
+ .dash-onboarding>button{width:100%}.dash-onboarding::after{left:0;right:0;bottom:-14px}
+ .dash-table-wrap{overflow:visible}
+ .dash-table-wrap table,.dash-table-wrap tbody{display:block;min-width:0;width:100%}
+ .dash-table-wrap thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .dash-table-wrap tbody tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:5px 9px;padding:12px;border-bottom:1px solid #e7e7e7}
+ .dash-table-wrap tbody tr:last-child{border-bottom:0}
+ .dash-table-wrap td{padding:0;border:0;min-width:0;overflow-wrap:anywhere;white-space:normal!important}
+ .dash-activity-label{grid-column:1;grid-row:1;font-size:13px;font-weight:600}
+ .dash-activity-amount{grid-column:2;grid-row:1;text-align:right!important;font-weight:600;max-width:40vw}
+ .dash-activity-kind{grid-column:1;grid-row:2;color:#666;text-transform:capitalize}
+ .dash-activity-state{grid-column:2;grid-row:2;text-align:right!important}
+ .dash-activity-date{grid-column:1/-1;grid-row:3;color:#666}
+}
+@media(max-width:360px){.dash-metrics{grid-template-columns:1fr}.dash-header-actions button:last-child{max-width:82px}}
