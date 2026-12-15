@@ -54,7 +54,7 @@ export function createAdminHandler(deps:AdminDependencies) { return {
       if(operation==='wallet_overview'){
         if(target!==null||Object.keys(payload).length)return reply(400)
         if(deps.env().PAYSPLIT_ACCOUNTING_FENCE!=='true')return reply(200,{state:'disabled'})
-        const r=await db.rpc('wallet_admin_overview',{actor_id:user.id,session_key:session})
+        const r=await db.rpc(simulationEnabled(env)?'simulation_admin_overview':'wallet_admin_overview',{actor_id:user.id,session_key:session})
         if(r.error)return reply(503)
         if(r.data?.state==='denied')return reply(403)
         return reply(200,parseWalletOverview(r.data))

@@ -60,7 +60,7 @@ export function walletStatementPdf(s:WalletStatement){
  const d=(v:string)=>decimal(BigInt(v))
  return pdfMake.createPdf(document(s.simulation?'SIMULATION — salary ledger statement':'Wallet salary ledger statement',[
  {text:s.start+' to '+s.end+' / NGN / Posted entries only',margin:[0,0,0,14]},
- 'Internal savings allocations are salary ledger debits, not external transfers. Pending reservations are excluded. This is not a provider wallet balance statement.',
+ s.simulation?'Test funds only. Savings and beneficiary allocations are simulated. This is not proof of bank settlement.':'Internal savings allocations are salary ledger debits, not external transfers. Pending reservations are excluded. This is not a provider wallet balance statement.',
  {columns:[['Opening',s.openingKobo],['Credits',s.incomingKobo],['Debits',s.outgoingKobo],['Closing',s.closingKobo]].map(([name,value])=>({
  stack:[name,{text:d(value),fontSize:12,bold:true}]
  })),margin:[0,14,0,18]},
@@ -78,7 +78,7 @@ export function walletEntryPdf(r:HistoryEntry){
  return pdfMake.createPdf(document(r.simulation?'SIMULATION — transaction receipt':'Wallet journal receipt',[
  {layout:'lightHorizontalLines',table:{widths:[130,'*'],body:fields.map(([label,value])=>[
  {text:label,color:'#485b72',margin:[0,8,0,8]},{text:value,bold:true,margin:[0,8,0,8]}])}},
- 'Records a posted journal movement only; not proof of bank settlement. Later reversals appear separately.'
+ r.simulation?'Test receipt only. No real money moved or bank settlement occurred.':'Records a posted journal movement only; not proof of bank settlement. Later reversals appear separately.'
  ]))
 }
 

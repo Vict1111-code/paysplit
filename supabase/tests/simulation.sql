@@ -56,10 +56,13 @@ begin
  if public.simulation_customer(v,sv,'summary')->>'available_kobo'<>'20000000' then raise exception 'Scheduled execution failed'; end if;
  perform public.simulation_due_batch();
  if public.simulation_customer(v,sv,'summary')->>'available_kobo'<>'20000000' then raise exception 'Scheduled replay'; end if;
+ if public.simulation_admin_overview(u,su)->>'state'<>'denied' then raise exception 'Unauthorized overview'; end if;
+ p:=public.simulation_admin_overview(a,sa);
+ if p->>'simulation'<>'true' or p->>'net_received'<>'50000000' or p->>'spendable'<>'35000000' or p->>'savings'<>'10000000' or p->>'receipts'<>'2' then raise exception 'Overview mismatch: %',p; end if;
 end $$;
 reset role;
 do $$ begin
- if has_table_privilege('authenticated','public.simulation_credits','SELECT') or has_table_privilege('service_role','public.simulation_credits','INSERT') or has_function_privilege('authenticated','public.simulation_admin(uuid,uuid,uuid,text,uuid,bigint)','EXECUTE') or has_function_privilege('anon','public.simulation_due_batch()','EXECUTE') then raise exception 'Simulation privilege bypass'; end if;
+ if has_function_privilege('authenticated','public.simulation_admin_overview(uuid,uuid)','EXECUTE') or has_function_privilege('anon','public.simulation_admin_overview(uuid,uuid)','EXECUTE') or has_table_privilege('authenticated','public.simulation_credits','SELECT') or has_table_privilege('service_role','public.simulation_credits','INSERT') or has_function_privilege('authenticated','public.simulation_admin(uuid,uuid,uuid,text,uuid,bigint)','EXECUTE') or has_function_privilege('anon','public.simulation_due_batch()','EXECUTE') then raise exception 'Simulation privilege bypass'; end if;
  if exists(select from public.journal where user_id in ('e5100000-0000-4000-8000-000000000002','e5100000-0000-4000-8000-000000000003')) or exists(select from public.wallet_candidate_journal where user_id in ('e5100000-0000-4000-8000-000000000002','e5100000-0000-4000-8000-000000000003')) then raise exception 'Real ledger contamination'; end if;
 end $$;
 rollback;
