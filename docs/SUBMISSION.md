@@ -11,3 +11,6 @@ All previously CI-passing UI and bug-fix workstreams through #122 are included. 
 
 ## Release boundaries
 CI proves synthetic browser and database workflows, not actual provider verification. Hosted Vercel build availability, isolated credentials and real test provider acceptance remain external dependencies. Do not call this a live-money launch. See #105, #117, #119–122 and combined release CI. No paid resources authorized.
+
+## Production database cutover
+Vercel does not permit sensitive environment variable renaming. For the explicit isolated production assessment mode, server APIs select the production-only `PAYSPLIT_SANDBOX_SERVER_KEY_PENDING` secret directly, never fall back to the old secret, and refuse a mismatched target. The original credential remains available for rollback only (and legacy preview). Run `npm run sandbox:config-check && node scripts/check-assessment-connection.mjs && npm run build` for the reviewed production cutover. The connection gate reads no user rows and makes no financial submissions. Do not remove the original database or migrate users without separate review.

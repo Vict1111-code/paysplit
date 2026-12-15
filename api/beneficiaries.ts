@@ -23,11 +23,11 @@ export default {
     if (req.method !== 'POST') return reply({}, 405)
     const token = req.headers.get('authorization')?.match(/^Bearer (\S+)$/)?.[1]
     if (!token) return reply({}, 401)
-    const { HEPAID_SECRET_KEY: key, SUPABASE_SECRET_KEY: secret, VITE_SUPABASE_URL: url } = process.env
-    if (!key?.startsWith('hp_test_sk_') || !secret?.startsWith('sb_secret_') || !url)
+    const { HEPAID_SECRET_KEY: key, VITE_SUPABASE_URL: url } = process.env
+    if (!key?.startsWith('hp_test_sk_') || !url)
       return reply({message:'Bank lookup needs the HePaid sandbox and Supabase server settings.'},503)
     try {
-      serverSecret(process.env)
+      const secret=serverSecret(process.env)
       const db = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } })
       const { data: { user }, error } = await db.auth.getUser(token)
       if (error || !user?.email_confirmed_at) return reply({},401)

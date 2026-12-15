@@ -10,6 +10,7 @@ import {runWalletRecoveryWorker} from '../server/wallet-recovery-worker.js'
 import {recoverSignedWalletCredit,recoverSignedWalletPayout,recoverOwnWalletOperation} from '../server/wallet-recovery-routes.js'
 import { accountingMode, customerAccountingSummary, modeFenceEnabled, requireLegacyAccounting } from '../server/accounting-mode.js'
 import { syncAccount, syncAccounts } from '../server/credits.js'
+import { databaseSecret } from '../server/providers.js'
 import { createClient } from '@supabase/supabase-js'
 import { signed, credit } from '../server/hepaid.js'
 import { checkPayin } from '../server/payins.js'
@@ -21,12 +22,13 @@ function reply(status:number, data:object={}) {
 
 export default {
   async fetch(req:Request) {
-    const { VITE_SUPABASE_URL:url, SUPABASE_SECRET_KEY:secret, HEPAID_WEBHOOK_SECRET:signing,
+    const { VITE_SUPABASE_URL:url, HEPAID_WEBHOOK_SECRET:signing,
       HEPAID_SECRET_KEY:key, CRON_SECRET:cron } = process.env
-    if (!url || !secret) return reply(503)
-    const db = createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}})
     const auth = req.headers.get('authorization')
     try {
+      const secret=databaseSecret(process.env)
+      if(!url||!secret)return reply(503)
+      const db=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}})
       if (req.method==='GET') {
         if (!cron || auth!=='Bearer '+cron) return reply(401)
         if(sandboxFinancialHold())return reply(503,{code:'SANDBOX_FINANCIAL_HELD'})

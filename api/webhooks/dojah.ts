@@ -10,13 +10,13 @@ export default {
     if (req.method !== 'POST') return reply(405)
     const env = process.env
     if(sandboxFinancialHold(env))return reply(503)
-    if (!env.DOJAH_WEBHOOK_SECRET || !env.SUPABASE_SECRET_KEY || !env.VITE_SUPABASE_URL ||
+    if (!env.DOJAH_WEBHOOK_SECRET || !env.VITE_SUPABASE_URL ||
         !env.HEPAID_SECRET_KEY?.startsWith('hp_test_sk_')) return reply(503)
     const requestId = crypto.randomUUID()
     let stage = 'webhook_config'
     try {
       widgetId(env)
-      serverSecret(env)
+      const secret=serverSecret(env)
       stage = 'webhook_signature'
       if (Number(req.headers.get('content-length')) > 2_000_000) return reply(413)
       const raw = new Uint8Array(await req.arrayBuffer())
@@ -25,7 +25,7 @@ export default {
       stage = 'webhook_parse'
       const event = parseDojah(raw, env)
       stage = 'webhook_reference'
-      const db = createClient(env.VITE_SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
+      const db = createClient(env.VITE_SUPABASE_URL, secret, {
         auth: { persistSession: false, autoRefreshToken: false }
       })
       const { data: row, error } = await db.from('onboarding').select('*').eq('provider_ref', event.reference_id).maybeSingle()
