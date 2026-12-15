@@ -5,7 +5,7 @@ declare a uuid:=gen_random_uuid(); u uuid:=gen_random_uuid(); sid uuid:=gen_rand
 begin
  insert into auth.users(id,email_confirmed_at,raw_user_meta_data)
  values(a,now(),'{}'),(u,now(),'{"admin":true}');
- insert into auth.sessions(id,user_id,created_at,updated_at) values(sid,a,now(),now());
+ insert into auth.sessions(id,user_id) values(sid,a);
  insert into paysplit_private.administrators(user_id,first_name,last_name) values(a,'Sample','Admin');
  if has_function_privilege('authenticated','public.admin_console(uuid,uuid,text,uuid,jsonb)','execute')
  or has_table_privilege('authenticated','public.admin_payins','SELECT') then raise exception 'Exposed data'; end if;
