@@ -1,7 +1,8 @@
 // Bounded retry for read-only account initialization. Never infer accounting
 // mode from network errors or authentication failures.
 export class AccountLoadError extends Error{
- constructor(public readonly retryable:boolean){super('Account unavailable')}
+ readonly retryable:boolean
+ constructor(retryable:boolean){super('Account unavailable');this.retryable=retryable}
 }
 export async function readAccountWithRetry<T>(read:()=>Promise<T>,wait:(ms:number)=>Promise<void>=ms=>new Promise(resolve=>setTimeout(resolve,ms))){
  for(let attempt=0;;attempt++){
