@@ -55,7 +55,7 @@ begin
  'public.claim_wallet_recovery_owner()','public.finish_wallet_recovery_owner(uuid,uuid,text)',
  'public.wallet_savings_worker_candidate(uuid)','public.next_wallet_funding_recovery(uuid)','public.wallet_recovery_health()',
  'public.begin_wallet_onboarding(uuid)','public.claim_wallet_onboarding(uuid,text,text)','public.complete_wallet_onboarding(uuid,text,text,uuid,jsonb)',
- 'public.wallet_manual_split_snapshot(uuid)','public.execute_reconciled_wallet_manual(uuid,jsonb,timestamptz,bigint,bigint,jsonb)','public.wallet_split_history(uuid)','public.wallet_dashboard_analytics(uuid)'
+ 'public.wallet_manual_split_snapshot(uuid)','public.execute_reconciled_wallet_manual(uuid,jsonb,timestamptz,bigint,bigint,jsonb)','public.wallet_split_history(uuid)','public.wallet_dashboard_analytics(uuid)','public.wallet_admin_overview(uuid,uuid)'
  ] loop
   if not has_function_privilege('service_role',f,'EXECUTE')
    or has_function_privilege('anon',f,'EXECUTE') or has_function_privilege('authenticated',f,'EXECUTE')

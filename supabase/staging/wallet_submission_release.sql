@@ -376,3 +376,60 @@ end $notice$;
 create trigger wallet_payout_notice after update of state on public.wallet_payout_reservations
  for each row execute function paysplit_private.wallet_payout_notice();
 revoke all on function paysplit_private.wallet_credit_notice(),paysplit_private.wallet_split_notice(),paysplit_private.wallet_payout_notice() from public,anon,authenticated,service_role;
+
+-- Read-only financial reporting apart from the mandatory audit entry.
+-- One SQL statement aggregates a consistent committed snapshot. No raw
+-- provider payload, bank coordinates, lease tokens or identity data returned.
+create function public.wallet_admin_overview(actor_id uuid,session_key uuid)
+returns jsonb language plpgsql security definer set search_path='' as $admin_overview$
+declare report jsonb;
+begin
+ perform 1 from paysplit_private.administrators a
+ join auth.users u on u.id=a.user_id join auth.sessions s on s.user_id=u.id
+ where a.user_id=actor_id and s.id=session_key and u.email_confirmed_at is not null
+ and (s.not_after is null or s.not_after>now()) and (u.banned_until is null or u.banned_until<=now())
+ and u.deleted_at is null for share of a,s,u;
+ if not found then
+  insert into paysplit_private.audit(actor,action) values(actor_id,'denied');
+  return jsonb_build_object('state','denied');
+ end if;
+ insert into paysplit_private.audit(actor,action) values(actor_id,'wallet_overview');
+ with owners as materialized (select user_id from public.wallet_accounting_modes where mode='wallet'),
+ amounts as (
+  select coalesce(sum(case when j.credit='salary' then j.amount_kobo else -j.amount_kobo end),0) salary,
+  coalesce(sum(case when j.credit='wallet' then j.amount_kobo when j.debit='wallet' then -j.amount_kobo else 0 end),0) savings
+  from public.wallet_candidate_journal j join owners o using(user_id)
+ ), reservations as (
+  select coalesce(sum(p.amount::numeric+p.fee_budget) filter(where p.state in ('reserved','submitting','pending','processing')),0) reserved,
+  count(*) filter(where p.state in ('reserved','submitting','pending','processing')) unresolved
+  from public.wallet_payout_reservations p join owners o using(user_id)
+ ), credits as (
+  select count(*) receipts,coalesce(sum(p.net_kobo),0) net from public.wallet_posted_credits p join owners o using(user_id)
+ ), funding as materialized (
+  select f.id,f.customer,f.amount::text amount,f.state,f.funding_cycle,f.created_at,
+  public.wallet_funding_is_posted(f.id) posted
+  from public.wallet_salary_funding f join owners o on o.user_id=f.customer
+ ), funding_counts as (
+  select count(*) total,count(*) filter(where state='ready') ready,
+  count(*) filter(where state='submitting') submitting,
+  count(*) filter(where state='confirmed' and not posted) unposted,
+  count(*) filter(where state='cancelled') cancelled,count(*) filter(where posted) posted
+  from funding
+ )
+ select jsonb_build_object('state','available','owners',(select count(*) from owners),
+ 'frozen',(select count(*) from public.wallet_accounting_modes where mode='frozen'),
+ 'net_received',credits.net::text,'receipts',credits.receipts,
+ 'salary',amounts.salary::text,'savings',amounts.savings::text,
+ 'reserved',reservations.reserved::text,'spendable',(amounts.salary-reservations.reserved)::text,
+ 'unresolved_payouts',reservations.unresolved,
+ 'unposted_credits',(select count(*) from public.wallet_credit_inbox c join owners o using(user_id)
+ where not exists(select from public.wallet_posted_credits p where p.payment_id=c.payment_id)),
+ 'funding',to_jsonb(funding_counts),
+ 'recent_funding',coalesce((select jsonb_agg(to_jsonb(f) order by f.created_at desc,f.id desc)
+ from (select * from funding order by created_at desc,id desc limit 50) f),'[]'::jsonb),
+ 'recovery',public.wallet_recovery_health())
+ into report from amounts cross join reservations cross join credits cross join funding_counts;
+ return report;
+end $admin_overview$;
+revoke all on function public.wallet_admin_overview(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function public.wallet_admin_overview(uuid,uuid) to service_role;
