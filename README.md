@@ -12,12 +12,12 @@ Open `/admin` on a server-enabled deployment. Follow the [admin guide](docs/ADMI
 
 ## Try the preview
 
-The application lives on `feature/salary-preview`. The default branch currently contains project documentation.
+The assessment release targets `master`. All Vercel-hosted builds hold actual financial execution, including legacy paths. The local calculator, authenticated planning and reporting are available where configured. Native onboarding is wired through `/api/kyc` but requires the isolated provider sandbox configuration; it never simulates identity approval.
 
 Use Node.js 24 and npm. From a new checkout, run
 
 ```sh
-git clone --branch feature/salary-preview https://github.com/Vict1111-code/paysplit.git
+git clone --branch master https://github.com/Vict1111-code/paysplit.git
 cd paysplit
 npm ci
 npm test
@@ -65,9 +65,8 @@ Signed-in users can save their profile, set an expected monthly payday and resum
 
 1. Apply [the onboarding migration](supabase/migrations/20261213125350_customer_onboarding.sql) after the profile migrations on fresh projects. The PaySplit sandbox already has all three. Run [the onboarding isolation test](supabase/tests/onboarding.sql) in a disposable test database.
 2. Use a server-enabled Vercel environment for the authenticated POST handler at `/api/onboarding`. Vite alone serves only the frontend. Configure the server variables listed in [.env.example](.env.example) in the hosting environment. Use the same Supabase project as the client.
-3. Publish a [Dojah EasyOnboard flow](https://docs.dojah.io/api-reference/hosted-flows-easyonboard/verification-link) requiring the selected Nigerian ID, selfie matching and liveness. Set its widget ID, sandbox app ID and sandbox secret. Use provider test identities only. The server fetches the result by stored reference and requires successful government and selfie checks. The adapter expects the selected government record to contain the unmasked ID under `bvn` or `nin`, plus `first_name` and `last_name`. Validate this mapping with the configured sandbox. Missing details block provisioning.
-4. Configure a [HePaid test secret](https://hepaid-docs.tobee.dev/api-reference/virtual-accounts/create-virtual-account). Completing verification and selecting **Check verification status** requests a sandbox account. Retry via **Request salary account** if provisioning was unavailable. The server reuses the customer-specific idempotency key. It passes the verified ID to HePaid without saving it in the database.
-5. Confirm the sandbox account reference, repeat the status request and verify a single account. Check that a different user cannot retrieve the number. No money moves through this endpoint.
+3. Use the in-app BVN/NIN and consented camera flow at `/api/kyc`. Set the isolated onboarding configuration described in [SANDBOX.md](docs/SANDBOX.md). Native KYC must use verified Dojah test evidence; no new hosted session is started.
+4. Configure the pinned HePaid test product and organization, and matching isolated database keys. A verified test identity may provision one salary wallet; actual transfers remain held. Existing hosted attempts require operator review and are not silently replaced.
 
 Provider integration tests use synthetic fixtures. Live identity checks, provider field mapping, email delivery and salary account issuance require separate end-to-end verification.
 

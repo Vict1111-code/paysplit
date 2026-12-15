@@ -5,7 +5,8 @@ export function assertNativeSandboxTarget(env:Config){
  const sandbox=env.PAYSPLIT_EXPECTED_SANDBOX_PROJECT_REF,shared=env.PAYSPLIT_SHARED_PROJECT_REF
  const held=()=>{throw new ProviderError('NATIVE_SANDBOX_TARGET_HELD')}
  if(env.PAYSPLIT_SANDBOX_STAGE!=='onboarding'||!projectRef(sandbox)||!projectRef(shared)||sandbox===shared)held()
- if(env.VERCEL_ENV!==undefined&&env.VERCEL_ENV!=='preview')held()
+ // A public assessment can use a production URL only on the explicitly isolated test database.
+ if(env.VERCEL_ENV!==undefined&&env.VERCEL_ENV!=='preview'&&!(env.VERCEL_ENV==='production'&&env.PAYSPLIT_PUBLIC_SANDBOX_ASSESSMENT==='true'))held()
  let target:URL
  try{target=new URL(env.VITE_SUPABASE_URL??'')}catch{return held()}
  if(target.origin!=='https://'+sandbox+'.supabase.co'||target.username||target.password||target.pathname!=='/'||target.search||target.hash)held()

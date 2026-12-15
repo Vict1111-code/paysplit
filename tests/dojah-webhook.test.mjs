@@ -72,6 +72,9 @@ test('native onboarding runtime rejects unsafe configuration before any network 
  const ref='abcdefghijklmnopqrst',shared='bcdefghijklmnopqrstu'
  const env={PAYSPLIT_SANDBOX_STAGE:'onboarding',PAYSPLIT_EXPECTED_SANDBOX_PROJECT_REF:ref,PAYSPLIT_SHARED_PROJECT_REF:shared,VITE_SUPABASE_URL:'https://'+ref+'.supabase.co',VERCEL_ENV:'preview',PAYSPLIT_ACCOUNTING_FENCE:'true',PAYSPLIT_WALLET_ONBOARDING:'true',PAYSPLIT_CUSTOM_KYC:'true',DOJAH_BASE_URL:'https://sandbox.dojah.io',DOJAH_APP_ID:'fixture',DOJAH_SECRET_KEY:'fixture',SUPABASE_SECRET_KEY:'sb_secret_fixture',HEPAID_SECRET_KEY:'hp_test_sk_fixture',HEPAID_PRODUCT_ID:'af000000-0000-4000-8000-000000000001',HEPAID_ORGANIZATION_ID:'af000000-0000-4000-8000-000000000002'}
  assert.doesNotThrow(()=>assertNativeSandboxTarget(env))
+ assert.doesNotThrow(()=>assertNativeSandboxTarget({...env,VERCEL_ENV:'production',PAYSPLIT_PUBLIC_SANDBOX_ASSESSMENT:'true'}))
+ assert.throws(()=>assertNativeSandboxTarget({...env,VERCEL_ENV:'production',PAYSPLIT_PUBLIC_SANDBOX_ASSESSMENT:'true',VITE_SUPABASE_URL:'https://'+shared+'.supabase.co'}))
+ assert.throws(()=>assertNativeSandboxTarget({...env,VERCEL_ENV:'production',PAYSPLIT_PUBLIC_SANDBOX_ASSESSMENT:'true',PAYSPLIT_WALLET_SUBMISSION:'true'}))
  const patches=[{PAYSPLIT_SANDBOX_STAGE:'baseline'},{PAYSPLIT_SANDBOX_STAGE:undefined},{PAYSPLIT_SHARED_PROJECT_REF:ref},{VITE_SUPABASE_URL:'https://'+shared+'.supabase.co'},{VITE_SUPABASE_URL:'https://'+ref+'.supabase.co/extra'},{VERCEL_ENV:'production'},{PAYSPLIT_WALLET_SUBMISSION:'true'},{PAYSPLIT_WALLET_RECOVERY:'true'},{DOJAH_SANDBOX_ACCEPT_SIMULATED_BIOMETRICS:'true'},{PAYSPLIT_ACCOUNTING_FENCE:'false'}]
  const keys=[...new Set([...Object.keys(env),...patches.flatMap(Object.keys)])]
  const old=Object.fromEntries(keys.map(k=>[k,process.env[k]]))

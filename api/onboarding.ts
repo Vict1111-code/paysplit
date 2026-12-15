@@ -1,3 +1,4 @@
+import {sandboxFinancialHold} from '../server/sandbox-financial-hold.js'
 import {enrolledWalletOnboarding,walletOnboardingConfiguration} from '../server/wallet-onboarding.js'
 import { accountingMode } from '../server/accounting-mode.js'
 import { createClient } from '@supabase/supabase-js'
@@ -16,7 +17,7 @@ export default {
     const token = req.headers.get('authorization')?.match(/^Bearer (\S+)$/)?.[1]
     if (!token) return reply({}, 401)
     const env = process.env
-    if(env.PAYSPLIT_SANDBOX_STAGE!==undefined)return reply({message:'Hosted verification is disabled in this isolated sandbox.'},503)
+    if(sandboxFinancialHold(env))return reply({message:'Use in-app PaySplit verification. Previous hosted records require operator review.'},503)
     const url = env.VITE_SUPABASE_URL
     const secret = env.SUPABASE_SECRET_KEY
     if (!url || !secret || !env.DOJAH_APP_ID || !env.DOJAH_SECRET_KEY || !env.DOJAH_WIDGET_ID)

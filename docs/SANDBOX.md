@@ -1,6 +1,6 @@
 # Sandbox deployment checklist
 
-The working branch is `feature/salary-preview`. The default branch contains documentation. Use the application branch for previews and review before merging.
+The assessment release targets `master`. Use a separate isolated sandbox for native KYC.
 
 ## CI and hosting
 
@@ -26,3 +26,7 @@ The automated tests exercise synthetic events and transactional database fixture
 The offline checker defaults to the disabled baseline. To check a dedicated onboarding-only configuration, run `npm run sandbox:config-check` with `PAYSPLIT_SANDBOX_STAGE=onboarding` in a trusted local environment (Node 24). Supply the distinct expected sandbox and shared project refs, matching client/server credentials, pinned HePaid test product/organization, Dojah sandbox base URL and test credentials. The three required flags are `PAYSPLIT_ACCOUNTING_FENCE`, `PAYSPLIT_WALLET_ONBOARDING`, and `PAYSPLIT_CUSTOM_KYC`. All other wallet flags and simulated biometrics remain false or unset. Financial recovery is independent of provisioning; recovery of an already claimed provisioning operation is still available via the native onboarding endpoint.
 
 This offline check does not authenticate keys, confirm that their project matches, verify provider availability or establish runtime route acceptance. The server now holds financial processing whenever PAYSPLIT_SANDBOX_STAGE is explicitly set, including malformed values. Read-only customer and administrator reporting remain available; cron, signed financial callbacks, manual split/recovery and administrator financial operations are held, with additional legacy service-layer guards. Unset preserves the existing shared deployment behavior. Before a hosted onboarding test, separately verify deployment isolation, runtime financial-route restrictions, test-only provider credentials and authorization to provision a test wallet. Do not enable funding, submission, worker or allocation flags. No financial submissions are authorized by a passing check.
+
+## Public assessment hosting
+
+All Vercel-hosted builds hold financial execution even if the stage variable is absent. The optional `PAYSPLIT_PUBLIC_SANDBOX_ASSESSMENT=true` permits native onboarding on a production URL ONLY with every existing isolated onboarding prerequisite, distinct exact database reference and disabled simulated biometrics and financial flags. Do not set this against the shared project. Hosted KYC status and callbacks are held on Vercel; existing records require review. Real provider acceptance is not implied.

@@ -1,3 +1,4 @@
+import {sandboxFinancialHold} from '../../server/sandbox-financial-hold.js'
 import { createClient } from '@supabase/supabase-js'
 import { assess, ProviderError, widgetId, serverSecret } from '../../server/providers.js'
 import { diagnose, reconcile, type Row } from '../../server/kyc-lifecycle.js'
@@ -8,7 +9,7 @@ export default {
   async fetch(req: Request) {
     if (req.method !== 'POST') return reply(405)
     const env = process.env
-    if(env.PAYSPLIT_SANDBOX_STAGE!==undefined)return reply(503)
+    if(sandboxFinancialHold(env))return reply(503)
     if (!env.DOJAH_WEBHOOK_SECRET || !env.SUPABASE_SECRET_KEY || !env.VITE_SUPABASE_URL ||
         !env.HEPAID_SECRET_KEY?.startsWith('hp_test_sk_')) return reply(503)
     const requestId = crypto.randomUUID()

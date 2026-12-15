@@ -35,3 +35,12 @@ test('legacy lower-level paths deny before database access or transfer submissio
   else process.env.PAYSPLIT_SANDBOX_STAGE=old
  }
 })
+
+test('all Vercel-hosted assessment builds hold financial execution even without stage flags',()=>{
+ for(const env of [{VERCEL_ENV:'production'},{VERCEL_ENV:'preview'},{VERCEL:'1'}]){
+  assert.equal(sandboxFinancialHold(env),true)
+  assert.equal(sandboxPaymentAllowed('accounting',env),true)
+  assert.equal(sandboxPaymentAllowed('manual',env),false)
+  assert.equal(sandboxAdminAllowed('submit',env),false)
+ }
+})
