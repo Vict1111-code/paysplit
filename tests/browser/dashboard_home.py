@@ -35,6 +35,18 @@ with sync_playwright() as p:
     page.set_viewport_size({"width":390,"height":844})
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.get_by_label("Search recent activity").fill("")
+    expect(page.get_by_text("1 active rule",exact=True)).to_be_visible()
+    expect(page.get_by_text("1 wallet",exact=True)).to_be_visible()
+    expect(page.locator(".dash-fund")).to_have_attribute("data-recorded","true")
+    for width in [320,390,768,1440]:
+        page.set_viewport_size({"width":width,"height":844})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), width
+        for selector in [".dash-activity-state",".dash-activity-amount"]:
+            field=page.locator(selector).first
+            expect(field).to_be_visible()
+            bounds=field.bounding_box()
+            assert bounds and bounds["x"] >= 0 and bounds["x"]+bounds["width"] <= width+1, (width,selector,bounds)
+    page.set_viewport_size({"width":390,"height":844})
     page.screenshot(path=str(OUT/"dashboard-verified-mobile.png"),full_page=True,animations="disabled")
     assert not errors,errors
     browser.close()
