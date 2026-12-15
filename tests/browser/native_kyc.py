@@ -93,6 +93,19 @@ with sync_playwright() as p:
     page.evaluate("window.denyCamera = false")
     page.get_by_role("button",name="Enable camera").click()
     page.wait_for_function("document.querySelector('video')?.videoWidth > 0")
+    capture=page.get_by_role("button",name="Capture and verify")
+    page.evaluate("window.fixtureFaces=[]")
+    expect(page.locator(".camera-guidance")).to_contain_text("Move your face inside the oval")
+    expect(capture).to_be_disabled()
+    page.evaluate("window.fixtureFaces=[{x:.31,y:.35,width:.18,height:.2}]")
+    expect(page.locator(".camera-guidance")).to_contain_text("Move closer")
+    page.evaluate("window.fixtureFaces=[{x:.5,y:.23,width:.38,height:.54}]")
+    expect(page.locator(".camera-guidance")).to_contain_text("Move your face right")
+    page.evaluate("window.fixtureFaces=[{x:.31,y:.23,width:.38,height:.54},{x:.1,y:.2,width:.2,height:.4}]")
+    expect(page.locator(".camera-guidance")).to_contain_text("Only one person")
+    page.evaluate("delete window.fixtureFaces")
+    expect(page.locator(".camera-guidance")).to_contain_text("ready to capture")
+    expect(capture).to_be_enabled()
     page.screenshot(path=str(OUT/"kyc-camera-enabled-mobile.png"),full_page=True,animations="disabled")
     page.get_by_role("button",name="Back").click()
     page.wait_for_function("window.fixtureTracks.length > 0 && window.fixtureTracks.every(t=>t.readyState==='ended')")
@@ -110,6 +123,7 @@ with sync_playwright() as p:
     page.get_by_role("button",name="Enable camera").click()
     page.wait_for_function("document.querySelector('video')?.videoWidth > 0")
     state["fail"]=True
+    expect(page.get_by_role("button",name="Capture and verify")).to_be_enabled()
     page.get_by_role("button",name="Capture and verify").click()
     expect(page.get_by_role("button",name="Recover salary account")).to_be_visible()
     assert len(verifies)==1
@@ -118,6 +132,19 @@ with sync_playwright() as p:
     expect(page.get_by_text("Salary account ready. Refreshing…")).to_be_visible()
     assert len(recovers)==1 and len(verifies)==1
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    # Exercise the real same-origin MediaPipe model on the fake camera, without provider submission.
+    state.update({"available":True,"state":"new","fail":False})
+    page.goto(BASE+"/tests/browser/native-kyc.html?real")
+    page.get_by_role("radio",name="NIN").check()
+    page.get_by_label("NIN test number").fill("22222222222")
+    page.get_by_role("checkbox").check()
+    page.get_by_role("button",name="Continue to biometrics").click()
+    page.get_by_role("button",name="Enable camera").click()
+    expect(page.locator(".camera-guidance")).to_contain_text("Move your face inside the oval",timeout=25000)
+    expect(page.get_by_role("button",name="Capture and verify")).to_be_disabled()
+    page.get_by_role("button",name="Stop camera").click()
+    page.wait_for_function("window.fixtureTracks.every(t=>t.readyState==='ended')")
+    assert len(verifies)==1 and len(recovers)==1
     assert not errors, errors
     assert not external, external
     context.close()

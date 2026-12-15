@@ -1,5 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {client} from './client'
+import {useCameraGuidance,type CameraDetectorFactory} from './camera-guidance'
+import {guidanceMessages} from '../shared/camera-guidance.ts'
 async function request(userId:string,body:object){
  const {data:{session}}=await client!.auth.getSession()
  if(!session||session.user.id!==userId)throw Error('Sign in again.')
@@ -11,11 +13,12 @@ async function request(userId:string,body:object){
 export function KycProgress({current,profileComplete,verified}:{current:1|2|3,profileComplete:boolean,verified:boolean}){
  const labels=['Profile Basics','Identity Verification','Biometrics / Liveness'];return <aside className="kyc-steps" aria-label="Account verification progress"><svg className="kyc-illustration" viewBox="0 0 160 120" aria-hidden="true"><rect x="37" y="16" width="61" height="86" rx="8" fill="#fff" stroke="#b3dafa"/><rect x="49" y="28" width="37" height="26" rx="4" fill="#c4e6ff"/><circle cx="67" cy="36" r="5" fill="#379fe9"/><path d="M58 49q9-15 18 0M49 65h37M49 75h27M49 85h32" fill="none" stroke="#379fe9" strokeWidth="4" strokeLinecap="round"/><rect x="92" y="40" width="33" height="48" rx="5" fill="#d8edff" stroke="#aad5fa"/><path d="M100 65l6 6 11-15" fill="none" stroke="#2fa6ea" strokeWidth="4" strokeLinecap="round"/></svg><ol>{labels.map((label,i)=>{const n=i+1,done=n===1?profileComplete:verified;return <li key={label} data-done={done} aria-current={!done&&n===current?'step':undefined}><span className="kyc-step-dot" aria-hidden="true">{done?'✓':n}</span><span>{label}</span></li>})}</ol><p>We use your profile details and test capture only to verify your account and support salary account setup.</p></aside>
 }
-export function NativeKyc({userId,onComplete,onAvailability,onStep,children,transport=request}:{userId:string,onComplete:()=>Promise<void>,onAvailability:(value:boolean)=>void,onStep?:(step:2|3)=>void,children:React.ReactNode,transport?:typeof request}){
+export function NativeKyc({userId,onComplete,onAvailability,onStep,children,transport=request,createGuide}:{userId:string,onComplete:()=>Promise<void>,onAvailability:(value:boolean)=>void,onStep?:(step:2|3)=>void,children:React.ReactNode,transport?:typeof request,createGuide?:CameraDetectorFactory}){
  const [availability,setAvailability]=useState<boolean>(),[reason,setReason]=useState(''),[state,setState]=useState('new'),[method,setMethod]=useState('bvn'),[number,setNumber]=useState(''),[consent,setConsent]=useState(false)
  const [step,setStep]=useState(2),[busy,setBusy]=useState(false),[camera,setCamera]=useState(false),[error,setError]=useState('')
  useEffect(()=>{onStep?.(step===3?3:2)},[step,onStep])
  const stream=useRef<MediaStream|null>(null),video=useRef<HTMLVideoElement>(null),alive=useRef(true),working=useRef(false)
+ const guide=useCameraGuidance(camera,video,createGuide)
  function stop(){stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;setCamera(false)}
  async function status(){
   const r=await transport(userId,{action:'status'})
@@ -37,7 +40,7 @@ export function NativeKyc({userId,onComplete,onAvailability,onStep,children,tran
  }
  useEffect(()=>{if(camera&&video.current&&stream.current){video.current.srcObject=stream.current;void video.current.play().catch(()=>setError('Camera could not start.'))}},[camera])
  async function submit(){
-  if(working.current||!video.current?.videoWidth||!consent||!/^\d{11}$/.test(number))return
+  if(working.current||!guide.canCapture()||!video.current?.videoWidth||!consent||!/^\d{11}$/.test(number))return
   const v=video.current,canvas=document.createElement('canvas'),scale=Math.min(1,640/Math.max(v.videoWidth,v.videoHeight));canvas.width=Math.round(v.videoWidth*scale);canvas.height=Math.round(v.videoHeight*scale)
   const context=canvas.getContext('2d');if(!context){setError('Capture unavailable.');stop();return}
   context.drawImage(v,0,0,canvas.width,canvas.height)
@@ -62,8 +65,8 @@ export function NativeKyc({userId,onComplete,onAvailability,onStep,children,tran
  <label className="kyc-number-field">{method.toUpperCase()} test number<input autoComplete="off" inputMode="numeric" pattern="[0-9]{11}" maxLength={11} required value={number} onChange={e=>setNumber(e.target.value.replace(/\D/g,''))}/></label>
  <label className="kyc-consent"><input type="checkbox" required checked={consent} onChange={e=>setConsent(e.target.checked)}/> I consent to sending the test identity and camera capture to Dojah for verification.</label>
  <button className="button kyc-continue" disabled={busy||!consent||number.length!==11}>Continue to biometrics</button></form>:<>
- <div className="kyc-form-heading"><h3>Biometrics / Liveness · Step 3 of 3</h3><p>Position your face within the camera frame in good lighting. Dojah evaluates liveness and identity matching.</p></div>
- {camera?<><div className="native-camera"><video ref={video} autoPlay muted playsInline aria-label="Camera preview"/></div><button className="button" disabled={busy} onClick={submit}>Capture and verify</button><button disabled={busy} onClick={stop}>Stop camera</button></>:<button className="button" disabled={busy} onClick={openCamera}>Enable camera</button>}
+ <div className="kyc-form-heading"><h3>Biometrics / Liveness · Step 3 of 3</h3><p>Follow the live positioning tips. Keep your face inside the oval in even lighting. Dojah evaluates liveness and identity matching after capture.</p></div>
+ {camera?<><div className="native-camera" data-guidance={guide.code}><video ref={video} autoPlay muted playsInline aria-label="Camera preview"/></div><div className="camera-guidance" data-guidance={guide.code} role="status" aria-live="polite" aria-atomic="true"><span aria-hidden="true">{guide.code==='ready'?'✓':guide.code==='loading'?'…':'◎'}</span><div><strong>{guidanceMessages[guide.code]}</strong><small>{guide.code==='unavailable'?'Manual positioning only; provider verification still required.':'Live capture guidance · not identity approval'}</small></div></div><button className="button" disabled={busy||!['ready','unavailable'].includes(guide.code)} onClick={submit}>Capture and verify</button><button disabled={busy} onClick={stop}>Stop camera</button></>:<button className="button" disabled={busy} onClick={openCamera}>Enable camera</button>}
  <button className="kyc-back" disabled={busy} onClick={()=>{stop();setStep(2)}}>Back</button></>}
  {busy&&<p role="status">Processing verification…</p>}{error&&<p role="alert">{error}</p>}</div>
 }
