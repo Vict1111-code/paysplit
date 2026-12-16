@@ -190,3 +190,28 @@ Test counts are not asserted here because the workflow job summaries did not exp
 6. No PR merge, application-code commit, tests initiated by this run, migration, DB write, provider financial request, account switch or balance mutation occurred.
 
 **Release remains HOLD for financial execution and final integration.** Existing legacy account identities, failed requests, customer records and balances must remain preserved.
+
+
+## Automation checkpoint — 16 December 2026, 23:46 Africa/Lagos
+
+### Freshly verified evidence
+
+- Required files were fetched again from `feature/salary-preview`: `IMPLEMENTATION_ROADMAP.md`, `PRD.md`, `WALLET_SALARY_MIGRATION.md`, `WALLET_PROVISIONING.md`, and `WALLET_REGISTRY.md`.
+- GitHub compare reports `master...feature/salary-preview` as **diverged**, feature ahead by 7 and behind by 88, merge base `c13093b15f59dc050ffc8f0743696dbfa4a3ab5b`. The compare file list shows only `docs/IMPLEMENTATION_STATUS.md` among feature-side changes. Do not infer that master-only implementation PRs are present on the integration branch. No merge/reset/force-push was performed.
+- Workflow [49901692274](https://github.com/Vict1111-code/paysplit/actions/runs/49901692274) is **completed/success**. Job inspection confirms checks, browser, configuration, database and wallet release candidate all succeeded. Database steps 4–38 include versioned migrations, isolated registry/funding/credit-inbox/ledger/split/recovery/dispatch/accounting/worker/concurrency/monthly-cycle/privilege-fence fixtures and simulated-provider lifecycle acceptance. Browser acceptance explicitly uses mock HTTP; this is not live HePaid settlement. Numeric test-case totals were not returned.
+- Vercel deployment [dpl_4LtW7FbZcw2s6q4LmAiWTX7rk6DG](https://vercel.com/ejeh-victor-s-projects/paysplit/4LtW7FbZcw2s6q4LmAiWTX7rk6DG) is READY for branch `feature/salary-preview`, commit `0ab64610fabfaa155bf4f632a1d9b0435c114070`. This is a documentation checkpoint preview, not authenticated acceptance.
+- Supabase connection `Supabase` currently lists only LadyB Project, lifeos, learning-platform, task-reminder and Election Situation Room. It does **not** list `paysplit` or `paysplit-sandbox`. Earlier status entries describing those projects as ACTIVE_HEALTHY are historical observations, not freshly verified in this run. Do not use the separate `My-real-project-supabase-account` connection as a substitute. No database access, writes or migrations were attempted.
+- GitHub issue #19 remains open. Latest comment records the previous retry; current workflow inspection supersedes that earlier queued state: run 49901692274 completed successfully.
+- No required connector skills were installed/available in this workspace.
+
+### Exact next actions
+
+1. Restore authorized Supabase access to the existing assessment projects `paysplit-sandbox` and `paysplit` through the intended Supabase connection; do not use the separate real-project account.
+2. Obtain a machine-readable full PR inventory and compare each candidate head/base SHA, review state and exact-head checks. The issue search endpoint did not return a reliable PR inventory, so do not treat its results as one.
+3. Reconstruct the 88-commit master-only integration in a separate controlled branch after retrieving the full diff and preserving all seven feature-only commits. Require review and isolated migration compatibility before merging.
+4. Continue issue #19 and the deposit/payout/reconciliation issues only from exact candidate diffs. Keep provider submission, financial dispatch and automatic retries disabled until actual HePaid test statement, idempotent replay, fee and reversal evidence is recorded.
+5. Preserve legacy account IDs, historical failed requests, customer records and balances. Do not perform customer account switches or deployed database fixtures.
+
+### Safety status
+
+**HOLD — no financial cutover or provider execution.** This run made one documentation-only commit. No PR was merged, no application code/test was changed or executed manually, no Supabase mutation occurred, no provider financial write occurred, and no customer balance/account was changed.
