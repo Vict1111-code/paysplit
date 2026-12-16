@@ -125,3 +125,35 @@ Test counts are not asserted here because the workflow job summaries did not exp
 6. No PR merge, new application code, test execution, database write, provider request, customer-account switch or financial balance mutation was performed in this run.
 
 **Release remains HOLD for financial execution.** All existing legacy accounts, customer records and failed requests must remain preserved.
+
+
+## Automation checkpoint — 16 December 2026, 20:45 Africa/Lagos
+
+### Exact branch, CI and release evidence
+
+- The current `feature/salary-preview` branch tip is `87f3bdfacb15c087677d6d509c74b569a804cdd4`, confirmed by the newest READY Vercel preview deployment `dpl_HtKaA73Bwa1Y8nkBnbpMbwQBimEF` at https://paysplit-k8smaezsi-ejeh-victor-s-projects.vercel.app. Its combined commit status is Vercel success.
+- Exact branch push workflow [49876432747](https://github.com/Vict1111-code/paysplit/actions/runs/49876432747) completed successfully. Five jobs passed: checks (npm test + build), database, browser, wallet_release_candidate, configuration. Detailed job steps show disposable PostgreSQL applied and tested wallet registry, funding, credit inbox, atomic ledger, split orchestration, direct-credit recovery, bank top-up recovery, payout recovery, global movement identity, dispatch gate, accounting-mode fence, recovery worker queue, multi-session concurrency, cancellation/claim race, monthly funding cycle, final submission privilege fence and integrated simulated-provider lifecycle. Browser job explicitly used mock HTTP only. Configuration job was presence-only. Numeric test counts are not exposed by the job summaries.
+- Supabase account `My-real-project-supabase-account` now lists both intended assessment projects: `paysplit-sandbox` (`hyekuuldnucqubcbekgb`) and `paysplit` (`ckptrlfcbkvzfympdygd`), both ACTIVE_HEALTHY. Read-only advisor check on the sandbox reports one warning: Supabase Auth leaked-password protection is disabled. No database or Auth settings were changed. Remediate through the project Auth security settings after owner review; verify signup/password flows after enabling.
+- Vercel production is READY on `master` commit `dae95c69f1869d546947a428390104cc5ed671fb`; this is not the feature branch preview and does not prove authenticated acceptance.
+
+### Branch divergence is now a release-critical finding
+
+- GitHub compare of `feature/salary-preview` (`87f3bdf...`) against `master` (`dae95c69...`) reports `diverged`, merge base `c13093b15f59dc050ffc8f0743696dbfa4a3ab5b`, master 88 commits ahead and feature branch 5 commits ahead.
+- Later PRs #123–#135 were merged to master, not necessarily to `feature/salary-preview`. Do not infer they are part of the requested implementation branch. The feature branch's five unique commits and master's 88 unique commits must be reviewed as a controlled integration, not fast-forwarded or force-pushed blindly.
+- PR #128 is merged to master and deliberately enables only session-bound review/prepare/cancel of immutable admin wallet funding requests. It does not submit to HePaid, post ledger entries, run recovery or dispatch workers. PR #129 is merged to master and adds an assessment simulation candidate, but its description states that isolated persistence, authorization, UI and cron integration remain required. Their CI passing does not authorize financial execution. PR review lists for #128 and #129 are empty.
+- Open PRs #105 and #108–#121 remain open; #117 is draft. PR #119–#121 and other UI candidates require exact-head CI/review and actual visual/full-shell acceptance. No PR was merged in this run.
+
+### Supabase security advisory
+
+- The sandbox Auth advisor reports `auth_leaked_password_protection`: compromised-password checks are disabled. This is a security warning, not evidence of a breach. No Auth setting was changed because it can affect customer signup/password flows; owner should enable after review and run authentication regression checks.
+
+### Next exact actions
+
+1. Treat the branch divergence as the first engineering gate: inspect the five feature-only commits and the 88 master-only commits, map PRs #123–#135 and docs/implementation dependencies, and prepare a merge plan with conflict and migration review. Do not merge or reset until the integration diff is reviewed and branch-specific CI passes.
+2. Keep #19 open. Verify whether the master-only PR #128 preparation route and #129 simulation code have safe equivalents on the feature branch; no provider submission, journal posting or simulation financial execution is authorized by the existing preparation PR.
+3. Obtain independent code review for any integration PR and merge only with passing exact-head CI and expected head SHA.
+4. Review the Supabase Auth leaked-password warning with the project owner; enable only after confirming password/signup regression coverage.
+5. Continue requiring real HePaid test statement, replay/idempotency, fee and reversal evidence before enabling deposit recovery or beneficiary payouts. Never retry an ambiguous provider operation.
+6. Preserve legacy account IDs, failed requests, customer records and balances. No provider financial writes, account switch, migrations or database mutations occurred in this run.
+
+**Release decision: HOLD for financial execution and branch integration.** Current CI is strong isolated fixture evidence only; provider settlement, authenticated deployed acceptance and final Figma parity remain unverified.
