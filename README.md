@@ -4,9 +4,13 @@
 
 PaySplit is a Nigeria-first full-stack fintech assessment MVP. Users configure salary rules, build savings destinations, add beneficiaries, and review how income is allocated each pay cycle.
 
-[Live assessment](https://paysplit-weld.vercel.app) · [Admin console](https://paysplit-weld.vercel.app/admin) · [Submission guide](docs/SUBMISSION.md) · [CI evidence](https://github.com/Vict1111-code/paysplit/actions/runs/49670575250)
+[Watch demo (4:27)](https://drive.google.com/file/d/1C68X8Py_ab7CyUBx3RMMf5by9K522Hie/view?usp=drivesdk) · [Live assessment](https://paysplit-weld.vercel.app) · [Admin console](https://paysplit-weld.vercel.app/admin) · [Submission guide](docs/SUBMISSION.md) · [CI evidence](https://github.com/Vict1111-code/paysplit/actions/runs/49670575250)
 
 > **Assessment mode — test funds only.** Supabase authentication, Dojah sandbox identity verification and HePaid sandbox salary-wallet provisioning are integrated. The hosted funding and allocation demonstration uses an isolated simulation ledger. Actual provider funding, transfers and settlement remain held. This is not a licensed or live-money service.
+
+## Demo video
+
+[Watch the 4-minute 27-second assessment walkthrough](https://drive.google.com/file/d/1C68X8Py_ab7CyUBx3RMMf5by9K522Hie/view?usp=drivesdk) (MP4, Google Drive). The captioned recording shows the deployed customer and admin interfaces, expected salary and rules, a ₦1,000,000 simulated salary deposit, manual allocation, updated balances, transaction history and a PDF statement. All demonstrated financial movements are simulated. Google Drive metadata confirms anyone-with-the-link viewer access. Independent signed-out playback should be checked before submission.
 
 ## How it works
 

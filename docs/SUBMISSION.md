@@ -12,7 +12,7 @@
 | Required tool-choice write-up | [Tool choices](TOOL_CHOICES.md) |
 | Architecture and provider trade-offs | [Architecture decisions](ARCHITECTURE_DECISIONS.md) |
 | Known limitations and next steps | [Project status](PROJECT_STATUS.md) · [Production readiness](PRODUCTION_READINESS.md) |
-| Demo video (3–5 min) | Not yet recorded/uploaded; [recording storyboard](DEMO_SCRIPT.md) |
+| Demo video (3–5 min) | [Watch uploaded MP4 (4:27)](https://drive.google.com/file/d/1C68X8Py_ab7CyUBx3RMMf5by9K522Hie/view?usp=drivesdk) — anyone-with-link viewer permission verified; signed-out playback not independently tested |
 
 The repository is public according to GitHub metadata. Vercel-connected checks returned HTTP 200; deployment protection settings exist, so confirm the assessment URL in a signed-out/private window before submitting. Share the administrator demonstration through the redacted recording or a separately authorized test account; do not publish passwords, provider credentials or customer data.
 
@@ -29,7 +29,7 @@ The repository is public according to GitHub metadata. Vercel-connected checks r
 
 ![Salary split demonstration example](visuals/salary-example.svg)
 
-Follow [the 4:40 storyboard](DEMO_SCRIPT.md). Show the real deployed landing page, authenticated customer planning, verified sandbox wallet, expected salary and rules, admin test credit, manual split, destination balances, transaction history and statement export. Explain daily scheduled execution using verified evidence. Use only authorized test accounts.
+The [uploaded 4:27 recording](https://drive.google.com/file/d/1C68X8Py_ab7CyUBx3RMMf5by9K522Hie/view?usp=drivesdk) shows the actual customer and administrator interfaces, rule configuration, simulated salary funding of ₦1,000,000, manual split, updated balances, transaction history and PDF statement. It is captioned and has no narration. The [original storyboard](DEMO_SCRIPT.md) is retained as a planning reference; the recording uses a different example. It does not establish real-provider settlement or hosted scheduler execution. Google Drive metadata confirms anyone-with-the-link viewer permission. Confirm playback in a signed-out browser before submitting.
 
 ## Requirements and honest limitations
 
@@ -43,11 +43,16 @@ The simulation stores separate immutable deposits, runs and allocations. Pending
 - [x] Production URL verified through the Vercel connector; repository visibility is public.
 - [ ] Verify the application URL in a signed-out browser; do not disable protection without review.
 - [x] Tool-choice write-up, visual README, architecture and provider limitations documented in this finalization package.
-- [ ] Verify the documentation release CI and production alias after merge.
+- [x] Verify the documentation release CI and production alias after merge ([CI run 49687424374](https://github.com/Vict1111-code/paysplit/actions/runs/49687424374)).
 - [ ] Complete the latest authenticated customer and admin walkthrough, including expected salary visibility, balances and transaction exports.
-- [ ] Record and upload the 3–5 minute demo.
-- [ ] Test the video sharing permissions and submit required links through the assessment channel.
+- [x] Record and upload the 3–5 minute demo (4:27 MP4).
+- [x] Verify Google Drive anyone-with-the-link viewer permission.
+- [ ] Confirm signed-out video playback and submit required links through the assessment channel.
 - [ ] Record submission confirmation; continue feature development on a separate branch afterward.
+
+## Reviewer notes (copy into submission portal)
+
+See [REVIEWER_NOTES.md](REVIEWER_NOTES.md) for the submission-ready text with the live application, source, tool choices, demo and disclosed integration limitations.
 
 ## Operator release boundary
 
