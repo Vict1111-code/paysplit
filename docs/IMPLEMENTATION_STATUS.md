@@ -91,3 +91,37 @@ Test counts are not asserted here because the workflow job summaries did not exp
 3. Resolve Vercel build-rate-limit for #119–121 through account/build capacity decisions by the project owner; do not purchase or upgrade a plan automatically. Continue non-hosted checks where possible.
 4. Keep external provider operations, legacy account migration and customer financial dispatch disabled until actual sandbox statement/replay/fee evidence and explicit operational approval are obtained.
 5. Continue non-financial browser review on the latest READY preview; do not claim full shell acceptance from deployment state alone.
+
+
+## Automation inspection update (16 December 2026, 19:48 Africa/Lagos)
+
+### Fresh repository and CI evidence
+
+- Re-read the five roadmap/requirements documents and this status record from `feature/salary-preview`. The current PRD remains sandbox-only and excludes real identity data and live money. The roadmap explicitly distinguishes simulated CI from provider acceptance.
+- PR #18 remains merged (merge commit `f39505495a26f91b19ff3553fdecf8299ad9214a`). Its original candidate CI is historical staging evidence, not a production migration.
+- The newest inspected Vercel preview deployment is READY for branch `feature/salary-preview`, commit `febfd75a9996b0c607ce6eff4559fb1b4592b8a9`, URL `https://paysplit-a4haggo17-ejeh-victor-s-projects.vercel.app`. Deployment details: `dpl_6AyoRfFZgiWTbwsyey12dHDhckR8`. This is deployment metadata, not authenticated end-to-end acceptance. The production deployment remains a separate target.
+- Exact commit workflow run [49862350123](https://github.com/Vict1111-code/paysplit/actions/runs/49862350123) completed successfully. Jobs `checks`, `wallet_release_candidate`, `configuration`, `browser`, and `database` all passed. Browser acceptance explicitly uses mock HTTP only. Configuration step is explicitly “Check presence only”; it does not validate credentials or contact providers. The database job applies funding, credit inbox, atomic ledger, split orchestration, direct-credit, bank-deposit and payout recovery, movement identity, dispatch/accounting fences, recovery worker queue, concurrency/cancellation/monthly cycle, final privilege fence and integrated simulated-provider lifecycle in disposable PostgreSQL. Numeric test counts were not exposed in the job summary.
+- Run 49862350123 is stronger combined fixture evidence for the financial workflow than the earlier checkpoint, but it does not establish live HePaid/Dojah connectivity, actual provider statement recovery, fee schedules, authenticated deployed acceptance or authorization to move money.
+
+### Later PR history discovered
+
+- PRs #123, #124, #125, #126, #127, #128, #129, #130, #131, #132, #133 and #135 are merged. PR #134 and #122 are closed without merge. These are later than the previously recorded #117–121 checkpoint and must not be reimplemented.
+- PR #127 explicitly says it changes server secret selection and adds read-only build connection checks; no migration or financial execution. PR #128 is a narrow opt-in preparation path: session-bound admin review/prepare/cancel only, explicitly no provider submission, ledger posting, recovery or worker execution. PR #129 adds a pure simulation planner, but its description explicitly says durable isolated persistence, authorization, customer/admin UI and cron integration remain incomplete. PR #135 is documentation for the assessment demo; Drive link permission metadata says anyone-with-link viewer, but signed-out playback is not independently verified.
+- Open UI PRs #109–121 include #117, #119, #120, #121 and #116, #114, #113, #111, #110, #109, #108. PR #105 remains an open draft release candidate. Reviews fetched for #105, #117 and #119–121 contain no submitted review. Do not merge any candidate without exact-head CI, independent review and required acceptance.
+- PR #122 is closed unmerged; do not treat its merge_commit_sha field as proof of merge. PR #134 likewise closed unmerged. Confirm merged flag, not just a non-null merge_commit_sha.
+- Issue #19 remains open. Its scope is immutable admin funding requests and single submission gate. The current passing CI exercises a candidate SQL funding path in disposable CI, but does not by itself prove that the deployed admin submission route is enabled or that an authoritative provider receipt is available.
+
+### Supabase access limitation
+
+- The currently selected Supabase connector account lists only five projects; neither `paysplit` nor `paysplit-sandbox` appears. A direct `get_project` attempt for the previously recorded sandbox ref `hyekuuldnucqubcbekgb` returned a permission error. Do not switch to the other linked account named “My-real-project-supabase-account” or infer it is the assessment account. No SQL, migration, schema mutation or database write was attempted. Prior health observations are historical only; fresh sandbox health is unverified in this run.
+
+### Exact next actions
+
+1. Continue issue #19 by inspecting current merged code from PRs #127–129 and current admin funding API/SQL. Determine whether a safe admin *preparation-only* workflow exists after PR #128, and document exactly what is not implemented. Do not add or invoke provider submission.
+2. Request an authorized Supabase link to the specific assessment projects `paysplit` and `paysplit-sandbox` if a fresh database inspection is required. Do not use the separate real-project account as a substitute.
+3. Review remaining UI PRs and issues against the actual full-shell reference evidence; no independent review submissions exist for the previously inspected PRs #105, #117, #119–121. Vercel deployment build rate-limit or account capacity must be resolved by the project owner; do not upgrade automatically.
+4. Keep deposit/payout recovery, gross/net fee accounting and salary execution on HOLD until actual test-provider statement, replay/idempotency, fee, reversal and beneficiary status evidence is independently available. No retry after ambiguous provider outcome.
+5. Verify the assessment demo link from a signed-out session before marking reviewer playback complete. Do not repeat the upload or alter sharing until this test is done.
+6. No PR merge, new application code, test execution, database write, provider request, customer-account switch or financial balance mutation was performed in this run.
+
+**Release remains HOLD for financial execution.** All existing legacy accounts, customer records and failed requests must remain preserved.
