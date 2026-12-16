@@ -43,3 +43,11 @@ Observed branch HEAD: `c13093b15f59dc050ffc8f0743696dbfa4a3ab5b`
 **HOLD — no financial cutover or provider execution.** Use only synthetic fixtures and HePaid/Dojah test environments. Do not use real identity data, create provider financial movements, fabricate confirmations, enable unsafe retries, change balances, or switch existing accounts. A provider action or account migration requires its separately verified gates and explicit authorization. Keep existing legacy accounts, historical failures and customer records intact.
 
 Test counts are not asserted here because the workflow job summaries did not expose numeric test totals.
+
+## Issue #19 candidate branch inspection (16 December, 16:46)
+
+- Existing branch `feat/wallet-admin-submission` points to `f93fe49f9fdf65604c95d73c6c73a00c144e64e0`, parent `cc093b0f39d806b6f70a16a2d9e7d7091a98520e`. It is **diverged/stale** against the integration branch (25 commits behind, one commit ahead at inspection); do not merge or open a PR from this tip without rebasing/reconstructing and a fresh review.
+- That candidate wires `wallet_submit` into the authenticated admin handler and adds a final staging SQL privilege fence. Its exact-head GitHub workflow run 49388151804 completed successfully; the Vercel commit status is success. CI success alone is not code review or authorization to invoke provider funding.
+- No review submissions were recorded for UI PRs #119–121. Their Vercel statuses at inspected heads report build-rate-limit failure; keep open.
+- Issue #19 remains open. Do not repeat the candidate's provider submission operation on the deployed environment. First reconcile the stale branch against current source, inspect all changed server/SQL paths, prove the submit adapter remains disabled in deployed configuration, and run full combined isolated regression on a rebased candidate. Keep all provider POSTs out of this run.
+- Latest integration status-doc commit: `50d11b33268033b451efcb09d793c957d5e9004b`. No tests were executed by this automation run; the CI evidence above belongs to the historical candidate commit.
