@@ -157,3 +157,36 @@ Test counts are not asserted here because the workflow job summaries did not exp
 6. Preserve legacy account IDs, failed requests, customer records and balances. No provider financial writes, account switch, migrations or database mutations occurred in this run.
 
 **Release decision: HOLD for financial execution and branch integration.** Current CI is strong isolated fixture evidence only; provider settlement, authenticated deployed acceptance and final Figma parity remain unverified.
+
+
+## Automation checkpoint — 16 December 2026, 21:49 Africa/Lagos
+
+### Fresh repository and release inspection
+
+- Re-read the five required roadmap/design documents from `feature/salary-preview`: IMPLEMENTATION_ROADMAP.md, PRD.md, WALLET_SALARY_MIGRATION.md, WALLET_PROVISIONING.md, WALLET_REGISTRY.md. Re-read this status file.
+- Current feature branch HEAD is `29cb75dda8e58ba2b4152a381765bf2da0d6f1fe`.
+- Current `master` HEAD is `dae95c69f1869d546947a428390104cc5ed671fb`.
+- Fresh GitHub compare reports `diverged`: feature is 6 commits ahead, master is 88 commits ahead, common ancestor `c13093b15f59dc050ffc8f0743696dbfa4a3ab5b`. The only file reported in the feature-only diff is this status document (159 additions). No safe automatic merge/reset/rebase was performed.
+- Exact feature-head workflow [49888546449](https://github.com/Vict1111-code/paysplit/actions/runs/49888546449), run #317, completed success. All five jobs passed: checks (npm ci/test/build), database, browser, configuration and wallet_release_candidate. Database job ran migrations, registry/funding/credit inbox/ledger/split/deposit/payout recovery, movement identity, dispatch/accounting fences, worker leases, concurrency/cancellation races, monthly funding cycle, privilege fence and simulated-provider lifecycle in isolated PostgreSQL. Browser job used mock HTTP; configuration checked presence only. Numeric test count is not exposed.
+- Latest Vercel deployment [dpl_ABwEAkjkC3A5ymeZ1yDd6QRX3xBN](https://vercel.com/ejeh-victor-s-projects/paysplit/ABwEAkjkC3A5ymeZ1yDd6QRX3xBN) is READY for feature branch commit `29cb75d`, preview alias `paysplit-git-feature-salary-preview-ejeh-victor-s-projects.vercel.app`. This is deployment state only, not authenticated acceptance.
+- Supabase account `My-real-project-supabase-account` lists the intended projects `paysplit-sandbox` (`hyekuuldnucqubcbekgb`) and `paysplit` (`ckptrlfcbkvzfympdygd`) as ACTIVE_HEALTHY. This is a read-only listing. Sandbox migration history includes wallet financial release, simulation ledger/overview, admin expected salary and assessment admin transactions. No database mutation was performed. The standard Supabase connection does not list these projects; use the account that explicitly exposes these two named assessment projects for read-only inspection, and do not substitute Election Situation Room or any unrelated project.
+- Open PR inventory includes #121, #120, #119, #117, #116, #114, #113, #111, #110, #109, #108, #105, #104 and #102. Several UI PRs target separate release branches; #105 is draft and its mergeability is false; #104 also reports mergeability false. No PR was merged. The current target PR #105 remains a draft, so it is not eligible for merge.
+- Issue #19 remains open and explicitly requires immutable requests, atomic single claimant, authoritative receipt persistence, provider identity uniqueness and fail-closed ambiguity. Keep provider submission and retries disabled absent verified provider idempotency/statement evidence.
+- Vercel project latest deployment is READY. Production remains separate; no production promotion occurred.
+
+### Connector/skill and access notes
+
+- Installed skill registry returned no installed skills; no repository-specific GitHub/Supabase/Vercel skill document was exposed by the connector registry. Connector operations used their published schemas.
+- One Supabase get-project call was rejected due to the argument key mismatch; no write was attempted. Supabase project listing and migration listing succeeded on the account above.
+- Vercel deployment detail succeeded using string `withGitRepoInfo="true"`; the latest deployment metadata confirms the branch and SHA.
+
+### Next actions
+
+1. Keep the 6-ahead/88-behind divergence as a controlled integration gate. Inspect all six feature-only commits (currently status documentation only according to compare file stats) and map master-only PRs #123–#135 against the feature branch's existing wallet migration set before choosing a merge strategy. Do not force-push, reset, or merge the 88 commits blindly.
+2. Investigate PR #105 draft and #104 non-mergeable state; inspect exact head/base, review submissions, changed files, checks and migration overlap before any promotion.
+3. For wallet financial functionality, continue only with isolated CI and code review. Actual HePaid test statement, replay/idempotency, fee, reversal and beneficiary settlement evidence remain required before external retries or payouts.
+4. Resolve the open UI review candidates against the supplied design and signed-in browser evidence; READY preview is not user acceptance.
+5. Keep Supabase reads confined to `paysplit-sandbox` and `paysplit`; never run fixtures or destructive SQL against either deployed database. Database fixtures stay in isolated CI.
+6. No PR merge, application-code commit, tests initiated by this run, migration, DB write, provider financial request, account switch or balance mutation occurred.
+
+**Release remains HOLD for financial execution and final integration.** Existing legacy account identities, failed requests, customer records and balances must remain preserved.
