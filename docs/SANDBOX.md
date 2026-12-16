@@ -9,7 +9,13 @@ The assessment release targets `master`. Use a separate isolated sandbox for nat
 - Supply the Supabase server secret for the same project as the public client. Use a HePaid test secret and, only for callbacks, the signing secret of a **test** endpoint. Set a separate random CRON_SECRET. Configure an authorized sandbox mail sender on TLS port 465 or STARTTLS port 587. Use test identities and addresses you control.
 - Deploy with the repository root, Vite and Node 24. Verify that the webhook endpoint is reachable by the provider without an interactive login. A protected preview can block webhooks. Do not disable protection on unrelated deployments.
 
-## Integration checks
+## Current assessment mode
+
+The deployed assessment uses native Dojah sandbox onboarding and HePaid test wallet provisioning, plus the explicit server-controlled simulation mode. Actual provider credit recovery, submissions and financial callbacks remain held. The cron route processes simulation-only due credits when the assessment flag is valid; it does not reconcile provider payments. See [the current simulation workflow](SIMULATION.md) and [submission evidence](SUBMISSION.md).
+
+## Historical provider integration checks — not authorized on current hosting
+
+These checks describe the future reviewed provider-acceptance path, not the current demonstration. Do not run them against the hosted assessment or enable financial flags to bypass the hold.
 
 1. Without console access, the daily job checks [credits for each dedicated account](https://hepaid-docs.tobee.dev/api-reference/virtual-accounts/list-virtual-account-transactions). For an immediate check, use **Recent activity → Check deposits** on an active customer account or **Pay-ins → Check transfer & deposits** on the admin request. Never resubmit a transfer to refresh its status. Polls and signed callbacks share the same transaction ID and database duplicate protection.
    Optionally configure [HePaid webhooks](https://hepaid-docs.tobee.dev/webhooks) to POST to `/api/payments`. The handler processes virtual_account.credited, transfer.succeeded, transfer.failed and transfer.reversed. Only a correctly signed test event should be accepted. The signature covers the timestamp and raw body with a five-minute tolerance.

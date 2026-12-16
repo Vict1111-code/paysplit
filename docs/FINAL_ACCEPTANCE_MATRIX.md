@@ -1,4 +1,6 @@
 # Functional acceptance matrix — 15 December 2026
+**Historical matrix:** retained as development evidence. For the current deployed assessment status, including native KYC, unified simulation and PRs #129–132, see [project status](PROJECT_STATUS.md) and [submission](SUBMISSION.md). The current hosted assessment permits isolated sandbox onboarding but holds actual financial execution.
+
 Scope: docs/PRD.md FR-01–33, Nigeria-first sandbox. Evidence refers to repository implementations and previous CI, not live provider acceptance. "Candidate" is not a release approval. All real identity and money flows remain off until explicit sandbox approval.
 | ID | Code-level evidence | Remaining acceptance |
 |---|---|---|

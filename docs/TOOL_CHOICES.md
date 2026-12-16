@@ -13,6 +13,10 @@
 
 ## Integrations
 
+![Architecture and technology boundaries](visuals/system-architecture.svg)
+
+- **MediaPipe Tasks Vision** runs face-position guidance on the device. Its model assets are prepared for the browser build. This is usability guidance, not biometric identity proof; Dojah supplies the identity/liveness decision.
+
 - **Dojah** is the selected identity provider. The current native PaySplit camera and BVN/NIN workflow calls Dojah sandbox validation with strict evidence checks; historical hosted-widget paths remain held in assessment hosting. See [architecture decisions](ARCHITECTURE_DECISIONS.md).
 - **HePaid** provides the intended test account, name lookup, inbound credit and payout APIs. A verified provider credit is the intended funding signal. Actual hosted execution is held; the separate simulation ledger provides test-only credits and allocations. An outgoing admin transfer has a separate reference and cannot prove a deposit arrived. The sandbox gateway's ability to route transfers back to dedicated accounts remains unverified.
 - **Nodemailer** uses an SMTP sender over TLS. Notification rows keep delivery independent from payment status. Interrupted or failed email deliveries need review.
@@ -20,4 +24,4 @@
 
 ## Delivery
 
-Node’s test runner exercises pure calculation and provider validation logic. Supabase rollback scripts test permissions and database invariants. Chrome with Playwright was used for local fixture-based journeys and hosted public-route checks. GitHub Actions runs the clean install, tests and build. Its environment check reports missing settings without transferring values to Vercel. Vercel hosts the sandbox and schedules daily reconciliation. Free-plan limits and service eligibility must be revisited before expanding beyond this assessment.
+Node’s test runner exercises pure calculation and provider validation logic. Supabase rollback scripts test permissions and database invariants. Playwright with Chromium runs local fixture-based journeys; separate Vercel HTTP checks verify deployed public routes. GitHub Actions runs the clean install, tests and build. Its environment check reports missing settings without transferring values to Vercel. Vercel hosts the isolated assessment and requests daily simulation processing while the financial hold remains active. Free-plan limits and service eligibility must be revisited before expanding beyond this assessment.

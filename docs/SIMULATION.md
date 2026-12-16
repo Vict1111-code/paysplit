@@ -1,35 +1,84 @@
-# Assessment simulation contract
+# Assessment simulation — operation and accounting
 
-This mode is test-only. Existing HePaid integration, authentication and KYC remain unchanged. Do not create a new Supabase project or enable real financial submissions.
+The current hosted assessment has one customer/admin interface, with a separate test ledger selected by the server. Existing identity verification and sandbox wallet provisioning remain genuine provider integrations. Simulation never calls the provider to fund or pay an account.
 
-## Acceptance requirements
+![Shared interface and separated ledgers](visuals/system-architecture.svg)
 
-- Admin credits a selected eligible customer with a positive integer-kobo amount, using a unique request ID and current authorized session.
-- Customer sees a separately labelled simulated salary balance, savings balances, transaction history and statement exports.
-- Customer can review and execute a split immediately; scheduled execution uses Africa/Lagos calendar and clamps payday to the last day of short months.
-- Both triggers claim the same eligible credit atomically. A completed credit cannot be split twice. Additional credits must have distinct references; unused remainder is not a new salary credit.
-- Reuse shared allocation rules and their priority ordering; preserve integer-kobo conservation.
-- Savings and beneficiary postings are simulated only; never call the provider or post to the real journal. Show simulated status explicitly, including in exports.
-- Persist split results and individual skipped allocations. Record administrator actor, request reference and time. Never trust browser-supplied ownership, rules or execution status.
-- Scope all customer reads to authenticated owner. Only current authorized administrators can fund; scheduled runner requires independent server authorization.
-- Test manual/scheduled races, retries, cross-account denial, invalid amounts, month boundaries, insufficient funds, ledger conservation and absence of provider calls.
-- Keep real financial execution disabled on every hosted deployment.
+## Demonstrate the flow
 
-## Implementation status
+```mermaid
+flowchart TD
+  A["Verified customer with sandbox wallet"] --> B["Save expected salary, payday and active rules"]
+  B --> C["Admin: review wallet and confirm test credit"]
+  C --> D["Unique credit recorded"]
+  D --> E{"Execution trigger"}
+  E -->|Manual| F["Review plan and confirm revision"]
+  E -->|Scheduled| G["Authenticated daily cron checks Lagos date"]
+  F --> H["Atomic owner lock and claim"]
+  G --> H
+  H --> I{"Eligible and not already run?"}
+  I -->|No| J["No duplicate posting"]
+  I -->|Yes| K["Calculate integer-kobo allocations"]
+  K --> L["Persist run and allocations"]
+  L --> M["Same dashboard, destinations and transactions"]
+  M --> N["Simulated PDF/CSV statements"]
+```
 
-The candidate implements a separate credit/run/allocation ledger, service-only session-bound RPCs, isolated production flag, admin funding, customer review/confirm, test balances and history, and CSV/PDF exports. The existing daily authenticated Vercel cron runs only the simulation batch when enabled; the actual financial hold remains unchanged. PostgreSQL computes the atomic posting plan using the same integer-kobo priority and rounding policy as the TypeScript preview, with regression fixtures for parity. No real provider calls are made. PR #129 passed CI run 49660897733, and the exact additive SQL in supabase/drafts/simulation-ledger.sql was installed as Supabase migration 20261215221513 on the existing assessment database. Production-only flag PAYSPLIT_ASSESSMENT_SIMULATION=true was configured. Hosted acceptance and deployment verification are tracked in PROJECT_STATUS.md. A completed credit is split once; subsequent deposits are separate credits. Automatic processing is daily, not at midnight, and catches overdue deposits. Simulated beneficiary postings assume zero fees and successful transfers; insufficient rules are skipped. Pending/failure/reversal lifecycle simulation is not implemented in this candidate. PDF and CSV exports explicitly distinguish test balances from bank settlement. The CSV contains the latest 200 credits and allocations and explicitly marks each row as simulated.
+1. Sign in to [/admin](https://paysplit-weld.vercel.app/admin) as an authorized operator. Open **Manage users** and inspect a verified wallet customer. Expected salary and payday appear in the directory and customer details.
+2. Under **Wallet salary funding**, click **Review wallet account**. Enter a positive test salary amount, click **Review amount**, then **Confirm simulated credit** once. Retain the request ID if the outcome is uncertain.
+3. Sign in to the customer application. Refresh the existing dashboard; there is no separate simulation dashboard. Confirm the available balance increased by the test credit.
+4. Save payday and active rules under **Split Rules**. Create test savings and beneficiary destinations as needed. Never use live bank details in the demonstration.
+5. Open the dashboard's **Manage split runs** action, choose **Run Now · review**, inspect allocations and confirm **Confirm Run Now**. Alternatively, leave the credit pending for an eligible daily scheduled run.
+6. Confirm the salary remainder, savings wallets, beneficiary movements and the original Transactions table. Download a simulated receipt/statement. The admin Overview, Pay-ins and Transactions pages show the same test accounting mode.
 
+## Allocation example
 
-## Assessment operation
+![Synthetic salary split](visuals/salary-example.svg)
 
-Sign in to /admin, open Manage users, inspect an eligible wallet customer, and find Simulated salary funding. Enter a test amount and review/confirm the credit. The customer signs in, refreshes the Assessment simulation panel on Dashboard or Transactions, expands the deposit, reviews Run Split Now, and confirms. Saved active rules and payday are authoritative. The history, totals and exports are separate from provider reporting. Existing provider-backed balances can remain zero.
+A fictional ₦250,000 deposit is allocated ₦50,000 to savings (20%) and ₦50,000 to a beneficiary (fixed), leaving ₦150,000. If only ₦30,000 arrives, the first rule saves ₦6,000; the second is skipped because it cannot be fully funded. The remainder is ₦24,000. Simulation assumes zero provider fees and successful posting for affordable allocations, not actual bank settlement.
 
-Disable PAYSPLIT_ASSESSMENT_SIMULATION and redeploy to hide the mode without deleting records. Never copy its amounts into provider tables. The existing cron route uses the simulation-only batch while enabled.
+## Persistence and access
 
-## Unified interface
+```mermaid
+erDiagram
+  SIMULATION_CREDITS ||--o| SIMULATION_RUNS : "one execution per credit"
+  SIMULATION_RUNS ||--o{ SIMULATION_ALLOCATIONS : contains
+  SIMULATION_CREDITS {
+    uuid id PK
+    uuid user_id
+    uuid actor_id
+    bigint amount_kobo
+    timestamptz credited_at
+    text cycle
+  }
+  SIMULATION_RUNS {
+    uuid credit_id PK
+    uuid user_id
+    text trigger_kind
+    bigint remaining_kobo
+  }
+  SIMULATION_ALLOCATIONS {
+    uuid credit_id PK
+    uuid destination_id PK
+    text destination_name
+    bigint requested_kobo
+    bigint amount_kobo
+    text status
+  }
+```
 
-The application selects the assessment simulation data source on the server for wallet-mode customers. Dashboard, Transactions, Destination, Analytics and Run Now use their existing components and API contracts. The administrator uses the existing wallet funding form and customer inspection. A small assessment notice, simulated references/statuses and labelled exports distinguish test records. Turning the simulation flag off and redeploying restores provider-backed read models without deleting simulation records; it does not authorize real financial execution. The isolated test ledger is never copied to the provider journal. Complete projections currently require at most 200 credits, and statements at most 500 postings; exceeding a limit fails closed rather than displaying incomplete totals.
+- Funding requires a current admin session, eligible wallet customer, positive integer-kobo amount and unique request reference. A repeated identical request returns the original outcome; conflicting ownership or amount is rejected.
+- Manual review is revision-bound. Manual and scheduled runs claim the same credit under an owner transaction lock; a completed credit cannot execute twice. Different credits are distinct inputs. A remaining salary balance is not a new deposit.
+- Rules are ordered by priority, creation time and destination ID. Percentages use original credit amount; unaffordable or sub-kobo rules are skipped. Amounts are conserved.
+- The daily cron requests 06:00 UTC / 07:00 WAT, processes at most 50 eligible credits per invocation and clamps the saved payday to the final day of short months. Overdue credits can be picked up on later invocations. It is not an exact-time guarantee.
+- No ordinary customer or anonymous role can read the global test ledger directly or execute admin RPCs. The server checks session identity and membership. Admin actions are audited. Provider journal writes remain disabled.
 
-The existing admin Wallet financial overview and Pay-ins report use a separate admin-session-authorized simulation aggregate RPC when the flag is enabled; provider recovery monitoring is hidden in this mode. The simulator remains test-only.
+## Operational limits and switching
 
-The administrator's global Transactions page and recent activity on Overview now use the same existing financial table with a bounded, read-only admin-authorized simulation transaction projection (latest 100 entries). Pay-ins uses the unified wallet overview rather than the legacy provider requests while assessment mode is enabled. This follow-up requires its own migration, CI and deployment verification.
+Complete customer projections currently require no more than 200 credits and 500 destinations. History presents the latest 100 movements and statements are bounded at 500 movements; excessive/incomplete projections fail closed. Global admin Transactions shows the latest 100 posted movements. Pending/failed/reversed beneficiary lifecycle simulation and complete email notifications are outstanding. The hosted daily scheduler has database acceptance evidence but needs independently observed hosted execution.
+
+The production-only `PAYSPLIT_ASSESSMENT_SIMULATION=true` flag is accepted only in the explicitly isolated assessment environment. Disabling it and redeploying restores provider-backed reads, without deleting test records. It does **not** authorize provider financial submission. Never transfer synthetic amounts into the provider journal.
+
+## Verification
+
+PR [#129](https://github.com/Vict1111-code/paysplit/pull/129) added the simulation ledger, [#131](https://github.com/Vict1111-code/paysplit/pull/131) unified the UI and admin overview, and [#132](https://github.com/Vict1111-code/paysplit/pull/132) added expected salary and global admin transactions. All additive migrations were installed on the existing assessment database. [Master CI 49670575250](https://github.com/Vict1111-code/paysplit/actions/runs/49670575250) passed build/unit, browser, database and wallet-release jobs. The browser evidence is fixture-based; the final hosted operator walkthrough is separate. See [current evidence](PROJECT_STATUS.md).

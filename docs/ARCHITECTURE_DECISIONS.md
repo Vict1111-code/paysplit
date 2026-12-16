@@ -1,25 +1,61 @@
 # PaySplit architecture decisions and provider trade-offs
-Updated 15 December 2026 — assessment release. This record distinguishes decisions, evidence, and remaining work. It does not certify a production financial service.
+Updated 16 December 2026 — assessment submission snapshot. This record distinguishes decisions, evidence, and remaining work. It does not certify a production financial service.
 
 ## System context
 
+![PaySplit system architecture](visuals/system-architecture.svg)
+
+The React interfaces share authenticated Vercel APIs; mode selection happens server-side. The same isolated database contains two accounting domains. The simulation ledger never posts to provider records. Dojah performs sandbox identity checks; HePaid account provisioning and bank lookup remain integrated independently of the financial execution hold.
+
+## Request and trust boundaries
+
 ```mermaid
 flowchart TD
-  U[Customer browser] --> W[React / TypeScript / Vite]
-  A[Admin browser] --> W
-  W --> AUTH[Supabase Auth: verified email and sessions]
-  W --> API[Vercel Node 24 APIs]
-  API --> DB[(Isolated Supabase PostgreSQL)]
-  API --> KYC[Dojah sandbox: BVN/NIN and liveness]
-  API --> HP[HePaid sandbox: wallet provisioning and bank lookup]
-  CRON[Authenticated daily cron] --> API
-  DB --> SIM[Simulation credits, runs, allocations]
-  DB --> REAL[Provider journal and reconciled financial records]
-  API -. financial hold .-> HP
-  W --> EXP[Local CSV/PDF statements]
+  UI["Existing customer and admin UI"] --> API["Authenticated API"]
+  AUTH["Supabase Auth"] --> API
+  API --> GATE{"Authorized isolated assessment?"}
+  GATE -->|Simulation enabled| SIM["Session-bound simulation RPCs"]
+  GATE -->|Simulation disabled| REAL["Provider-backed read models"]
+  GATE -->|Invalid configuration| HOLD["Fail closed"]
+  SIM --> DB1[("Test credits, runs, allocations")]
+  REAL --> DB2[("Provider ledger, reservations and recovery")]
+  REAL -.-> BLOCK["Hosted financial submissions held"]
+  SIM --> P["Shared balances, history and statement contracts"]
+  REAL --> P
+  P --> UI
 ```
 
-The dashed edge is intentionally held for funding and transfer execution. The KYC and test account provisioning routes are separate, authorized onboarding operations. The simulator has no payment-provider dependency or provider-write path.
+The server verifies the bearer token before reading session claims. Privileged SQL checks current administrator membership and session; ordinary customer reads are owner-scoped. The browser cannot decide whether a payment settled. Simulation uses the same UI and response contracts, rather than a second customer experience.
+
+## Execution and concurrency
+
+```mermaid
+sequenceDiagram
+  participant A as Administrator
+  participant API as Vercel API
+  participant DB as PostgreSQL
+  participant C as Customer
+  participant S as Daily cron
+  A->>API: Review and confirm test credit
+  API->>DB: Authorize session and insert unique credit
+  DB-->>API: Credited or same-request replay
+  C->>API: Review Run Now
+  API->>DB: Compute plan and revision
+  DB-->>C: Reviewed allocation
+  alt Customer confirms first
+    C->>API: Confirm reviewed revision
+    API->>DB: Lock owner and recompute
+  else Eligible scheduled run
+    S->>API: Authenticated due batch
+    API->>DB: Lock owner and check payday
+  end
+  DB->>DB: Atomically insert one run and allocation rows
+  DB-->>API: Executed or already executed
+  C->>API: Read balances and history
+  API-->>C: Existing UI contracts with simulated labels
+```
+
+The run's unique credit key and owner lock prevent duplicate execution on the same simulated deposit. Stale manual review revisions are rejected. Distinct additional credits are separate simulation inputs; this is not a guarantee of one run per entire pay cycle. Final live-product semantics for multiple credits remain a production gate.
 
 ## Architectural decisions
 
@@ -32,7 +68,7 @@ The dashed edge is intentionally held for funding and transfer execution. The KY
 | 05 | PostgreSQL transactions, explicit grants, RLS and immutable accounting records. | Browser-managed balances or document-store counters are easier to demo but weaker for reconciliation. | Integer kobo, basis points, transaction locks, unique references and owner isolation. |
 | 06 | Native PaySplit KYC UI with on-device face guidance and consented capture; Dojah performs actual test identity/liveness checks. | Hosted widget reduces capture implementation but interrupts the user journey and limits design control. | Custom flow matches onboarding UX; face position is not identity verification. No simulated identity approvals. Validate real-device accuracy, privacy and provider production requirements. |
 | 07 | HePaid test salary wallet and bank accounts; provider-backed execution remains held pending verified fee, reversal, webhook and settlement contracts. | Building payment infrastructure or combining multiple providers increases licensing and reconciliation burden. | Verified sandbox provisioning; not evidence that incoming credits and beneficiary payouts are ready for live use. |
-| 08 | Separate simulation accounting in the same isolated assessment database; explicit server flag and strict environment fence. | Faking provider webhooks or updating the real balance would contaminate the provider journal; a new database would duplicate accounts and cost. | Admin credits immutable test requests, customer or scheduler posts allocations once, no HePaid call. Test balances and exports are visibly separate. |
+| 08 | Separate simulation accounting in the same isolated assessment database; explicit server flag and strict environment fence. | Faking provider webhooks or updating the real balance would contaminate the provider journal; a new database would duplicate accounts and cost. | Admin credits immutable test requests, customer or scheduler posts allocations once, no HePaid call. The original customer/admin screens share the financial API contracts; simulated labels and exports distinguish the accounting mode. |
 | 09 | Percentage of original salary, priority then creation time then ID, integer-kobo rounding down, skip unaffordable rules. | Floating-point balances or proportional partial payouts are ambiguous. | Shared TypeScript planner and equivalent transactional PostgreSQL policy; fixture parity is required. SQL is authoritative for persistent runs, not the browser. |
 | 10 | Date-based simulator uses the Lagos calendar and month-end clamping; immediate execution reviews the same eligible deposit. | Instant execution on every credit mirrors legacy behavior but does not demonstrate the requested payday schedule. | One run per credit, manual or scheduled, review revision and atomic lock. Daily Vercel invocation at 06:00 UTC (07:00 WAT); not an exact-midnight SLA. The original provider-confirmed credit workflow is preserved. |
 | 11 | Statement generation in-browser with pdfmake and quoted CSV. | External reporting service adds data exposure and cost. | Separate test statement title and status; CSV formula prefixes neutralized. |
@@ -60,6 +96,13 @@ Primary technical references: [Dojah sandbox test data](https://docs.dojah.io/ap
 4. Isolated assessment database and native KYC; production URL cut over to isolated schema while original database retained for rollback.
 5. Automatic face guidance and capture, authenticated onboarding and wallet provisioning; financial execution remained disabled.
 6. Simulation-only funding, dated and immediate splits, history and statements added behind a separate flag; exact schema installed on existing isolated database.
-7. Live-money readiness remains a separate regulated release, not a flag flip.
+7. Unified customer and administrator interfaces, global transaction reporting and expected salary visibility (PRs #131–132).
+8. Live-money readiness remains a separate regulated release, not a flag flip.
 
 See [current project status](PROJECT_STATUS.md), [simulation contract](SIMULATION.md) and [production readiness](PRODUCTION_READINESS.md).
+
+## Example and design invariant
+
+![Illustrative salary partition](visuals/salary-example.svg)
+
+A ₦250,000 credit minus ₦50,000 savings and ₦50,000 simulated beneficiary allocation leaves ₦150,000. The database stores kobo and derives balances from persisted movements. Skipped rules post zero; rounding residuals stay in salary. The example is synthetic and not a customer record.
