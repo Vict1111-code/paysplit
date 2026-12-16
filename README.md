@@ -10,7 +10,7 @@ PaySplit is a Nigeria-first full-stack fintech assessment MVP. Users configure s
 
 ## Demo video
 
-[Watch the 4-minute 27-second assessment walkthrough](https://drive.google.com/file/d/1C68X8Py_ab7CyUBx3RMMf5by9K522Hie/view?usp=drivesdk) (MP4, Google Drive). The captioned recording shows the deployed customer and admin interfaces, expected salary and rules, a ₦1,000,000 simulated salary deposit, manual allocation, updated balances, transaction history and a PDF statement. All demonstrated financial movements are simulated. The owner has uploaded the recording; link-viewer access must be enabled and tested signed out before submission.
+[Watch the 4-minute 27-second assessment walkthrough](https://drive.google.com/file/d/1C68X8Py_ab7CyUBx3RMMf5by9K522Hie/view?usp=drivesdk) (MP4, Google Drive). The captioned recording shows the deployed customer and admin interfaces, expected salary and rules, a ₦1,000,000 simulated salary deposit, manual allocation, updated balances, transaction history and a PDF statement. All demonstrated financial movements are simulated. Google Drive metadata confirms anyone-with-the-link viewer access. Independent signed-out playback should be checked before submission.
 
 ## How it works
 
