@@ -1,14 +1,48 @@
 # PaySplit
 
-[Open the assessment](https://paysplit-weld.vercel.app) · [Admin console](https://paysplit-weld.vercel.app/admin) · [Current status](docs/PROJECT_STATUS.md) · [Architecture decisions](docs/ARCHITECTURE_DECISIONS.md) · [Production readiness](docs/PRODUCTION_READINESS.md) · [Demo script](docs/DEMO_SCRIPT.md)
+[Open the assessment](https://paysplit-weld.vercel.app) · [Admin console](https://paysplit-weld.vercel.app/admin) · [Current status](docs/PROJECT_STATUS.md) · [Architecture decisions](docs/ARCHITECTURE_DECISIONS.md) · [Production readiness](docs/PRODUCTION_READINESS.md) · [Demo script](docs/DEMO_SCRIPT.md) · [Tool-choice write-up](docs/TOOL_CHOICES.md)
 
-PaySplit helps people plan how much of each salary goes to savings and beneficiaries, and how much stays available. Try the browser-based salary planner without signing in. It uses sample amounts and moves no money. The hosted assessment holds all actual financial execution. The separately labeled simulation mode demonstrates salary funding, immediate and scheduled splits, savings, external beneficiary simulations, history and statements. It uses no actual money. The existing HePaid adapters remain available for reviewed future provider acceptance.
+PaySplit helps people plan how much of each salary goes to savings and beneficiaries, and how much stays available. Try the browser-based salary planner without signing in. It uses sample amounts and moves no money. The hosted assessment holds all actual financial execution. The clearly labeled simulation mode uses the existing customer and admin interface and demonstrates salary funding, immediate and scheduled splits, savings, external beneficiary simulations, history and statements. It uses no actual money. The existing HePaid adapters remain available for reviewed future provider acceptance.
 
-[Product requirements](docs/PRD.md) · [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md) · [Preview code](https://github.com/Vict1111-code/paysplit/tree/feature/salary-preview)
+[Product requirements](docs/PRD.md) · [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md) · [Release evidence](docs/RELEASE_REVIEW.md)
+
+## Reviewer quick start
+
+| Deliverable | Location |
+| --- | --- |
+| Source code (public, default branch) | [GitHub](https://github.com/Vict1111-code/paysplit) |
+| Hosted assessment | [PaySplit](https://paysplit-weld.vercel.app) |
+| Tool choices and trade-offs | [TOOL_CHOICES.md](docs/TOOL_CHOICES.md) |
+| Architecture and limitations | [ARCHITECTURE_DECISIONS.md](docs/ARCHITECTURE_DECISIONS.md) · [PROJECT_STATUS.md](docs/PROJECT_STATUS.md) |
+| Automated release evidence | [Release CI for #132](https://github.com/Vict1111-code/paysplit/actions/runs/49670575250) |
+| Demo video | Recording and reviewer-accessible link must be supplied before submission; [recording plan](docs/DEMO_SCRIPT.md). |
+
+Use the public planner without credentials, or register a dedicated test account. The hosted assessment holds all actual financial execution. Auth uses Supabase; KYC and wallet provisioning use provider sandbox integrations, with acceptance limitations documented. The assessment simulator is an isolated substitute for payment execution, not evidence of a completed real-provider sandbox transfer. Never enter real identity or banking data for demonstration.
+
+## Architecture at a glance
+
+```mermaid
+flowchart TD
+    U[Customer or authorized admin] --> UI[React and TypeScript web app]
+    UI --> AUTH[Supabase Auth]
+    UI --> API[Vercel server functions]
+    API --> DB[(PostgreSQL with owner isolation)]
+    API --> KYC[Dojah sandbox verification]
+    API --> HP[HePaid sandbox account and lookup adapters]
+    API --> MODE{Financial execution mode}
+    CRON[Authenticated daily scheduler] --> MODE
+    MODE -->|Assessment enabled| SIM[Isolated simulation ledger]
+    MODE -->|Provider financial execution held| HOLD[No financial submission]
+    SIM --> DB
+    DB --> REPORT[Balances, history, receipts and statements]
+    REPORT --> UI
+```
+
+The server selects the data source; both modes reuse the product interface. Simulation records never become provider ledger entries. Disabling simulation restores provider-backed read models, not permission to execute transfers.
 
 ## Administration
 
-Open `/admin` on a server-enabled deployment. Follow the [admin guide](docs/ADMIN.md) to authorize a test operator, inspect split results and review sandbox pay-ins. The provider-backed workflow requires verified credits. The separate [assessment simulation](docs/SIMULATION.md) supports admin test deposits and customer-reviewed immediate or daily scheduled splits. No real bank account is credited.
+Open `/admin` on a server-enabled deployment. Follow the [admin guide](docs/ADMIN.md) to authorize a test operator, inspect split results and review sandbox pay-ins. The provider-backed workflow requires verified credits. The [assessment simulation](docs/SIMULATION.md) supports admin test deposits and customer-reviewed immediate or daily scheduled splits. No real bank account is credited.
 
 ## Try the preview
 
@@ -47,7 +81,7 @@ Try ₦120,000. The first two rules allocate ₦12,000 and ₦100,000. Both rema
 
 The preview uses React, TypeScript and Vite. The form lives in `src/main.tsx`, styles in `src/style.css`, calculation logic in `shared/allocate.ts` and tests in `tests/allocate.test.mjs`. Amounts use integer kobo. Rates use basis points, where 100 basis points equals 1%.
 
-The planner accepts priorities 1–10, sorts equal priorities by creation time and uses the ID for identical timestamps. Account screens use Supabase Auth when configured. Owner isolation passed transactional SQL tests. The operator reported successful hosted authentication acceptance; the current evidence and remaining checks are in [project status](docs/PROJECT_STATUS.md). Live KYC and collection accounts, transfer execution, and live admin pay-in verification remain open. See the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) for verification steps and release criteria.
+The planner accepts priorities 1–10, sorts equal priorities by creation time and uses the ID for identical timestamps. Account screens use Supabase Auth when configured. Owner isolation passed transactional SQL tests. The operator reported successful hosted authentication acceptance; the current evidence and remaining checks are in [project status](docs/PROJECT_STATUS.md). Native sandbox BVN and wallet-onboarding evidence is recorded in project status; independent NIN/device checks, real provider transfer execution and reconciliation remain open. See the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) for verification steps and release criteria.
 
 ## Enable account screens
 
@@ -96,6 +130,6 @@ Open **Recent activity** to refresh results, inspect allocations, read notices a
 
 ## Deployment and safety
 
-The sandbox uses one Vercel project with Vite at the repository root, build command `npm run build` and output directory `dist`. TypeScript functions will serve the API. Supabase will provide PostgreSQL and authentication. Confirm hosting eligibility and sandbox limits before deploying.
+The sandbox uses one Vercel project with Vite at the repository root, build command `npm run build` and output directory `dist`. TypeScript functions serve the API. Supabase provides PostgreSQL and authentication. Confirm hosting eligibility and sandbox limits before deploying.
 
 The preview needs no credentials. Keep local secrets in an ignored `.env` and deployment secrets in server-side environment settings. Vite exposes variables prefixed with `VITE_` to the browser. Never put service keys, SMTP credentials or identity data there. Use synthetic test identities and sandbox funds only.
