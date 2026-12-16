@@ -114,7 +114,7 @@ flowchart LR
   H --> I["Authenticated assessment walkthrough"]
 ```
 
-The application snapshot `82b68a6` passed all four required CI jobs and was verified READY on the production alias. Automated browser tests use synthetic HTTP fixtures; database tests verify the transactional behavior separately. Neither alone establishes successful external provider settlement. [Current evidence and limitations](docs/PROJECT_STATUS.md).
+The application snapshot `82b68a6` passed all four required CI jobs and was verified READY on the production alias through the Vercel connector. Assessor access should be checked in a signed-out browser. Automated browser tests use synthetic HTTP fixtures; database tests verify the transactional behavior separately. Neither alone establishes successful external provider settlement. [Current evidence and limitations](docs/PROJECT_STATUS.md).
 
 ## Documentation index
 

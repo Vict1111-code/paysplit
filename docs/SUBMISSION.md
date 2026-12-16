@@ -14,14 +14,14 @@
 | Known limitations and next steps | [Project status](PROJECT_STATUS.md) · [Production readiness](PRODUCTION_READINESS.md) |
 | Demo video (3–5 min) | Not yet recorded/uploaded; [recording storyboard](DEMO_SCRIPT.md) |
 
-The repository is public. Share the administrator demonstration through the redacted recording or a separately authorized test account; do not publish passwords, provider credentials or customer data.
+The repository is public according to GitHub metadata. Vercel-connected checks returned HTTP 200; deployment protection settings exist, so confirm the assessment URL in a signed-out/private window before submitting. Share the administrator demonstration through the redacted recording or a separately authorized test account; do not publish passwords, provider credentials or customer data.
 
 ## Verified application snapshot
 
 - Application commit: [82b68a651516ba9a4962f396db91345bacbcc4dd](https://github.com/Vict1111-code/paysplit/commit/82b68a651516ba9a4962f396db91345bacbcc4dd). Subsequent submission documentation may update the repository without changing application code.
 - [Master CI run 49670575250](https://github.com/Vict1111-code/paysplit/actions/runs/49670575250): checks/build, PostgreSQL database, wallet release candidate and browser acceptance succeeded; optional configuration job skipped.
 - Production Vercel alias verified READY at the application snapshot; customer and admin public routes returned HTTP 200.
-- Existing isolated assessment database retained. Aggregate records show three completed simulated split runs and no provider journal, funding or payout-reservation entries at the finalization check.
+- Existing isolated assessment database retained. Aggregate records show three completed manual simulated split runs and no provider journal, funding or payout-reservation entries at the finalization check.
 - User previously reported successful hosted authentication acceptance. CI uses synthetic browser fixtures; a final authenticated walkthrough and independent hosted scheduler observation remain distinct.
 - PRs [#129](https://github.com/Vict1111-code/paysplit/pull/129), [#131](https://github.com/Vict1111-code/paysplit/pull/131), [#132](https://github.com/Vict1111-code/paysplit/pull/132) cover simulation, unified interface and final admin reporting.
 
@@ -40,7 +40,8 @@ The simulation stores separate immutable deposits, runs and allocations. Pending
 ## Final checklist
 
 - [x] Application source merged into master; stable CI-passing snapshot verified.
-- [x] Production URL and repository public access verified.
+- [x] Production URL verified through the Vercel connector; repository visibility is public.
+- [ ] Verify the application URL in a signed-out browser; do not disable protection without review.
 - [x] Tool-choice write-up, visual README, architecture and provider limitations documented in this finalization package.
 - [ ] Verify the documentation release CI and production alias after merge.
 - [ ] Complete the latest authenticated customer and admin walkthrough, including expected salary visibility, balances and transaction exports.
