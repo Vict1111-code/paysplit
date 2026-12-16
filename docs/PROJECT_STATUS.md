@@ -7,6 +7,8 @@ PaySplit helps salaried customers distribute income across savings and external 
 
 ## Verified progress
 
+- Release update, 16 December 2026: PR #132 merged at `82b68a651516ba9a4962f396db91345bacbcc4dd`; [push CI 49670575250](https://github.com/Vict1111-code/paysplit/actions/runs/49670575250) and [PR CI 49669990015](https://github.com/Vict1111-code/paysplit/actions/runs/49669990015) succeeded. Vercel reports the master production deployment READY. PR #131 unified the simulation and provider-backed interface; PR #132 completed the admin transaction directory and expected salary visibility. These are code/build observations, not independent authenticated hosted acceptance. Verify the relevant database migration and hosted workflow before recording.
+
 - Public URL: https://paysplit-weld.vercel.app — admin: https://paysplit-weld.vercel.app/admin.
 - Repository: master is the release source. Existing assessment Supabase project is retained; the original shared database is not used by the production assessment.
 - Authentication: the operator reported passing all eight registration/email/sign-in/recovery/redirect acceptance steps; database and Auth logs supported successful registration, confirmation and sign-in. SMTP settings were not independently inspected.
