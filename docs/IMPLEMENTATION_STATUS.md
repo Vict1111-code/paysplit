@@ -51,3 +51,24 @@ Test counts are not asserted here because the workflow job summaries did not exp
 - No review submissions were recorded for UI PRs #119–121. Their Vercel statuses at inspected heads report build-rate-limit failure; keep open.
 - Issue #19 remains open. Do not repeat the candidate's provider submission operation on the deployed environment. First reconcile the stale branch against current source, inspect all changed server/SQL paths, prove the submit adapter remains disabled in deployed configuration, and run full combined isolated regression on a rebased candidate. Keep all provider POSTs out of this run.
 - Latest integration status-doc commit: `50d11b33268033b451efcb09d793c957d5e9004b`. No tests were executed by this automation run; the CI evidence above belongs to the historical candidate commit.
+
+
+## Automation inspection update (16 December 2026, 17:42 Africa/Lagos)
+
+- Fresh GitHub branch read confirms `feature/salary-preview` HEAD is `4931553a3217aec07160152f4f63959699270cce` (documentation-only commit `docs: record wallet funding candidate review gate`). This supersedes the earlier `c13093b` checkpoint recorded above.
+- PR #18 remains merged. No application code or database migration was changed in this run.
+- Open PR inventory includes #105 (draft isolated release candidate), #117 (draft consolidated UI candidate), and follow-ups #119–121. #105 head `87c4f12c16d893f08f7bf1cc57a60e72e23dbdfd`; #117 head `86557a9c6345cb7f1509761c2d25074830fa51b4`; #119 head `a82e40e1ce4c9a51508bb864b1799f88767f5035`. #117 and #105 have no submitted reviews.
+- Fresh CI runs: #105 run 49444797987 passed checks, database, browser and wallet_release_candidate; configuration skipped. #117 run 49451910381 passed the same four jobs; configuration skipped. #119 run 49452662064 passed the same four jobs; configuration skipped. These are isolated workflow results, not hosted authentication/provider acceptance. PR #117 retains the explicit visual gaps in issue #118 and no submitted review; do not merge yet.
+- PR #105 remains a draft, mergeable=false, with its financial routes deliberately held and preview target configuration unresolved. Do not deploy/promote it to the shared customer sandbox.
+- Vercel now reports a READY preview deployment for the current integration branch commit `4931553a3217aec07160152f4f63959699270cce` at `https://paysplit-71nf0ztxe-ejeh-victor-s-projects.vercel.app`. Production remains READY on `master` commit `dae95c69f1869d546947a428390104cc5ed671fb`. Deployment READY alone is not runtime acceptance.
+- Issue #19 candidate branch `feat/wallet-admin-submission` remains diverged from the current integration branch: 1 commit ahead, 26 behind; merge base `cc093b0f39d806b6f70a16a2d9e7d7091a98520e`. The changed-file set spans admin route, wallet funding services, staging SQL and tests. It has no open PR and must be reconstructed/rebased and reviewed against current files; do not merge the stale tip or duplicate its old CI result.
+- Supabase project listing was unavailable because the connector rejected the linked-account selector. No Supabase write or SQL was attempted. Previously recorded sandbox health remains historical evidence, not a fresh health check.
+- No review submissions, merges, code changes, migrations, database writes, provider calls or test executions were performed in this inspection. CI jobs listed above are existing completed runs; numeric test totals were not available from job summaries.
+
+### Exact next actions
+
+1. Re-read issue #19 and inspect the full `feat/wallet-admin-submission` commit diff against its merge base, then map each changed hunk to current `feature/salary-preview` files.
+2. Reconstruct the candidate on a fresh branch from current HEAD, retaining only changes still required by issue #19. Keep the provider submission path unreachable from customer routes and preserve single-claim, immutable request, authoritative receipt uniqueness and fail-closed ambiguous outcome semantics.
+3. Run isolated unit, HTTP authorization, SQL privilege, concurrency and migration tests; inspect exact-head CI and request independent review. Do not merge until the new PR head has passing CI and review.
+4. Keep issue #21 external credit ingestion blocked from salary allocation until signed/source-bound ingestion and authoritative statement recovery are proven. Do not enable provider retries or any financial dispatch.
+5. Independently open the current READY preview for non-financial smoke checks only after confirming the deployed environment is the intended preview; no hosted KYC or provider write is authorized by this inspection.
