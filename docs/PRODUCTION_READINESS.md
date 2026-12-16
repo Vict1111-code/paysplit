@@ -3,6 +3,21 @@
 
 **Current release: sandbox assessment only.** Do not accept real customer funds, claim that a virtual account is live, or remove the financial hold until the accountable operator, regulated provider and qualified Nigerian legal/compliance advisers approve the operating model.
 
+## Release progression
+
+```mermaid
+flowchart TD
+  A["Deployed assessment MVP"] --> B["Authorized sandbox console and signed callbacks"]
+  B --> C["Verified inbound credit, fees, payouts and reconciliation"]
+  C --> D["Failure/reversal tests and notification acceptance"]
+  D --> E["Security, operational and legal review"]
+  E --> F{"Approved live pilot?"}
+  F -->|No| G["Keep financial hold"]
+  F -->|Yes| H["Separately authorized staged live release"]
+```
+
+Every gate requires evidence and approval. Disabling simulation alone is not permission to move money.
+
 ## 1. Provider and operational acceptance
 
 - Obtain authorized HePaid console access; verify the legal entity, licensing/regulated partners, product contract, custody and safeguarding responsibilities, fees and limits, payout destinations, settlement timing, refunds, reversals, dispute SLA, incident contacts and whether bank credits can be received into each issued wallet.

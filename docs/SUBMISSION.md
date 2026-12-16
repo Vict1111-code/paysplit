@@ -1,20 +1,56 @@
-# Assessment release — 15 December 2026
+# PaySplit assessment submission
 
-All previously CI-passing UI and bug-fix workstreams through #122 are included. The application uses the native PaySplit profile, Nigerian BVN/NIN consent and camera flow at /api/kyc; production-hosted assessment use requires explicit PAYSPLIT_PUBLIC_SANDBOX_ASSESSMENT=true plus the distinct isolated project, PAYSPLIT_SANDBOX_STAGE=onboarding, required flags, test-only Dojah credentials and pinned HePaid product and organization. Do not set these on the existing shared database. All hosted financial execution and legacy hosted verification callbacks are held even if stage flags are missing. Real provider acceptance is not established; no simulated identity approvals. Existing sessions preserved.
+**Release snapshot:** 16 December 2026. This is a deployed assessment MVP, not a live-money launch or a claim of full provider acceptance.
 
-## Demonstration
-1. Public salary calculator (no sign-in or money movement).
-2. Sign up, confirm email, profile and in-app verification availability (configured sandbox only).
-3. Create savings destinations, configure salary/payday and draft or active rules where account permissions allow; show the calculated estimates.
-4. Review existing recorded transaction history, analytics CSV and journal receipts where present; no actual transfer or fake settlement.
-5. Admin inspection for authorized test administrator; show reporting and held execution.
+## Deliverables and access
 
-## Release boundaries
-CI proves synthetic browser and database workflows, not actual provider verification. Hosted Vercel build availability, isolated credentials and real test provider acceptance remain external dependencies. Do not call this a live-money launch. See #105, #117, #119–122 and combined release CI. No paid resources authorized.
+| Deliverable | Link / status |
+| --- | --- |
+| Public repository and setup guide | [GitHub](https://github.com/Vict1111-code/paysplit) · [README](../README.md) |
+| Hosted customer application | [PaySplit](https://paysplit-weld.vercel.app) |
+| Hosted admin console | [Admin](https://paysplit-weld.vercel.app/admin) — authorized operators only |
+| Required tool-choice write-up | [Tool choices](TOOL_CHOICES.md) |
+| Architecture and provider trade-offs | [Architecture decisions](ARCHITECTURE_DECISIONS.md) |
+| Known limitations and next steps | [Project status](PROJECT_STATUS.md) · [Production readiness](PRODUCTION_READINESS.md) |
+| Demo video (3–5 min) | Not yet recorded/uploaded; [recording storyboard](DEMO_SCRIPT.md) |
 
-## Production database cutover
-Vercel does not permit sensitive environment variable renaming. For the explicit isolated production assessment mode, server APIs select the production-only `PAYSPLIT_SANDBOX_SERVER_KEY_PENDING` secret directly, never fall back to the old secret, and refuse a mismatched target. The original credential remains available for rollback only (and legacy preview). Run `npm run sandbox:config-check && node scripts/check-assessment-connection.mjs && npm run build` for the reviewed production cutover. The connection gate reads no user rows and makes no financial submissions. Do not remove the original database or migrate users without separate review.
+The repository is public according to GitHub metadata. Vercel-connected checks returned HTTP 200; deployment protection settings exist, so confirm the assessment URL in a signed-out/private window before submitting. Share the administrator demonstration through the redacted recording or a separately authorized test account; do not publish passwords, provider credentials or customer data.
 
-## Simulation addition (PR #129)
+## Verified application snapshot
 
-The simulator adds test-only admin credits, review/confirm immediate splitting, daily Lagos-date scheduling, internal savings and simulated beneficiary allocations, separate history and PDF/CSV statements. Its SQL was installed on the existing assessment database, not a new project. See [current status](PROJECT_STATUS.md), [simulation operation](SIMULATION.md), [architecture and trade-offs](ARCHITECTURE_DECISIONS.md), [production readiness](PRODUCTION_READINESS.md) and [recording script](DEMO_SCRIPT.md). Do not describe simulated funds as provider settlement. Browser CI passed synthetic acceptance; the final hosted authenticated test and video are separate deliverables.
+- Application commit: [82b68a651516ba9a4962f396db91345bacbcc4dd](https://github.com/Vict1111-code/paysplit/commit/82b68a651516ba9a4962f396db91345bacbcc4dd). Subsequent submission documentation may update the repository without changing application code.
+- [Master CI run 49670575250](https://github.com/Vict1111-code/paysplit/actions/runs/49670575250): checks/build, PostgreSQL database, wallet release candidate and browser acceptance succeeded; optional configuration job skipped.
+- Production Vercel alias verified READY at the application snapshot; customer and admin public routes returned HTTP 200.
+- Existing isolated assessment database retained. Aggregate records show three completed manual simulated split runs and no provider journal, funding or payout-reservation entries at the finalization check.
+- User previously reported successful hosted authentication acceptance. CI uses synthetic browser fixtures; a final authenticated walkthrough and independent hosted scheduler observation remain distinct.
+- PRs [#129](https://github.com/Vict1111-code/paysplit/pull/129), [#131](https://github.com/Vict1111-code/paysplit/pull/131), [#132](https://github.com/Vict1111-code/paysplit/pull/132) cover simulation, unified interface and final admin reporting.
+
+## Demonstration flow
+
+![Salary split demonstration example](visuals/salary-example.svg)
+
+Follow [the 4:40 storyboard](DEMO_SCRIPT.md). Show the real deployed landing page, authenticated customer planning, verified sandbox wallet, expected salary and rules, admin test credit, manual split, destination balances, transaction history and statement export. Explain daily scheduled execution using verified evidence. Use only authorized test accounts.
+
+## Requirements and honest limitations
+
+The role brief requires real authentication, KYC and payment sandbox integrations, a working deployment, README, tool-choice write-up and 3–5 minute demo. Supabase Auth, Dojah sandbox and HePaid wallet provisioning are integrated. Provider-console restrictions, unknown fees, signed callbacks and incomplete end-to-end inbound/outbound settlement prevent safe hosted provider payment execution. Our isolated simulation demonstrates allocation logic and UI; it does **not** fully satisfy the real-sandbox payment execution requirement. Actual financial submissions remain disabled.
+
+The simulation stores separate immutable deposits, runs and allocations. Pending/failed/reversed simulated beneficiary lifecycles and full notification delivery remain outstanding. The scheduler is daily rather than exact midnight; it is not yet independently observed in hosted operation. See [project status](PROJECT_STATUS.md) and [regulatory/operational gates](PRODUCTION_READINESS.md).
+
+## Final checklist
+
+- [x] Application source merged into master; stable CI-passing snapshot verified.
+- [x] Production URL verified through the Vercel connector; repository visibility is public.
+- [ ] Verify the application URL in a signed-out browser; do not disable protection without review.
+- [x] Tool-choice write-up, visual README, architecture and provider limitations documented in this finalization package.
+- [ ] Verify the documentation release CI and production alias after merge.
+- [ ] Complete the latest authenticated customer and admin walkthrough, including expected salary visibility, balances and transaction exports.
+- [ ] Record and upload the 3–5 minute demo.
+- [ ] Test the video sharing permissions and submit required links through the assessment channel.
+- [ ] Record submission confirmation; continue feature development on a separate branch afterward.
+
+## Operator release boundary
+
+The hosted production assessment points to the isolated Supabase project, not the original shared database. The explicit assessment-only server credential and environment fence must match that project; never print or copy secret values. Actual financial execution remains held independently of the simulation flag. Do not change provider flags, credentials or ledger data during submission finalization. See [sandbox setup](SANDBOX.md).
+
+No submission has been sent by this document.
