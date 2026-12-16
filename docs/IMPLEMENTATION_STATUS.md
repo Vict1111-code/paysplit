@@ -215,3 +215,29 @@ Test counts are not asserted here because the workflow job summaries did not exp
 ### Safety status
 
 **HOLD — no financial cutover or provider execution.** This run made one documentation-only commit. No PR was merged, no application code/test was changed or executed manually, no Supabase mutation occurred, no provider financial write occurred, and no customer balance/account was changed.
+
+
+## Automation checkpoint — 17 December 2026, 00:49 Africa/Lagos
+
+### Fresh inspection and evidence
+
+- Re-read the five required documents from `feature/salary-preview`: `docs/IMPLEMENTATION_ROADMAP.md`, `docs/PRD.md`, `docs/WALLET_SALARY_MIGRATION.md`, `docs/WALLET_PROVISIONING.md`, and `docs/WALLET_REGISTRY.md`; also inspected this status document.
+- GitHub currently reports `master` at `dae95c69f1869d546947a428390104cc5ed671fb`. Compare `master...feature/salary-preview` is `diverged`, feature ahead 8 and behind 88, merge base `c13093b15f59dc050ffc8f0743696dbfa4a3ab5b`. The compare response lists only this status document among feature-only changed files (217 additions in the prior checkpoint). Do not merge/reset/force-push the 88 master-only commits blindly.
+- Latest feature-branch workflow is [49924489403](https://github.com/Vict1111-code/paysplit/actions/runs/49924489403), completed successfully on commit `e25bd3003452bc13e1f146044b8da8a9baa753c8). All five jobs passed: application checks (`npm ci`, `npm test`, `npm run build`), isolated database regression, browser acceptance, configuration presence and wallet release candidate. Database fixture steps included versioned migrations, wallet registry/funding/credit inbox/ledger/splits/deposit and payout recovery, global movement identity, dispatch/accounting fences, recovery leases, concurrency/cancellation races, monthly cycle, privilege fence and simulated-provider lifecycle. Browser acceptance explicitly used mock HTTP. Numeric test-case counts are not exposed by the workflow summary; report job/step results, not invented test totals.
+- Open PR inventory refreshed: #102, #104, #105, #108–#121. PR #102 (wallet analytics CSV) targets `feature/salary-preview`; its exact head `d0cf8c31e357119569d0df3a43722165af316167` has successful checks/database/browser/wallet_release_candidate and configuration skipped, but its review list is empty. Do not merge until an independent review is submitted and required acceptance is confirmed. Its changes are read-only analytics/export and tests across five files.
+- PR #104 (sandbox onboarding configuration/financial recovery separation) targets `feature/salary-preview`, head `124b66e73767110561879281666916840cd3bbd6`, 22 commits and 21 changed files. Review list is empty; mergeability is unknown. It touches auth, payment, webhook, dispatch, credits, HePaid, sandbox financial hold, environment/config and tests. Do not merge without a detailed security/config review and exact-head checks.
+- UI PRs #117 and #119–#121 target other release branches; they are not direct candidates for merging into the requested branch without a deliberate integration plan. #117 remains draft. Other PRs include #105 draft, and #108–#116 with varying base branches; inspect exact base/head before promotion.
+- Latest Vercel deployment for the requested branch is [dpl_2ZhuBigkpR72gsPCLzu99tD6vPDp](https://vercel.com/ejeh-victor-s-projects/paysplit/2ZhuBigkpR72gsPCLzu99tD6vPDp), state READY, preview `paysplit-jlr5m1j26-ejeh-victor-s-projects.vercel.app`, commit `e25bd3003452bc13e1f146044b8da8a9baa753c8`. This is deployment availability only, not authenticated customer acceptance.
+- Supabase connection `Supabase` currently lists five projects and does not include `paysplit` or `paysplit-sandbox`; four unrelated projects are INACTIVE and Election Situation Room is ACTIVE_HEALTHY. No project was selected for database operations, no migrations or writes were attempted. The previously named alternate account is not used without clear authorization; reconnect the intended assessment Supabase connection to restore access to the two PaySplit projects.
+- Installed skills registry returned no available skills. No repository-specific connector skill URI was supplied.
+
+### Decisions and next exact actions
+
+1. Keep branch integration blocked pending controlled review of the 88 master-only commits and eight feature-only status-document commits. No reset, force-push, merge or code cherry-pick was performed.
+2. PR #102 is a plausible dependency-light read-only analytics candidate, but has no independent review. Obtain review, then recheck exact-head CI and browser CSV-download acceptance before considering merge with expected head SHA.
+3. PR #104 has a wide auth/provider/configuration blast radius and no review. Conduct a focused threat/configuration review and validate its sandbox-only financial hold before any promotion.
+4. Restore the correct Supabase connection for `paysplit-sandbox` and `paysplit`; do not substitute unrelated projects or run fixtures against deployed customer data.
+5. Continue HePaid test statement, provider replay/idempotency, fee, reversal and beneficiary settlement evidence gathering. Keep provider financial submission, ambiguous retry, customer account switching and payout execution disabled until those gates are evidenced and authorized.
+6. Preserve legacy account identities, historical failed requests, customer records and balances. No database mutation, provider financial write, account switch or PR merge occurred in this run.
+
+**Release decision: HOLD for financial execution and branch integration.** Latest CI is green in isolated fixtures and mock browser acceptance; real provider settlement, statement-backed recovery and authenticated deployed acceptance remain unverified.
