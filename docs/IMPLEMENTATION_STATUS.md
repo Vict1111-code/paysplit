@@ -546,3 +546,45 @@ No application code, provider calls, customer data, database writes, account cha
 - PR #136 independent approvals: 0; merges: 0; new PRs: 0.
 - Application code changes: 0; documentation checkpoint only. Supabase writes: 0; provider financial writes: 0; customer row reads: 0; production promotions: 0.
 - Release remains HOLD pending independent integration review, provider replay/statement/fee evidence, security acceptance and authenticated customer/admin acceptance.
+
+
+## Automation checkpoint — 17 December 2026, 11:41 Africa/Lagos
+
+### Fresh repository and required-document inspection
+- Re-read `docs/IMPLEMENTATION_ROADMAP.md`, `docs/PRD.md`, `docs/WALLET_SALARY_MIGRATION.md`, `docs/WALLET_PROVISIONING.md`, `docs/WALLET_REGISTRY.md` and this status file from `feature/salary-preview`.
+- Repository metadata confirms `Vict1111-code/paysplit`; default branch is `master`. GitHub compare `master...feature/salary-preview` reports diverged, feature ahead 19 / behind 88, merge base `c13093b15f59dc050ffc8f0743696dbfa4a3ab5b`. The only feature-side unique path remains `docs/IMPLEMENTATION_STATUS.md` (+548 lines in the compare response); there are no feature-only application source changes.
+- Latest branch deployment metadata and matching push workflow identify feature commit `f50c0abf34924a0a8775318a7a80c1e93fa92dcc`. Workflow [50024237037](https://github.com/Vict1111-code/paysplit/actions/runs/50024237037) completed successfully; all five jobs passed: checks, browser, database, wallet_release_candidate and configuration. The checks job passed `npm ci`, `npm test`, `npm run build`. Browser acceptance uses mock HTTP. Configuration checks presence only. Database job passed all listed migration/fixture steps, including registry, funding, credit inbox, atomic ledger, split orchestration, direct-credit recovery, bank top-up recovery, payout recovery, global movement identity, dispatch gate, accounting-mode fence, recovery-worker leases, multi-session concurrency, cancellation/claim race, monthly cycle, final privilege fence, reconciled funding claim and simulated-provider lifecycle. Numeric test-case totals are not exposed.
+- Vercel deployment [dpl_BWU3GKAGFGSv6BkcS34qLbAbc1hv](https://vercel.com/ejeh-victor-s-projects/paysplit/BWU3GKAGFGSv6BkcS34qLbAbc1hv) is READY for `f50c0abf34924a0a8775318a7a80c1e93fa92dcc`, branch `feature/salary-preview`; preview URL: https://paysplit-j5vq76li1-ejeh-victor-s-projects.vercel.app. READY is not independent authenticated customer or financial acceptance.
+- Current open inventory search returned 15 open PRs and 38 open issues. The funding issue #19 remains open. No candidate branch or PR was created in this run.
+
+### PR #136 — current integration gate
+- PR #136 remains OPEN and DRAFT, mergeable=true in the latest PR payload, source `master` at `dae95c69f1869d546947a428390104cc5ed671fb`, target `feature/salary-preview`. Recorded base SHA remains `f1bdb2d1ad77ae54a458824998636f576bea72a3`, which predates the current feature head. PR inventory: 88 commits, 132 changed files, +3,235/-342.
+- Its two submitted reviews are both owner-authored `COMMENTED`; there are zero independent approvals and no inline review threads. The source-head workflow #49986968812 passed, but that does not constitute exact refreshed target-head validation or independent approval. Keep draft; do not merge.
+- PR #136 changes broad payment/provider/admin routes, database drafts, auth/KYC, UI, financial recovery and CI paths. The feature-only status document must be preserved. Before merge, refresh PR base/head, review every changed path and security-sensitive diff, verify no secrets/config leakage, run exact-head application + disposable PostgreSQL migration/ACL/concurrency + browser checks, and obtain independent approval. Merge only with expected current head SHA after all gates pass; then verify post-merge CI.
+
+### Supabase assessment-only verification
+- Connector skill inventory is empty. The explicitly selected linked account with access to the previously authorized assessment organization was used for `paysplit-sandbox` only: project `hyekuuldnucqubcbekgb`, ACTIVE_HEALTHY, PostgreSQL 17.12.0.002, eu-west-1. The separate `paysplit` project was not queried.
+- Fresh advisor observations at 2026-12-17 10:42 UTC: security — 20 RLS-enabled tables without policies (INFO) and leaked-password protection disabled (WARN); performance — 16 unindexed foreign keys (INFO); health — zero findings. The RLS findings are not proof of exposure and do not justify broad policies; preserve the service-role-only access model until actual route/role checks support a least-privilege change.
+- Previously observed trigger functions `check_salary_plan()` and `lock_wallet_review_inputs()` still require disposable-PostgreSQL trigger-binding and execute-ACL regression before a reviewed revocation migration. Advisor output does not resolve that issue.
+- No customer rows were queried. No SQL, DDL, grants, RLS policies, Auth settings or migrations were changed.
+
+### Funding and full-roadmap status
+- Existing staged admin funding implementation remains the candidate; no duplicate PR or branch was created. It has immutable request/review binding, a single reconciled claim and fail-closed handling for ambiguous outcomes. Its deployed route/scheduler invocation is not verified. No provider submission was called.
+- The migration evidence records a historical HePaid Test wallet credit of 10,000 kobo followed by a separate balance GET. This is not proof of identical-request replay, authoritative statement recovery, fee/reversal semantics or settlement.
+- Still open: controlled legacy-account migration after both provider histories and failed/pending movements are reconciled; external bank-deposit ingestion and statement-backed recovery; wallet-funded beneficiary payouts; gross/net fee and reversal policy; ledger reconciliation; salary execution/manual acceptance; receipts, statements and notifications; authenticated admin/customer acceptance; security/ACL/Auth hardening; Figma parity/accessibility; FR-01–33 submission evidence.
+- Keep automatic retries, financial dispatch and account-mode switches disabled. Preserve existing legacy account IDs, failed requests, customer records and balances. Database fixtures remain isolated CI only.
+
+### Exact next actions
+1. Obtain independent review for PR #136 and refresh its base/head/diff against current `feature/salary-preview`; do not treat mergeable=true or master-head CI as approval.
+2. Complete full-path security/config/authorization and migration compatibility review; run exact-head application, disposable PostgreSQL role/trigger/ACL/concurrency and browser checks.
+3. Merge only after independent approval and all required checks pass, using the current expected head SHA; verify post-merge CI before further implementation.
+4. Continue issue #19 from existing candidate code after synchronization; do not duplicate it. Keep provider POST, retries and live customer routing disabled pending separately approved provider replay, statement, fee and operator evidence.
+5. Build source-backed least-privilege tests for trigger ACLs and service-role boundaries; do not apply any fixture or candidate migration to the deployed assessment project.
+6. Continue external deposit, payout/fee/reconciliation, salary, receipts/notifications, authenticated UI and submission acceptance in dependency order.
+
+### Run accounting and release decision
+- Required documents inspected: 5/5; open PRs/issues searched; PR #136 metadata, reviews and threads inspected; exact feature workflow jobs, Vercel deployment and Supabase project/advisors verified.
+- CI: 5/5 jobs passed; database job's listed regression and lifecycle steps all passed. Numeric test-case count unavailable.
+- PRs merged: 0; new PRs: 0; independent approvals on #136: 0.
+- Application-code changes: 0; status documentation updated only. Supabase writes: 0; provider financial writes: 0; customer row reads: 0; production promotions: 0.
+- **HOLD — not submission-ready.** Provider replay/statement/fee evidence, independent integration review, security acceptance and authenticated customer/admin acceptance remain outstanding.
