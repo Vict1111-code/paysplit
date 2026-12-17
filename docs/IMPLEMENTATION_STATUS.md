@@ -267,3 +267,31 @@ Test counts are not asserted here because the workflow job summaries did not exp
 ### Safety disposition
 
 No database queries, migrations, balance changes, customer account changes, provider financial writes, PR merges or production promotions were performed. Legacy accounts, failed requests and customer records remain untouched. The Supabase real-project connection was used only to discover project metadata and read the sandbox security advisor; it was not used to inspect customer rows.
+
+
+
+## Automation checkpoint — 17 December 2026, 02:42 Africa/Lagos
+
+### Fresh verification
+
+- Required documents re-read from `feature/salary-preview`: `docs/IMPLEMENTATION_ROADMAP.md`, `docs/PRD.md`, `docs/WALLET_SALARY_MIGRATION.md`, `docs/WALLET_PROVISIONING.md`, and `docs/WALLET_REGISTRY.md`. The existing implementation status record was also inspected.
+- Repository metadata confirms default branch `master`; comparison `master...feature/salary-preview` is `diverged`, feature ahead 10 and behind 88, merge base `c13093b15f59dc050ffc8f0743696dbfa4a3ab5b`. Compare reports only `docs/IMPLEMENTATION_STATUS.md` among feature-side differing paths. Latest verified feature commit is `880521873d4ea2f512696088585ae483584c12f2`; no application-code integration or history rewrite was attempted.
+- Exact push workflow [49944274255](https://github.com/Vict1111-code/paysplit/actions/runs/49944274255) completed successfully on `880521873d4ea2f512696088585ae483584c12f2`. Five jobs passed: checks (`npm ci`, `npm test`, `npm run build`), database, wallet release candidate, browser, and configuration presence. Database job completed all listed migration/fixture steps, including registry, funding, credit inbox, atomic ledger, split orchestration, direct-credit and bank-deposit recovery, payout recovery, global movement identity, dispatch/accounting fences, worker leases, concurrency/cancellation races, monthly cycle, final submission privilege fence, and simulated-provider lifecycle. Browser job explicitly used mock HTTP. Configuration job checked presence only. Numeric test-case totals were not exposed.
+- Vercel deployment [dpl_3eZFuep1c2aPF9dbLvybXKkePnz3](https://vercel.com/ejeh-victor-s-projects/paysplit/3eZFuep1c2aPF9dbLvybXKkePnz3) is READY for `feature/salary-preview` commit `880521873d4ea2f512696088585ae483584c12f2`; preview URL: https://paysplit-foeeqit8w-ejeh-victor-s-projects.vercel.app. This is deployment availability, not authenticated customer or provider acceptance. No production promotion.
+- Supabase assessment project `paysplit-sandbox` (`hyekuuldnucqubcbekgb`) and existing `paysplit` (`ckptrlfcbkvzfympdygd`) are discoverable through the linked assessment-project account and both were previously returned ACTIVE_HEALTHY. Read-only `get_issues` on the sandbox reports one warning: leaked-password protection disabled; 20 RLS-enabled/no-policy findings at informational severity; and 16 unindexed foreign keys at informational performance severity. RLS/no-policy tables include wallet registry, bank accounts, funding, credit inbox, posted credits, split runs, payout reservations, recovery queue, movement identity and simulation tables. These are not automatically vulnerabilities: determine intended service-role-only tables from source migrations and verify grants and role paths. Do not add broad policies or modify deployed grants without reviewed migration and isolated role tests. No customer rows, SQL, migrations or database writes were accessed/performed in this run.
+- Open PR #102 remains unmerged, has no submitted reviews, and GitHub reports `mergeable=false`. Its historical exact-head workflow [49442427714](https://github.com/Vict1111-code/paysplit/actions/runs/49442427714) passed; browser CSV-download acceptance is still explicitly required. The PR base SHA is `c13093b15f59dc050ffc8f0743696dbfa4a3ab5b`, so do not assume its head is a clean merge into the current branch. No self-approval was submitted.
+- PR #104 remains open, `mergeable=false`, and has no reviews; its 22-commit/21-file change set touches auth, Dojah, HePaid, webhook, dispatch, payment and financial hold behavior. PR #117 remains a draft on a separate release branch with no review. None is eligible for merge in this run.
+- Skills inventory returned no installed connector skills. No provider endpoints were called.
+
+### Exact next actions
+
+1. Inspect why PR #102 is non-mergeable against its current base; retain its original branch and require an independent review plus explicit CSV browser acceptance (six cohorts, large exact NGN values, empty-rule percentage, no identifiers/account coordinates). Do not merge until the base/head and expected head SHA are freshly reconciled.
+2. Conduct a source-level access matrix for the 20 RLS/no-policy findings. Identify which tables are intentionally service-role-only, inspect grants and all server-side access paths, and add isolated CI denial/ownership/admin tests. Do not run fixtures on deployed customer data.
+3. Address leaked-password protection through a reviewed Auth configuration change and signup/password regression. Do not silently toggle shared project settings.
+4. Review and plan integration of the 88 master-only commits without dropping the 10 feature-only commits; preserve original account identifiers, failed requests and customer records. No reset, force-push or blind merge.
+5. Continue provider statement, exact replay/idempotency, fee, reversal and beneficiary settlement evidence only in HePaid test environments. Keep provider financial submission, automatic retry, account switching and dispatch disabled pending authoritative evidence and explicit authorization.
+6. Continue receipts/statements/notifications, full authenticated customer/admin and Figma acceptance, and final FR-01–33 evidence matrix. Fixture/mocked acceptance must remain labeled as such.
+
+### Safety disposition
+
+No PR merge, application-code change, database query/mutation, migration, provider financial write, customer account switch, balance change or production promotion occurred. Existing legacy accounts, failed requests, customer records and balances remain untouched. Financial release remains HOLD.
