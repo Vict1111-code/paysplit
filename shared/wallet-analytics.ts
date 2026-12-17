@@ -18,3 +18,14 @@ export function parseAnalytics(v:unknown):Analytics{
 }
 export function ratio(n:bigint,d:bigint){return d===0n?null:Number(n*10000n/d)/100}
 export function cohortRemainder(m:MonthAnalytics){return BigInt(m.net)-BigInt(m.saved)-BigInt(m.sent)-BigInt(m.fees)}
+
+ // Export fixed-schema salary cohorts only; no customer identifiers or account details.
+ // BigInt division preserves every kobo without floating point conversion.
+function exactNaira(kobo:bigint){return (kobo/100n).toString()+'.'+(kobo%100n).toString().padStart(2,'0')}
+export function analyticsCsv(report:Analytics){
+ const header=['salary_month_wat','posted_payments','gross_ngn','net_ngn','savings_ngn','settled_transfers_ngn','fees_ngn','unallocated_before_reservations_ngn','rules','settled','skipped','other','settled_rule_percent']
+ const rows=report.months.map(m=>[
+  m.cycle.slice(0,7),m.payments,exactNaira(BigInt(m.gross)),exactNaira(BigInt(m.net)),exactNaira(BigInt(m.saved)),exactNaira(BigInt(m.sent)),exactNaira(BigInt(m.fees)),exactNaira(cohortRemainder(m)),m.rules,m.settled,m.skipped,m.rules-m.settled-m.skipped,ratio(BigInt(m.settled),BigInt(m.rules))?.toFixed(2)??''
+ ])
+ return [header,...rows].map(row=>row.join(',')).join('\r\n')+'\r\n'
+}
