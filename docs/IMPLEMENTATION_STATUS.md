@@ -320,3 +320,36 @@ No PR merge, application-code change, database query/mutation, migration, provid
 6. Maintain branch protection: synchronize master to the feature branch only through a reviewed PR with exact-head CI, preserving this status file. Do not merge a source PR whose base/head is stale or whose required review is absent.
 
 No application code, provider calls, customer data, database writes, account changes, balance changes or production deployments were made in this checkpoint.
+
+
+## Automation checkpoint — 2026-12-17 05:43 Africa/Lagos
+
+### Fresh repository and integration evidence
+- Repository metadata confirms default branch `master`; feature branch remains `feature/salary-preview`.
+- GitHub compare `master...feature/salary-preview`: status `diverged`, feature ahead 12 / behind 88, merge base `c13093b15f59dc050ffc8f0743696dbfa4a3ab5b`. The only feature-side changed path is this status document (322 additions at time of compare); no feature-only application source path is reported. Do not treat this as evidence that current master lacks implementation; it means the feature branch needs a carefully reviewed history synchronization, not a blind cherry-pick.
+- PR #18 is already merged; candidate commit `71a396b4add6a354e0440100364878127e3caa7b`, merge commit `f39505495a26f91b19ff3553fdecf8299ad9214a`, CI run `49338501602` passed its isolated checks/database job. Candidate registry remains intentionally outside production migrations; no activation or cutover.
+- The current feature documentation commit observed by Vercel is `aa5d6ff5013749ad0e9caaa612b34598f07b94af`. Its push workflow run `49970927933` completed successfully. Combined status reports a successful Vercel check.
+- Vercel deployment `dpl_7mdgNWt8ewT12Kg4bp6zzKZnXJAD` is READY for branch `feature/salary-preview`, commit `aa5d6ff5013749ad0e9caaa612b34598f07b94af`; preview URL: https://paysplit-n0lguqbbe-ejeh-victor-s-projects.vercel.app. This is a build/deployment check, not authenticated acceptance. Vercel project SSO protection is enabled for all except custom domains; password protection is disabled.
+- Supabase account inventory confirms `paysplit-sandbox` (`hyekuuldnucqubcbekgb`) and `paysplit` (`ckptrlfcbkvzfympdygd`) are ACTIVE_HEALTHY on the assessment account. The other linked Supabase account does not contain PaySplit and was not modified.
+- Supabase security advisor currently reports leaked-password protection disabled (warning) and 20 RLS-enabled/no-policy informational findings. Performance advisor reports 16 unindexed foreign keys. These are advisor findings, not proof of data exposure. Review grants, RLS and service-role call paths before deciding whether any policy/index changes are warranted. No database SQL, migrations, Auth settings or data writes were performed.
+- The required roadmap, PRD, wallet migration, provisioning and registry documents were read from `feature/salary-preview`. They explicitly distinguish local registry eligibility from provider-side legacy history reconciliation; a local empty journal is not proof that the legacy provider account has no movements.
+- No connector skills were installed/available.
+
+### PR and issue gate findings
+- PR #102 (analytics CSV) remains open and non-mergeable; its base SHA is the old feature HEAD `c13093b15f59dc050ffc8f0743696dbfa4a3ab5b`. It has no independent review. Its Vercel check previously failed because the free deployment daily limit was exceeded; do not merge on historical CI alone.
+- PR #104 (onboarding configuration), #105 (sandbox release candidate), #117 (consolidated UI), and visual refinement PRs #119–#121 remain review/acceptance candidates. No independent approval was established in this inspection; no merge was performed.
+- Issue #118 records specific visual acceptance gaps: full authenticated shell missing from fixture, contrast verification, full page/state evidence and mobile widths. It remains open.
+- Issue #19 remains the next immutable admin funding gate; issue #55 remains staged funding/allocation with provider and fee-policy gates. Existing issue records already document blockers; do not repeat unresolved owner requests without new evidence.
+
+### Exact next actions
+1. Before changing application source, reconcile the branch strategy: compare current `master` with feature and existing PR bases, preserve this status file, and open a dedicated synchronization PR. Do not cherry-pick old candidate PR commits blindly or merge stale PRs.
+2. Inspect the existing issue #19 implementation candidates and exact-head CI/reviews. Continue only isolated request/claim/receipt logic; no provider POST, active route, live allocation or retry.
+3. Independently test anonymous, authenticated customer and administrator access against isolated CI for all service-role-only wallet tables. Do not add broad RLS policies; verify grants and SECURITY DEFINER boundaries first.
+4. Continue signed deposit ingestion and read-only authoritative recovery, then fee-aware ledger reconciliation and payout recovery. No provider financial write or automatic retry until identical-request replay and statement recovery are demonstrated against the actual test provider.
+5. Complete issue #118 full-shell visual acceptance and authenticated customer/admin tests with synthetic fixtures; preserve original Figma reference and capture matched viewport/state evidence.
+6. Deploy only after reviewed code, migration compatibility and CI; verify the exact deployment commit and hosted acceptance independently.
+7. Preserve legacy accounts, historical failed requests and customer records. No account switch or financial balance mutation without the documented safety gates and explicit authorization.
+
+### This checkpoint's mutation summary
+- One documentation-only commit; no application source changes.
+- No PR merge, branch rewrite, Supabase mutation, provider financial write, customer data access or production promotion.
