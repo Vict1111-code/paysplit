@@ -402,3 +402,45 @@ No application code, provider calls, customer data, database writes, account cha
 - Most wallet/admin RPCs inspected had `search_path=''` and explicit execute ACLs limited to `postgres` and `service_role`. Two trigger functions, `check_salary_plan()` and `lock_wallet_review_inputs()`, showed default/public execute ACLs (including anon/authenticated). Their definitions are trigger-only functions and use empty search_path; they do not expose a direct read API. Nevertheless, least-privilege hardening should explicitly revoke direct EXECUTE from PUBLIC/anon/authenticated after confirming their trigger bindings and testing trigger behavior in disposable CI.
 - Source migration review shows the base admin pay-in table is RLS-enabled, revokes client/service direct table access, and uses a SECURITY DEFINER admin_console function with empty search_path and service_role-only execute. Base journal, salary credits, allocations and notifications use owner-select policies. New wallet-specific relations appear in later draft/candidate SQL rather than the eight versioned migrations listed on master; inspect their complete draft SQL and deployment provenance before claiming production migration parity.
 - Security disposition: do not broadly add RLS policies. Keep current deployed schema unchanged. Next safe code task is a reviewed migration/test PR that revokes unnecessary trigger-function EXECUTE grants and proves authenticated/anon denial plus service-role RPC allowlists in disposable PostgreSQL, after the master-to-feature sync PR is resolved. No live database DDL or auth setting was changed.
+
+
+## Checkpoint — 2026-12-17 07:49 Africa/Lagos
+
+### Repository and branch evidence
+- Repository: `Vict1111-code/paysplit`; default branch: `master`; repository permissions include admin/push.
+- Live compare `master...feature/salary-preview`: diverged, feature ahead 15 / behind 88; merge base `c13093b15f59dc050ffc8f0743696dbfa4a3ab5b`. GitHub reports only `docs/IMPLEMENTATION_STATUS.md` as feature-only path (404 additions at this inspection).
+- PR #18 remains merged at `f39505495a26f91b19ff3553fdecf8299ad9214a`; candidate CI #49338501602 passed its isolated registry checks. Candidate remains non-production and does not switch existing `account_id` values.
+
+### PR #136 integration gate
+- PR: https://github.com/Vict1111-code/paysplit/pull/136; open, draft, not merged; 88 commits, 132 files (+3,235/-342).
+- Head `master` at `dae95c69f1869d546947a428390104cc5ed671fb`; base `feature/salary-preview` at `f1bdb2d1ad77ae54a458824998636f576bea72a3` when PR was created. The PR metadata now reports `mergeable=true`; it was previously false. Keep draft: only self-authored COMMENTED reviews exist, no independent approval, and the full 132-file diff has not been fully security-reviewed.
+- PR-head workflow #49986968812 (run 325, pull_request event, head SHA `dae95c69...`) completed successfully. This is CI evidence, not approval to merge. Review must still cover all changed files, server authorization, draft SQL/migrations, config/secrets, preservation of legacy IDs/failed requests, and exact base/head freshness.
+- A Vercel bot comment confirms the master deployment `B4e6dVVqUj3N6zQBiMDfKNb74aeR` READY at https://paysplit-weld.vercel.app, commit `dae95c69...`. The feature preview for `f1bdb2d1...` is also READY (Vercel status success). No production promotion or financial route activation was performed in this run.
+
+### Required docs inspected
+- `docs/IMPLEMENTATION_ROADMAP.md`, `docs/PRD.md`, `docs/WALLET_SALARY_MIGRATION.md`, `docs/WALLET_PROVISIONING.md`, and `docs/WALLET_REGISTRY.md` were fetched from `feature/salary-preview`.
+- PRD scope is NGN, sandbox-only; only confirmed salary credits fund splits. Fees, reserves, stable references, pending-state recovery, balanced journal, role isolation and customer/admin acceptance remain mandatory.
+- Wallet migration evidence records one historical HePaid Test wallet credit of 10,000 kobo and separate balance read. It explicitly does not prove identical-request replay or statement recovery. No new provider write was made.
+- Provisioning/registry docs preserve legacy onboarding IDs, require owner-matched active unlinked wallet, and keep candidate SQL outside production migrations. No account migration was performed.
+
+### Current Supabase assessment sandbox observations
+- The first Supabase connector account denied access. The second explicitly connected account successfully returned project `paysplit-sandbox`, ref `hyekuuldnucqubcbekgb`, status `ACTIVE_HEALTHY`, PostgreSQL 17.12.0.002, region eu-west-1.
+- Security advisor (observed 2026-12-17 06:49 UTC): 20 `rls_enabled_no_policy` informational findings and one warning for leaked-password protection disabled. Do not add permissive policies merely to clear the linter; inspect role grants and server-only access first.
+- Performance advisor: 16 unindexed-FK informational findings across legacy and wallet/simulation tables. Review query patterns and add indexes only in reviewed versioned migrations with isolated regression.
+- Health advisor: no findings. No SQL, DDL, grants, Auth settings, customer rows or database fixtures were changed/read in this run.
+- Prior read-only metadata evidence in PR #136 identified default PUBLIC execute ACLs on trigger-only `check_salary_plan()` and `lock_wallet_review_inputs()`; verify trigger bindings and revoke unnecessary direct execution in a reviewed migration, not against the deployed project.
+
+### Open work inventory and exact next actions
+- 37 open issues and 15 open PRs were returned. Critical wallet issues remain open: #19 immutable admin funding; #21+ credit ingestion; #23 payout; #25 fee accounting; #27 ledger; #29 salary split; #31 reconciliation; #35–55 recovery, accounting-mode and worker gates. Customer-facing wallet history, statements, beneficiary activity and UI acceptance remain open. No duplicate issue or PR was created.
+1. Keep PR #136 draft until independent reviewer approval and a complete 132-file review are obtained. Recheck exact head/base SHAs, required CI, mergeability and migration compatibility immediately before any merge; use expected head SHA.
+2. After synchronization, inspect and test the current #19 funding implementation before adding code. Persist immutable request and exact payload before provider submission; no provider write in engineering automation.
+3. Add disposable PostgreSQL tests for role isolation, trigger function ACLs, service-role-only RPCs, migration ordering, legacy-record preservation, concurrency and rollback. Do not run fixtures on deployed Supabase.
+4. Proceed through signed deposit ingestion, authoritative statement recovery, gross/net fees, payout reservation/recovery, salary allocation and balanced ledger. Keep retries/dispatch held until provider replay and statement evidence are verified.
+5. Complete customer/admin browser acceptance, responsive/contrast/keyboard evidence, statements/receipts/notifications, README and submission review. Distinguish mocks and simulated provider lifecycle from actual integration.
+
+### Run accounting
+- Required engineering docs: 5/5 fetched; implementation status fetched and updated.
+- PR #136: mergeable true; draft; independent approvals 0; PR-head CI 1 workflow success; not merged.
+- Supabase advisors: security 20 RLS informational + 1 Auth warning; performance 16 FK indexes; health 0.
+- Vercel: master deployment READY; feature preview status success.
+- Application code changes 0; database mutations 0; provider financial writes 0; production promotions 0.
