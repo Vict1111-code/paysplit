@@ -241,3 +241,29 @@ Test counts are not asserted here because the workflow job summaries did not exp
 6. Preserve legacy account identities, historical failed requests, customer records and balances. No database mutation, provider financial write, account switch or PR merge occurred in this run.
 
 **Release decision: HOLD for financial execution and branch integration.** Latest CI is green in isolated fixtures and mock browser acceptance; real provider settlement, statement-backed recovery and authenticated deployed acceptance remain unverified.
+
+
+## Automation checkpoint — 17 December 2026, 01:44 Africa/Lagos
+
+### Fresh repository, CI, deployment and provider evidence
+
+- Current feature deployment record: READY at `dpl_8gYn2xXMsZqCaG7NxYDWkfh8Dv1i`, commit `54126a86176625bd87af4802612419a134e165a2`, branch `feature/salary-preview`. This is the newest exact deployment record returned by Vercel. Production remains READY at `dae95c69f1869d546947a428390104cc5ed671fb`; no promotion occurred.
+- Current GitHub branch comparison: `feature/salary-preview` is 9 commits ahead and 88 behind `master`, merge base `c13093b15f59dc050ffc8f0743696dbfa4a3ab5b`. The comparison reports only `docs/IMPLEMENTATION_STATUS.md` as a differing path. Do not reset, force-push or assume a safe merge from counts alone.
+- Exact branch push workflow [49935391349](https://github.com/Vict1111-code/paysplit/actions/runs/49935391349) completed successfully. All five jobs passed: checks (npm ci, npm test, npm run build); isolated database; wallet release candidate; browser; configuration presence. Database job completed isolated migrations and regression stages for registry, funding, credit inbox, atomic ledger, split orchestration, direct credit recovery, bank top-up recovery, payout recovery, global movement identity, dispatch gate, accounting-mode fence, recovery worker leases, multi-session concurrency, cancellation-vs-claim race, monthly funding cycle, final submission privilege fence and integrated simulated-provider lifecycle. Browser acceptance used mock HTTP only. Configuration checked presence only. Workflow summaries did not provide numeric test-case totals.
+- PR #102 remains open and has no submitted reviews. Its historical exact-head run [49442427714](https://github.com/Vict1111-code/paysplit/actions/runs/49442427714) succeeded, but the required browser CSV download acceptance and independent review remain outstanding. Do not merge solely on CI.
+- PR #104 and #117 also have no submitted reviews. #105 remains a draft release candidate with hosted configuration, provider acceptance and fee-policy gates open. PR #119–121 and the stacked Figma UI candidates remain subject to exact-head CI, independent review and hosted visual acceptance. No PR was merged this run.
+- Supabase project discovery through the explicitly connected `My-real-project-supabase-account` returned both `paysplit-sandbox` (`hyekuuldnucqubcbekgb`) and `paysplit` (`ckptrlfcbkvzfympdygd`) as ACTIVE_HEALTHY. This connection is explicitly the real-project account and is not used for database queries or mutations under the assessment-only instruction. The separate `Supabase` connection lists unrelated projects. No Supabase SQL, migration or data operation was performed.
+- Read-only Supabase security advisor on `paysplit-sandbox` reported 20 tables with RLS enabled and no policies, including `salary_wallet_bank_accounts`, `salary_wallet_registry`, `wallet_credit_inbox`, `wallet_posted_credits`, `wallet_salary_funding`, `wallet_split_runs`, `wallet_payout_reservations` and related evidence/recovery tables. It also reports leaked-password protection disabled. These findings require policy/grant review: service-role-only access may be intentional for some tables, so do not add broad policies or change grants without a migration-level security review. No changes were made. Remediation reference: https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection
+- Required connector skill inventory was checked; no installed skills were available. The five required roadmap/product/wallet documents were fetched from the implementation branch.
+
+### Exact next actions
+
+1. Review the candidate migration definitions and server access patterns for all 20 RLS/no-policy findings in source control and isolated CI. Establish which tables are intentionally service-role-only, verify grants, and add explicit deny/allow tests for anon, authenticated owner and admin contexts. Do not query or mutate the connected real-project database.
+2. Enable leaked-password protection only through a reviewed configuration change with signup/password regression evidence; this remains an acceptance item, not silently changed.
+3. For PR #102, obtain an independent reviewer and run a browser download test for exact six-row output, large NGN values, empty rules, and absence of identifiers/account coordinates. Merge only after approved review and exact-head checks.
+4. Continue external statement evidence, provider fee policy, actual idempotent replay, authoritative reversal and settlement gates. Current wallet lifecycle CI uses simulated provider only; no provider POST, customer write, automatic retry or account switch.
+5. Continue FR-01–33 customer/admin acceptance, Figma parity, receipts/statements/notifications and submission evidence. Keep the release HOLD until exact deployed build, auth and sandbox-provider gates are independently verified.
+
+### Safety disposition
+
+No database queries, migrations, balance changes, customer account changes, provider financial writes, PR merges or production promotions were performed. Legacy accounts, failed requests and customer records remain untouched. The Supabase real-project connection was used only to discover project metadata and read the sandbox security advisor; it was not used to inspect customer rows.
