@@ -353,3 +353,44 @@ No application code, provider calls, customer data, database writes, account cha
 ### This checkpoint's mutation summary
 - One documentation-only commit; no application source changes.
 - No PR merge, branch rewrite, Supabase mutation, provider financial write, customer data access or production promotion.
+
+
+## Automation checkpoint — 17 Dec 2026 06:49 Africa/Lagos
+
+### Fresh repository and integration state
+- Branch `feature/salary-preview` HEAD: `f1bdb2d1ad77ae54a458824998636f576bea72a3`.
+- `master` HEAD: `dae95c69f1869d546947a428390104cc5ed671fb`.
+- GitHub compare: diverged, 13 feature-only commits / 88 master-only commits; merge base `c13093b15f59dc050ffc8f0743696dbfa4a3ab5b`. The only feature-side unique path remains `docs/IMPLEMENTATION_STATUS.md` (355 additions); no feature-only application source path.
+- PR #18 remains merged at `f39505495a26f91b19ff3553fdecf8299ad9214a`; original CI #49338501602 passed disposable registry fixtures. No active account switch or production migration was introduced by that PR.
+
+### New controlled synchronization PR
+- Created draft PR #136: https://github.com/Vict1111-code/paysplit/pull/136
+- Direction: `master` → `feature/salary-preview`; head SHA `dae95c69f1869d546947a428390104cc5ed671fb`, base SHA at creation `f1bdb2d1ad77ae54a458824998636f576bea72a3`.
+- GitHub reports 88 commits, 132 changed files, +3,235/-342, and `mergeable=false`; no review submissions exist. This is a draft only; DO NOT MERGE yet.
+- Initial file inventory includes sensitive application and financial paths (`api/payments.ts`, `server/admin-http.ts`, `server/dispatch.ts`, `server/providers.ts`, `server/wallet-admin.ts`, `server/wallet-onboarding.ts`), new simulation services/UI, `supabase/drafts/simulation-ledger.sql`, and updates to checks, package lock, onboarding/KYC, statements, analytics and README. These require focused diff review, not a mechanical branch sync.
+- PR #136 review comment records the need to inspect the complete 132-file diff, exact-head CI, secret/config handling, migration compatibility in disposable PostgreSQL, and preservation of the feature-only status document. Independent approval is required before any merge.
+
+### CI and Vercel
+- Exact feature-head workflow [#49978092646](https://github.com/Vict1111-code/paysplit/actions/runs/49978092646) completed successfully. Jobs: checks, isolated database, wallet release candidate, browser mock-HTTP acceptance and configuration-presence check all passed. Database stages include migrations, registry/funding/inbox/ledger/split/recovery/dispatch/accounting/worker/concurrency/monthly-cycle/privilege-fence and simulated-provider lifecycle. These are workflow stages, not individual test-case totals; no numeric test count was exposed.
+- Vercel deployment `dpl_BvG4obxnnQriJeR2XAbXFZFS4G1r` is READY for exact feature SHA `f1bdb2d1...`: https://paysplit-o23cu6zlk-ejeh-victor-s-projects.vercel.app. Deployment availability is not authenticated customer acceptance.
+- Production master deployment was not changed or promoted.
+
+### Supabase and security
+- Assessment project `paysplit-sandbox` (`hyekuuldnucqubcbekgb`) and existing `paysplit` (`ckptrlfcbkvzfympdygd`) are both listed as ACTIVE_HEALTHY using the explicitly linked assessment-project account. The unrelated primary Supabase connection does not contain these projects.
+- Read-only sandbox advisors at 2026-12-17 05:50 UTC: 20 RLS-enabled/no-policy INFO findings (including admin_payins, registry, bank accounts, credit inbox, posted credits, funding, split runs, payout reservations and recovery queue); leaked-password protection disabled (WARN); 16 unindexed foreign keys (INFO); health advisor returned no lints.
+- No customer rows queried; no SQL, migrations, policy/grant/auth changes or other database writes. RLS findings require source/grant/service-role access review; do not add broad policies. Password protection requires reviewed Auth configuration and signup/reset regression before enabling.
+
+### PR and issue inventory
+- Open PRs include #102 analytics CSV, #104 onboarding configuration, #105 draft isolated release, #108–116 UI work, #117 draft UI consolidation, #119–121 UI acceptance fixes, and new draft #136 synchronization. #102 is now reported mergeable=true but has no submitted reviews; #104 is mergeable=true with no review; #105 and #117 remain drafts. No PR was merged.
+- Issue #19 remains the immutable admin wallet funding request/single submission gate. Its existing note identifies stale branch `feat/wallet-admin-submission` at `f93fe49...`; prior CI `49388151804` is not current-head validation, and no PR review exists. PR #128/#129 are on master and are not yet integrated into feature until #136 is reviewed/merged. Do not recreate duplicate funding work or use the stale branch without reconstruction/rebase and fresh CI.
+
+### Exact next actions
+1. Complete full diff review for PR #136, including remaining file page(s), all payment/provider/admin/wallet route changes, simulation SQL, migration/draft boundaries, secrets and test coverage. Resolve mergeability/conflicts without overwriting status doc.
+2. Run or inspect PR #136 exact-head checks; require isolated migration compatibility, role/privilege tests and browser regression. Obtain independent review; merge only with expected head SHA after all gates pass.
+3. After integration, re-inspect PR #128/#129 equivalents on the updated branch and resume issue #19 without duplicate PRs. Keep admin provider submission, ledger posting and recovery workers disabled until authoritative provider confirmation gates.
+4. Continue signed deposit ingestion, statement-backed direct credit and payout recovery, gross/net fee policy, ledger reconciliation and manual salary execution.
+5. Resolve RLS/grant findings using least-privilege role tests in disposable CI; review 16 FK index findings; schedule leaked-password protection enablement with Auth regression.
+6. Finish customer/admin authenticated acceptance, full Figma parity, receipts/statements/notifications and submission evidence.
+
+### Safety and release decision
+**HOLD — no financial cutover or provider execution.** The latest successful CI is isolated/simulated. HePaid identical-request replay, authoritative wallet statement recovery, fee policy, reversal/settlement evidence and explicit operational authorization remain unverified. No provider POST, retry, account migration/switch, customer data mutation, balance change or production promotion was performed.
