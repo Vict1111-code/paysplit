@@ -1,3 +1,4 @@
+import {sandboxFinancialHold,sandboxPaymentAllowed} from '../server/sandbox-financial-hold.js'
 import {ownWalletAnalytics} from '../server/wallet-analytics.js'
 import {reviewManual,runManual,ownSplitHistory} from '../server/wallet-manual.js'
 import {ownWalletSalaryAccount} from '../server/wallet-salary-account.js'
@@ -28,6 +29,7 @@ export default {
     try {
       if (req.method==='GET') {
         if (!cron || auth!=='Bearer '+cron) return reply(401)
+        if(sandboxFinancialHold())return reply(503,{code:'SANDBOX_FINANCIAL_HELD'})
         if (!key?.startsWith('hp_test_sk_')) return reply(503)
         const failed=await syncAccounts(db,key)
         await notify(db)
@@ -40,6 +42,7 @@ export default {
         if (!signing || !key?.startsWith('hp_test_sk_')) return reply(503)
         const raw = new Uint8Array(await req.arrayBuffer())
         if (!signed(raw,signature,signing)) return reply(401)
+        if(sandboxFinancialHold())return reply(503,{code:'SANDBOX_FINANCIAL_HELD'})
         const event = JSON.parse(new TextDecoder().decode(raw))
         if (!event.id || event.mode!=='Test') return reply(400)
         if (event.type==='virtual_account.credited') {
@@ -76,6 +79,7 @@ export default {
       const {data:{user},error} = await db.auth.getUser(auth.slice(7))
       if (error || !user?.email_confirmed_at) return reply(401)
       const body = await req.json()
+      if(!sandboxPaymentAllowed(body?.action))return reply(503,{code:'SANDBOX_FINANCIAL_HELD'})
       if(body.action==='accounting') return reply(200,await customerAccountingSummary(db,user.id))
       const mode=await accountingMode(db,user.id)
       if(body.action==='wallet-analytics'){

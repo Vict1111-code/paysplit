@@ -121,3 +121,11 @@ test('wallet overview is gated, session bound and rejects extra inputs',async()=
  assert.equal(d.calls.length,1)
  assert.equal((await f.send({body:{...body,target:owner}})).status,400)
 })
+
+test('onboarding sandbox denies all admin financial operations before RPC',async()=>{
+ const f=fixture({env:{PAYSPLIT_SANDBOX_STAGE:'onboarding',HEPAID_SECRET_KEY:'hp_test_sk_fixture'}})
+ for(const operation of ['submit','reconcile','wallet_review','wallet_prepare','wallet_cancel','wallet_submit']){
+  assert.deepEqual(await f.send({body:{operation,target:owner,payload:{}}}),{status:503,body:{code:'SANDBOX_FINANCIAL_HELD'}})
+ }
+ assert.ok(f.calls.every(([name])=>name==='auth'))
+})

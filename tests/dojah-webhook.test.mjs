@@ -63,3 +63,33 @@ test('terminal attempts ignore replayed results without touching the database', 
   }
   await assert.rejects(reconcile({}, {state:'verified'}, {status:'failed'}, '', {}))
 })
+
+test('native onboarding runtime rejects unsafe configuration before any network call',async()=>{
+ const {default:native}=await emitted('api/kyc.js')
+ const {default:hosted}=await emitted('api/onboarding.js')
+ const {default:webhook}=await emitted('api/webhooks/dojah.js')
+ const {assertNativeSandboxTarget}=await emitted('server/native-sandbox-target.js')
+ const ref='abcdefghijklmnopqrst',shared='bcdefghijklmnopqrstu'
+ const env={PAYSPLIT_SANDBOX_STAGE:'onboarding',PAYSPLIT_EXPECTED_SANDBOX_PROJECT_REF:ref,PAYSPLIT_SHARED_PROJECT_REF:shared,VITE_SUPABASE_URL:'https://'+ref+'.supabase.co',VERCEL_ENV:'preview',PAYSPLIT_ACCOUNTING_FENCE:'true',PAYSPLIT_WALLET_ONBOARDING:'true',PAYSPLIT_CUSTOM_KYC:'true',DOJAH_BASE_URL:'https://sandbox.dojah.io',DOJAH_APP_ID:'fixture',DOJAH_SECRET_KEY:'fixture',SUPABASE_SECRET_KEY:'sb_secret_fixture',HEPAID_SECRET_KEY:'hp_test_sk_fixture',HEPAID_PRODUCT_ID:'af000000-0000-4000-8000-000000000001',HEPAID_ORGANIZATION_ID:'af000000-0000-4000-8000-000000000002'}
+ assert.doesNotThrow(()=>assertNativeSandboxTarget(env))
+ const patches=[{PAYSPLIT_SANDBOX_STAGE:'baseline'},{PAYSPLIT_SANDBOX_STAGE:undefined},{PAYSPLIT_SHARED_PROJECT_REF:ref},{VITE_SUPABASE_URL:'https://'+shared+'.supabase.co'},{VITE_SUPABASE_URL:'https://'+ref+'.supabase.co/extra'},{VERCEL_ENV:'production'},{PAYSPLIT_WALLET_SUBMISSION:'true'},{PAYSPLIT_WALLET_RECOVERY:'true'},{DOJAH_SANDBOX_ACCEPT_SIMULATED_BIOMETRICS:'true'},{PAYSPLIT_ACCOUNTING_FENCE:'false'}]
+ const keys=[...new Set([...Object.keys(env),...patches.flatMap(Object.keys)])]
+ const old=Object.fromEntries(keys.map(k=>[k,process.env[k]]))
+ const originalFetch=globalThis.fetch
+ let calls=0
+ globalThis.fetch=async()=>{calls++;throw Error('Unexpected network request')}
+ function assign(values){for(const k of keys){if(values[k]===undefined)delete process.env[k];else process.env[k]=values[k]}}
+ const req=()=>new Request('https://fixture.invalid/api/kyc',{method:'POST',headers:{Authorization:'Bearer fixture','Content-Type':'application/json'},body:JSON.stringify({action:'status'})})
+ try{
+  for(const patch of patches){
+   const invalid={...env,...patch}
+   assert.throws(()=>assertNativeSandboxTarget(invalid))
+   assign(invalid)
+   assert.equal((await native.fetch(req())).status,503)
+  }
+  assign(env)
+  assert.equal((await hosted.fetch(req())).status,503)
+  assert.equal((await webhook.fetch(req())).status,503)
+  assert.equal(calls,0)
+ }finally{assign(old);globalThis.fetch=originalFetch}
+})

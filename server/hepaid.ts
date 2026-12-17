@@ -1,3 +1,4 @@
+import {requireSandboxFinancialExecution} from './sandbox-financial-hold.js'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
 export function signed(raw: Uint8Array, header: string, secret: string, now = Date.now()) {
@@ -74,6 +75,7 @@ export async function resolvePayinRecipient(key:string, reference:string, to:Rec
 }
 
 export async function transfer(key:string, reference:string, amount:number, to:Recipient, submit:boolean) {
+  if(submit)requireSandboxFinancialExecution()
   if (!key.startsWith('hp_test_sk_')) throw Error('Sandbox only')
   const url = 'https://hepaid-be-dev-14573850302.europe-west1.run.app/v1/transfers'
   const stage=submit?'transfer_submit':'transfer_lookup'
