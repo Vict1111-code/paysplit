@@ -444,3 +444,33 @@ No application code, provider calls, customer data, database writes, account cha
 - Supabase advisors: security 20 RLS informational + 1 Auth warning; performance 16 FK indexes; health 0.
 - Vercel: master deployment READY; feature preview status success.
 - Application code changes 0; database mutations 0; provider financial writes 0; production promotions 0.
+
+
+## Automation checkpoint — 17 December 2026, 08:43 Africa/Lagos
+
+### Fresh repository, PR, CI and deployment evidence
+- Required files fetched from `feature/salary-preview`: `docs/IMPLEMENTATION_ROADMAP.md`, `docs/PRD.md`, `docs/WALLET_SALARY_MIGRATION.md`, `docs/WALLET_PROVISIONING.md`, and `docs/WALLET_REGISTRY.md`. This status file was read before update. Connector skill inventory returned no available skills.
+- Current feature commit independently corroborated by Vercel deployment metadata: `56f72a5eab31573b4da55e6f8517f66989b9f66c`, deployment `dpl_eQpCBKamf7mhT5fwTLYLGX6qXWn3`, state READY, branch `feature/salary-preview`. URL: https://paysplit-8bitmunj6-ejeh-victor-s-projects.vercel.app.
+- GitHub compare `master...feature/salary-preview`: diverged, feature ahead 16 / behind 88, merge base `c13093b15f59dc050ffc8f0743696dbfa4a3ab5b`; compare reports only `docs/IMPLEMENTATION_STATUS.md` as feature-side changed path. No application-source changes exist on the feature-only side. No reset, cherry-pick or force-push performed.
+- PR #18 remains merged at `f39505495a26f91b19ff3553fdecf8299ad9214a`; CI #49338501602 remains historical isolated registry candidate evidence only. No customer account cutover.
+- PR #136 remains open and draft, not merged. Its head is master `dae95c69f1869d546947a428390104cc5ed671fb`; it carries 88 commits and 132 files (+3,235/-342). Its recorded base at creation was `f1bdb2d1...`; current feature head is now `56f72a5e...`, so exact base/head freshness must be checked again before review/merge. Review submissions contain only two self-authored COMMENTED reviews; independent approval count is zero. PR-head workflow #49986968812 completed successfully for master head. CI success does not substitute for full review or approval. The complete changed-file inventory includes payment/provider/admin routes, wallet dispatch/onboarding, draft SQL, auth/KYC, UI, analytics, statements and test fixtures; no merge authorized.
+- Exact feature-head push workflow #49995319653 completed successfully on feature commit `56f72a5e...`; all five jobs passed: checks, browser, wallet_release_candidate, configuration, database. Checks ran `npm ci`, `npm test`, `npm run build`. Browser job was explicitly administrator wallet browser acceptance with mock HTTP only. Configuration job checked variable presence only. Wallet candidate ran disposable PostgreSQL 17 and simulated-provider lifecycle. Database workflow stages 1–38 completed, including versioned migrations, isolated registry/funding/inbox/ledger/split/recovery candidates, global movement identity, dispatch/accounting fences, worker leases, concurrency/cancellation races, monthly cycle, final privilege fence and reconciled funding claim. Numeric individual test-case counts were not exposed; do not invent a test count.
+
+### Supabase assessment-only inspection
+- The first linked Supabase account returned permission denied. The explicitly linked second account `My-real-project-supabase-account` was used only to inspect the known assessment project ID `hyekuuldnucqubcbekgb` (`paysplit-sandbox`); no calls were made against the separate `paysplit` project. Sandbox status is ACTIVE_HEALTHY, PostgreSQL 17.12.0.002, eu-west-1.
+- Security advisor observed at 2026-12-17 07:43 UTC: 20 RLS-enabled/no-policy informational findings and one warning for leaked-password protection disabled. Performance advisor: 16 unindexed foreign-key findings. These advisor findings do not prove exposure; preserve service-role-only design pending grant/RPC analysis. No customer rows queried, no SQL or DDL executed, no migrations/grants/policies/Auth settings changed.
+- Previously recorded metadata audit found two trigger-only functions with default PUBLIC/anon/authenticated EXECUTE: `check_salary_plan()` and `lock_wallet_review_inputs()`. Revoke only through reviewed migration after trigger dependency and isolated role regression; do not mutate deployed project.
+
+### Current open work and exact next actions
+1. Keep PR #136 draft. Complete a full security review of all 132 changed files, refresh exact base/head and mergeability, run current exact-head checks, verify migration compatibility in disposable PostgreSQL, and obtain independent approval. Do not merge without these gates and expected head SHA.
+2. After synchronization, inspect existing #19 funding implementation on the updated branch before changing code; do not duplicate work. Keep provider submission unreachable in deployed routes and retries disabled.
+3. Build disposable role-isolation/ACL tests for RLS-enabled tables and trigger functions. Review the 16 FK index findings against actual query patterns before adding measured indexes. Address leaked-password protection only with reviewed Auth configuration and signup/reset regression.
+4. Continue signed external deposit ingestion, authoritative GET/statement recovery, gross/net fee policy, payout reservations and recovery, salary split/manual execution, receipts/statements/notifications and customer/admin acceptance. Use synthetic fixtures only.
+5. The wallet migration document records a historical HePaid Test wallet credit of 10,000 kobo followed by a separate balance GET. This does not establish identical-request replay, provider statement recovery or settlement/reversal semantics. No provider operation occurred in this checkpoint.
+
+### Safety and run accounting
+- CI: 5/5 jobs passed; database workflow 38 completed steps; exact npm test case count unavailable. No CI failures reported.
+- Vercel feature deployment: READY at exact commit `56f72a5e...`; no production promotion.
+- Supabase: sandbox healthy; 20 RLS advisor findings, one Auth warning, 16 FK performance findings; metadata/advisors only.
+- PR #136: 0 independent approvals; not merged. Application code changes 0. Status documentation update only. No customer data reads, DB mutations, provider financial writes, account switches, balance changes or production promotions.
+- Financial release remains HOLD. Legacy accounts, historical failed requests and customer records remain untouched.
