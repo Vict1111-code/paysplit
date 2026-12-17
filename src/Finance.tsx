@@ -1,3 +1,5 @@
+import {DestinationActivity,DestinationDetail,savingsActivity,legacySavingsActivity,payoutActivity,type DestinationActivityRow,type LegacyWalletRow} from './DestinationActivity'
+import {SplitRuleDirectory} from './SplitRuleDirectory'
 import {DestinationDirectory} from './DestinationDirectory'
 import React, { useEffect, useRef, useState } from 'react'
 import {walletPlanBalances} from '../shared/wallet-customer.ts'
@@ -15,6 +17,9 @@ type Data = {
   rules: PlanRule[]
   balances: Record<string,bigint>
   salary: number
+  walletActivity: DestinationActivityRow[]
+  activityScope: string
+  activityUnavailable: boolean
 }
 const categories = {
   wallet:['Savings','Emergency','Rent','Bills','Education','Travel','Investment','Other'],
@@ -54,18 +59,36 @@ async function readData(userId:string,mode:'legacy'|'wallet'):Promise<Data> {
   ])
   if (!destinations.data || !rules.data || !balances.data || !profile.data)
     throw Error('Unable to load the plan. Please refresh.')
-  return { destinations:destinations.data, rules:rules.data, salary:profile.data.expected_kobo ?? 0,
-    balances:mode==='wallet'?walletPlanBalances(destinations.data,await walletRequest(userId,'wallet-savings')):Object.fromEntries(balances.data.map(b => [b.wallet_id,BigInt(b.balance)])) }
+  const ds=destinations.data as Destination[]
+  let walletActivity:DestinationActivityRow[]=[],activityUnavailable=false,activityScope='Latest 100 recorded wallet movements.'
+  let postedBalances:Record<string,bigint>
+  if(mode==='wallet'){
+    const report=await walletRequest(userId,'wallet-savings') as SavingsView
+    postedBalances=walletPlanBalances(ds,report)
+    activityScope='Latest 25 posted contributions per wallet, sorted across loaded wallets. Not a complete statement.'
+    try{walletActivity=savingsActivity(report)}catch{activityUnavailable=true}
+  }else{
+    postedBalances=Object.fromEntries(balances.data.map(b => [b.wallet_id,BigInt(b.balance)]))
+    const ids=ds.filter(d=>d.kind==='wallet').map(d=>d.id)
+    if(ids.length){
+      try{
+        const result=await db().from('journal').select('wallet_id,posted_at,credit,amount_kobo').eq('user_id',userId).in('wallet_id',ids).order('posted_at',{ascending:false}).limit(100)
+        if(result.error)throw Error('Activity unavailable')
+        walletActivity=legacySavingsActivity(result.data as LegacyWalletRow[],ds)
+      }catch{activityUnavailable=true}
+    }
+  }
+  return {destinations:ds,rules:rules.data,salary:profile.data.expected_kobo??0,balances:postedBalances,walletActivity,activityScope,activityUnavailable}
 }
 
-function Dialog({ close, children, busy }: { close:()=>void, children:React.ReactNode, busy:boolean }) {
+function Dialog({ close, children, busy, destinationEditor=false }: { close:()=>void, children:React.ReactNode, busy:boolean,destinationEditor?:boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const node = ref.current!
     node.showModal()
     return () => node.close()
   },[])
-  return <dialog className="editor" ref={ref} aria-labelledby="edit-title"
+  return <dialog className={destinationEditor?"editor destination-editor":"editor"} ref={ref} aria-labelledby="edit-title"
     onCancel={e => { e.preventDefault(); if (!busy) close() }}>
     <button className="close" aria-label="Close" disabled={busy} onClick={close}>×</button>
     {children}
@@ -79,7 +102,7 @@ export function Finance({ userId, initial, showRules, accountingMode='legacy',se
   const [selected,select] = useState('')
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
-  const [activity,setActivity] = useState<{posted_at:string,credit:string,amount_kobo:number|string}[]>([])
+  const [activity,setActivity] = useState<DestinationActivityRow[]>([])
   const [transfers,setTransfers] = useState<BeneficiaryMovement[]>([])
   const [walletTransfers,setWalletTransfers]=useState<BeneficiaryView>()
   const [totalSent,setTotalSent] = useState<bigint>(0n)
@@ -88,7 +111,6 @@ export function Finance({ userId, initial, showRules, accountingMode='legacy',se
   const [banks,setBanks] = useState<Bank[]>([])
   const [accountName,setAccountName] = useState('')
   const [review,setReview] = useState<PlanRule>()
-  const [filter,setFilter] = useState('all')
   const [kind,setKind] = useState<PlanRule['kind']>('fixed')
   useEffect(() => {
     let active=true;setData(undefined)
@@ -137,7 +159,7 @@ export function Finance({ userId, initial, showRules, accountingMode='legacy',se
             const report=await walletRequest(userId,'wallet-savings') as SavingsView
             const match=report.destinations.find(d=>d.id===id)
             if(!match)throw Error('Savings activity unavailable')
-            setActivity(match.recent.map(e=>({posted_at:e.postedAt,credit:'wallet',amount_kobo:e.amountKobo})))
+            setActivity(savingsActivity({totalKobo:match.balanceKobo,destinations:[match]}))
           }
         } else if (dest?.kind === 'beneficiary') {
           const [history, totals] = await Promise.all([
@@ -154,7 +176,7 @@ export function Finance({ userId, initial, showRules, accountingMode='legacy',se
           const rows = await db().from('journal').select('posted_at,credit,amount_kobo')
             .eq('wallet_id',id).eq('user_id',userId).order('posted_at',{ascending:false}).limit(25)
           if (rows.error) throw Error('Could not load wallet activity.')
-          setActivity(rows.data)
+          setActivity(legacySavingsActivity(rows.data.map(e=>({...e,wallet_id:id})),data?.destinations??[]))
         }
         setActivityLoaded(true)
       })
@@ -177,7 +199,6 @@ export function Finance({ userId, initial, showRules, accountingMode='legacy',se
     if (result.error) throw Error('Check the salary, destination and allocation. Active rules need a salary estimate, positive allocations, and cannot exceed 100% or your expected salary.')
     await saved()
     showRules()
-    setFilter('all')
   }
 
   function submit(e:React.FormEvent<HTMLFormElement>) {
@@ -237,6 +258,7 @@ export function Finance({ userId, initial, showRules, accountingMode='legacy',se
   const available = data.destinations.filter(d => !data.rules.some(r => r.destination_id===d.id))
   const editing = modal==='wallet' || modal==='beneficiary'
   const needsLookup = modal==='beneficiary' && !destination && !accountName
+  if(modal==='activity'&&destination)return <section className="finance"><div className="heading"><h1>Destinations</h1></div><DestinationDetail key={destination.id} destination={destination} rule={rule} balance={data.balances[selected]??0n} rows={destination.kind==='wallet'?activity:payoutActivity(destination,walletTransfers,transfers)} beneficiary={walletTransfers} settled={totalSent} loaded={activityLoaded} busy={busy} error={error} scope={destination.kind==='wallet'?'Latest 25 posted wallet movements.':'Latest 25 payout operations; requested amounts are not necessarily settled.'} onBack={()=>open()} onEdit={()=>open(destination.kind,selected)} onRule={()=>open('rule',selected)}/></section>
   return <section className="finance">
     <div className="heading"><h1>{isRule ? 'Split Rules' : 'Destinations'}</h1>
       <button className="button" disabled={busy || (isRule && !available.length)}
@@ -261,42 +283,17 @@ export function Finance({ userId, initial, showRules, accountingMode='legacy',se
       </form>}
       {!salary && <p>Save your expected salary to preview and activate rules. You can save drafts at any time.</p>}
       {!available.length && <p>Add another destination to create a new rule. Each destination has one rule.</p>}
-      <div className="tabs">{['all','active','paused','draft'].map(f =>
-        <button key={f} aria-pressed={filter===f} onClick={() => setFilter(f)}>{f}</button>)}</div>
-      {data.rules.filter(r => filter==='all' || r.status===filter).map(r =>
-        <article className="ruleLine" key={r.destination_id}>
-          <span>#{r.priority}</span><div><strong>{r.name}</strong><div>{label(r.destination_id)}</div></div>
-          <span>{value(r)}</span><span>{r.status}</span>
-          <button disabled={busy} onClick={() => open('rule',r.destination_id)}>Edit</button>
-          <button disabled={busy} onClick={() => r.status==='active'
-            ? run(() => saveRule({...r,status:'paused'})) : open('rule',r.destination_id)}>
-            {r.status==='active' ? 'Pause' : r.status==='paused' ? 'Resume' : 'Activate'}</button>
-          <button disabled={busy} onClick={() => open('delete rule',r.destination_id)}>Delete</button>
-        </article>)}
+      <SplitRuleDirectory salary={salary} rules={data.rules} destinations={data.destinations} busy={busy} onEdit={id=>open('rule',id)} onPause={r=>r.status==='active'?void run(()=>saveRule({...r,status:'paused'})):open('rule',r.destination_id)} onDelete={id=>open('delete rule',id)}/>
     </> : <>
       <DestinationDirectory key={page} kind={page==='beneficiary'?'beneficiary':'wallet'} destinations={data.destinations} rules={data.rules} balances={data.balances} busy={busy} setup={setup} onKind={setPage} onAction={open}/>
+      {!setup&&page==='wallet'&&<DestinationActivity title="All Wallet Activity" rows={data.walletActivity} scope={data.activityScope} error={data.activityUnavailable} onDetails={id=>open('activity',id)}/>}
     </>}
-    {modal && <Dialog close={() => open()} busy={busy}>
+    {modal && <Dialog close={() => open()} busy={busy} destinationEditor={editing}>
       <h2 id="edit-title">{modal==='activity' ? destination?.name : editing ? (destination?'Edit ':'New ')+title[modal] :
         modal==='rule' ? review ? 'Review split' : 'Configure rule' : 'Confirm removal'}</h2>
       <form onSubmit={submit}><fieldset disabled={busy}>
-        {modal==='activity' ? <>
-          {destination?.kind === 'beneficiary' ? <>
-            <p>{destination.bank} · ••••{destination.account_number?.slice(-4)} · {destination.account_name}</p>
-            {activityLoaded && <p>Total successfully sent (excluding reversals) · <strong>{money(totalSent)}</strong></p>}
-            {walletTransfers&&<p>Reserved principal and fee budget · {money(BigInt(walletTransfers.reservedKobo))} · Posted fees {money(BigInt(walletTransfers.postedFeeKobo))}</p>}
-          </> : <>
-            <p>Wallet balance · {money(data.balances[selected] ?? 0n)}</p>
-            <p>{destination?.target_kobo ? 'Savings target · '+money(destination.target_kobo) : 'No savings target'}</p>
-            <p>Wallet-to-salary return is unavailable in this sandbox.</p>
-          </>}
-          <p>{rule ? rule.name+' · '+value(rule)+' · '+rule.status : 'No linked rule'}</p>
-          <button type="button" disabled={busy} onClick={() => open('rule',selected)}>{rule ? 'Edit linked rule' : 'Create rule'}</button>
-          <h3>Recent activity (up to 25 records)</h3>
-          {busy ? <p>Loading…</p> : !activityLoaded ? null : destination?.kind === 'beneficiary' ?
-            accountingMode==='wallet' ? (walletTransfers?.recent.length?walletTransfers.recent.map(a=><p key={a.id}>{a.claimedAt?new Date(a.claimedAt).toLocaleDateString('en-NG',{timeZone:'Africa/Lagos'}):'Not claimed'} · {money(BigInt(a.principalKobo))} · {a.state} · Posted fee {money(BigInt(a.postedFeeKobo))}</p>):<p>No recorded payout operations.</p>) : transfers.length ? transfers.map(a => <p key={a.id}>{new Date(a.created_at).toLocaleDateString('en-NG',{timeZone:'Africa/Lagos'})} · {money(BigInt(a.requested))} · {a.state}</p>) : <p>No transfer attempts yet.</p>
-            : activity.length ? activity.map((a,i) => <p key={i}>{new Date(a.posted_at).toLocaleDateString('en-NG',{timeZone:'Africa/Lagos'})} · {a.credit==='wallet' ? '+' : '−'}{money(BigInt(a.amount_kobo))}</p>) : <p>No posted movements yet.</p>}
-        </> : editing ? <>
+        {editing ? <>
+          <p className="destination-editor-note">{modal==='wallet'?'Set up a savings destination with an optional target. No funds move when you create it.':'Save a recipient after verifying the bank account name.'}</p>
           <label>Name<input name="name" required maxLength={64} defaultValue={destination?.name}/></label>
           <label>Category<select name="category" defaultValue={destination?.category}>
             {categories[modal].map(c => <option key={c}>{c}</option>)}</select></label>

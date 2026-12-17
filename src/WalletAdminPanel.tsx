@@ -2,7 +2,7 @@ import React,{useRef,useState} from 'react'
 import {hundredths,money} from '../shared/plan.ts'
 import {walletAdminMessage,type WalletAdminView,type WalletPrepare,type WalletCancellationReason} from '../shared/wallet-admin.ts'
 type Request=<T>(operation:string,target?:string,payload?:object)=>Promise<T>
-export function WalletAdminPanel({owner,request}:{owner:string,request:Request}){
+export function WalletAdminPanel({owner,request,simulation=false,onCredit}:{owner:string,request:Request,simulation?:boolean,onCredit?:()=>Promise<void>}){
  const [view,setView]=useState<WalletAdminView>()
  const [draft,setDraft]=useState<WalletPrepare>()
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('')
@@ -11,6 +11,8 @@ export function WalletAdminPanel({owner,request}:{owner:string,request:Request})
  const [reason,setReason]=useState<WalletCancellationReason>('stale_review')
  const guard=useRef(false)
  const [needsRefresh,setNeedsRefresh]=useState(false)
+ const [testDraft,setTestDraft]=useState<{id:string,amount:number}>()
+ const [testReviewed,setTestReviewed]=useState(false)
  async function run(fn:()=>Promise<void>){
   if(guard.current)return
   guard.current=true;setBusy(true);setMessage('')
@@ -26,6 +28,14 @@ export function WalletAdminPanel({owner,request}:{owner:string,request:Request})
    next.review_revision!==draft?.revision||next.wallet_id!==draft?.wallet)setDraft(undefined)
   setNeedsRefresh(false)
  }
+ if(simulation)return <section className="panel">
+  <h2>Wallet salary funding</h2><p>Assessment mode · test funds only. No money is sent to a bank or provider.</p>
+  <button disabled={busy} onClick={()=>void run(async()=>{const r=await request<{state:string}>('simulation_summary',owner);if(r.state!=='ready')throw Error();setTestReviewed(true);await onCredit?.()})}>{testReviewed?'Refresh wallet review':'Review wallet account'}</button>
+  {message&&<p role="status">{message}</p>}
+  {testReviewed&&(testDraft?<div><p>Confirm simulated salary credit of {money(testDraft.amount)}.</p><p>Request ID · {testDraft.id}</p>
+   <button className="button" disabled={busy} onClick={()=>void run(async()=>{const r=await request<{state:string,id:string}>('simulation_credit',owner,{...testDraft,confirm:true});if(r.state!=='credited'||r.id!==testDraft.id)throw Error();setTestDraft(undefined);setMessage('Simulated salary credited.');try{await onCredit?.()}catch{setMessage('Simulated salary credited. Refresh wallet review to load updated balances.')}})}>Confirm simulated credit</button>
+   <button disabled={busy} onClick={()=>{setTestDraft(undefined);setTestReviewed(false)}}>Close review</button></div>:<form onSubmit={e=>{e.preventDefault();if(guard.current)return;try{setTestDraft({id:crypto.randomUUID(),amount:hundredths(String(new FormData(e.currentTarget).get('amount')))});setMessage('')}catch{setMessage('Enter a valid positive naira amount.')}}}><label>Salary amount (₦)<input name="amount" inputMode="decimal" required disabled={busy}/></label><button className="button" disabled={busy}>Review amount</button></form>)}
+ </section>
  const ready=view?.state==='review_only'?view:undefined
  return <section className="panel">
   <h2>Wallet salary funding (staged)</h2>
@@ -42,6 +52,7 @@ export function WalletAdminPanel({owner,request}:{owner:string,request:Request})
    {ready.rules.map(r=><p key={r.id}>#{r.priority} {r.name} → {r.destination} · {r.kind==='fixed'?money(r.amount):r.amount/100+'%'} · {r.destination_kind}</p>)}
    {ready.rules.some(r=>r.destination_kind==='beneficiary')&&<p>External beneficiary allocation is held pending verified fees.</p>}
    <h3>Funding status</h3>
+   {!ready.submission_enabled&&<p role="status">Preparation only. Submitting credits and moving money are disabled.</p>}
    {ready.funding_cycle&&<p>Current funding cycle · {ready.funding_cycle.slice(0,7)} (WAT)</p>}<p>{walletAdminMessage(ready.funding_request)}</p>
    {ready.funding_request&&<p>Request {ready.funding_request.id} · {money(ready.funding_request.amount)} · {ready.funding_request.state}{ready.funding_request.cycle&&' · Cycle '+ready.funding_request.cycle.slice(0,7)}</p>}
    {ready.funding_request?.state==='ready'&&ready.funding_request.can_cancel&&!submitting&&(

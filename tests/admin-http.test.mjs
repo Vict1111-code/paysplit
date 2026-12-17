@@ -121,3 +121,26 @@ test('wallet overview is gated, session bound and rejects extra inputs',async()=
  assert.equal(d.calls.length,1)
  assert.equal((await f.send({body:{...body,target:owner}})).status,400)
 })
+
+test('onboarding sandbox denies all admin financial operations before RPC',async()=>{
+ const f=fixture({env:{PAYSPLIT_SANDBOX_STAGE:'onboarding',HEPAID_SECRET_KEY:'hp_test_sk_fixture'}})
+ for(const operation of ['submit','reconcile','wallet_review','wallet_prepare','wallet_cancel','wallet_submit']){
+  assert.deepEqual(await f.send({body:{operation,target:owner,payload:{}}}),{status:503,body:{code:'SANDBOX_FINANCIAL_HELD'}})
+ }
+ assert.ok(f.calls.every(([name])=>name==='auth'))
+})
+
+test('hosted preparation is session-bound, opt-in, and incapable of submitting',async()=>{
+ const ref='abcdefghijklmnopqrst',shared='bcdefghijklmnopqrstu'
+ const env={VERCEL_ENV:'production',PAYSPLIT_PUBLIC_SANDBOX_ASSESSMENT:'true',PAYSPLIT_SANDBOX_STAGE:'onboarding',PAYSPLIT_ASSESSMENT_FUNDING_PREPARATION:'true',PAYSPLIT_EXPECTED_SANDBOX_PROJECT_REF:ref,PAYSPLIT_SHARED_PROJECT_REF:shared,VITE_SUPABASE_URL:'https://'+ref+'.supabase.co',PAYSPLIT_SANDBOX_SERVER_KEY_PENDING:'sb_secret_fixture',PAYSPLIT_ACCOUNTING_FENCE:'true',PAYSPLIT_WALLET_ONBOARDING:'true',PAYSPLIT_CUSTOM_KYC:'true',PAYSPLIT_WALLET_ADMIN:'false',HEPAID_SECRET_KEY:'hp_test_sk_fixture'}
+ const submitFunding=async()=>assert.fail('Unexpected provider submission')
+ const review=fixture({env,submitFunding});const result=await review.send();assert.equal(result.status,200);assert.equal(result.body.submission_enabled,false);assert.deepEqual(review.calls[1],['review_wallet_funding',{actor_id:actor,session_key:session,owner_id:owner}])
+ const payload={id:requestId,wallet,revision:'a'.repeat(64),amount:10000}
+ const prepare=fixture({env,submitFunding,rpc:{data:{id:requestId,state:'ready',replay:false},error:null}})
+ assert.equal((await prepare.send({body:{operation:'wallet_prepare',target:owner,payload}})).status,200)
+ assert.deepEqual(prepare.calls[1],['prepare_reviewed_wallet_funding',{actor_id:actor,session_key:session,owner_id:owner,request_id:requestId,reviewed_wallet:wallet,reviewed_revision:payload.revision,amount_kobo:10000}])
+ const cancel=fixture({env,submitFunding,rpc:{data:{id:requestId,state:'cancelled',replay:false},error:null}})
+ assert.equal((await cancel.send({body:{operation:'wallet_cancel',target:owner,payload:{id:requestId,reason:'admin_withdrawal'}}})).status,200)
+ const denied=fixture({env,submitFunding,rpc:{data:{state:'denied'},error:null}});assert.equal((await denied.send()).status,403)
+ const blocked=fixture({env,submitFunding});assert.deepEqual(await blocked.send({body:{operation:'wallet_submit',target:owner,payload:{...payload,cycle:'2026-12-01',confirm:true}}}),{status:503,body:{code:'SANDBOX_FINANCIAL_HELD'}});assert.equal(blocked.calls.length,1)
+})

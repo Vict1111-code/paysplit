@@ -24,7 +24,7 @@ function setupPort(owner:string):SetupPort{
   if(r.error||r.data?.expected_kobo!==income.expected_kobo||r.data?.payday!==income.payday)throw Error('Could not confirm saved income. Check active rules and retry.')
  }}
 }
-const steps=['Income','Wallets','Recipients','Rules']
+const steps=[{name:'Income',sub:'Salary info',icon:'₦'},{name:'Wallets',sub:'Savings pocket',icon:'▤'},{name:'Recipients',sub:'Beneficiary',icon:'♙'},{name:'Rules',sub:'Split strategy',icon:'≡'}]
 export function SalarySetup({userId,mode,onClose,onFinish,port,renderEditor}:{userId:string,mode:Mode,onClose:()=>void,onFinish:()=>void,port?:SetupPort,renderEditor?:(kind:Editor)=>React.ReactNode}){
  const io=useRef(port??setupPort(userId)).current
  const [step,setStep]=useState(0),[snapshot,setSnapshot]=useState<SetupSnapshot>(),[salary,setSalary]=useState(''),[day,setDay]=useState('')
@@ -70,8 +70,8 @@ export function SalarySetup({userId,mode,onClose,onFinish,port,renderEditor}:{us
  const result=review?setupReview(review):null
  const kind:Editor=step===1?'wallet':step===2?'beneficiary':'rules'
  return <dialog ref={dialog} className="salary-setup" aria-labelledby="salary-setup-title" onCancel={e=>{e.preventDefault();if(!busy)onClose()}}>
-  <header className="salary-setup-header"><button type="button" className="setup-close" aria-label="Close salary setup" disabled={busy} onClick={onClose}>×</button><h2 id="salary-setup-title">Configure your Salary Partitions</h2><p>Customize how your income is divided and managed.</p></header>
-  <ol className="setup-steps">{steps.map((name,i)=><li key={name} aria-current={i===step?'step':undefined} data-done={i<step}><span>{i+1}</span>{name}</li>)}</ol>
+  <header className="salary-setup-header"><button type="button" className="setup-close" aria-label="Close salary setup" disabled={busy} onClick={onClose}>×</button><h2 id="salary-setup-title">Configure your Salary Partitions</h2><p>Complete four steps to configure automated payroll distribution.</p></header>
+  <ol className="setup-steps">{steps.map((item,i)=><li key={item.name} aria-current={i===step?'step':undefined} data-done={i<step}><span aria-hidden="true">{i<step?'✓':item.icon}</span><strong>{item.name}</strong><small>{item.sub}</small></li>)}</ol>
   <p className="setup-note">Each saved change is retained if you leave. This setup does not transfer money; active rules can run on future eligible salary.</p>
   {error&&<p role="alert">{error}</p>}
   {!snapshot?<><p role="status">{busy?'Loading saved configuration…':'Saved configuration unavailable.'}</p>{!busy&&<button onClick={()=>reload(true)}>Retry</button>}</>:review&&result?<>

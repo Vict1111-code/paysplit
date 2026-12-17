@@ -58,9 +58,9 @@ import {historyLabels,type HistoryEntry} from '../shared/wallet-history.ts'
 import type {WalletStatement} from '../shared/wallet-statement.ts'
 export function walletStatementPdf(s:WalletStatement){
  const d=(v:string)=>decimal(BigInt(v))
- return pdfMake.createPdf(document('Wallet salary ledger statement',[
+ return pdfMake.createPdf(document(s.simulation?'SIMULATION — salary ledger statement':'Wallet salary ledger statement',[
  {text:s.start+' to '+s.end+' / NGN / Posted entries only',margin:[0,0,0,14]},
- 'Internal savings allocations are salary ledger debits, not external transfers. Pending reservations are excluded. This is not a provider wallet balance statement.',
+ s.simulation?'Test funds only. Savings and beneficiary allocations are simulated. This is not proof of bank settlement.':'Internal savings allocations are salary ledger debits, not external transfers. Pending reservations are excluded. This is not a provider wallet balance statement.',
  {columns:[['Opening',s.openingKobo],['Credits',s.incomingKobo],['Debits',s.outgoingKobo],['Closing',s.closingKobo]].map(([name,value])=>({
  stack:[name,{text:d(value),fontSize:12,bold:true}]
  })),margin:[0,14,0,18]},
@@ -74,10 +74,26 @@ export function walletStatementPdf(s:WalletStatement){
 export function walletEntryPdf(r:HistoryEntry){
  const fields=[['Movement',historyLabels[r.kind]],['Amount','NGN '+decimal(BigInt(r.amountKobo))],
  ['Salary ledger',r.direction==='debit'?'Debit':'Credit'],['Posted (WAT)',new Date(r.postedAt).toLocaleString('en-GB',{timeZone:'Africa/Lagos'})],
- ['Journal reference',r.reference],['Status','Posted']]
- return pdfMake.createPdf(document('Wallet journal receipt',[
+ ['Journal reference',r.reference],['Status',r.simulation?'Simulated — no bank settlement':'Posted']]
+ return pdfMake.createPdf(document(r.simulation?'SIMULATION — transaction receipt':'Wallet journal receipt',[
  {layout:'lightHorizontalLines',table:{widths:[130,'*'],body:fields.map(([label,value])=>[
  {text:label,color:'#485b72',margin:[0,8,0,8]},{text:value,bold:true,margin:[0,8,0,8]}])}},
- 'Records a posted journal movement only; not proof of bank settlement. Later reversals appear separately.'
+ r.simulation?'Test receipt only. No real money moved or bank settlement occurred.':'Records a posted journal movement only; not proof of bank settlement. Later reversals appear separately.'
+ ]))
+}
+
+import type {SimulationReport} from './SimulationPanel'
+export function simulationStatementPdf(s:SimulationReport){
+ const rows:string[][]=[]
+ for(const c of s.credits){
+  rows.push([new Date(c.credited_at).toLocaleDateString('en-GB',{timeZone:'Africa/Lagos'}),'Simulated salary credit\n'+c.id,decimal(BigInt(c.amount_kobo)),'Simulated'])
+  if(c.run)for(const l of c.allocations)rows.push([new Date(c.run.executed_at).toLocaleDateString('en-GB',{timeZone:'Africa/Lagos'}),l.destination_name+' / '+l.destination_kind+'\n'+c.id,decimal(BigInt(l.amount_kobo)),l.status==='planned'?'Simulated completed':l.status])
+ }
+ return pdfMake.createPdf(document('SIMULATION — test statement',[
+  'Not a bank statement or proof of settlement. No real funds or external bank credits. All amounts in NGN; simulated fees are zero.',
+  {columns:[['Received',s.received_kobo],['Available',s.available_kobo],['Savings',s.savings_kobo],['Beneficiaries',s.beneficiary_kobo]].map(([name,value])=>({stack:[name,{text:decimal(BigInt(value)),bold:true,fontSize:12}]})),margin:[0,14,0,18]},
+  s.truncated?'Latest 200 deposits only. Totals cover all simulated deposits.':'All recorded simulated deposits.',
+  {layout:'lightHorizontalLines',fontSize:9,table:{headerRows:1,widths:[60,'*',75,95],body:[['Date (WAT)','Movement / reference','Amount','Status'].map(text=>({text,bold:true,fillColor:'#dcefff'})),...rows]}},
+  'Simulated statement for assessment use only.'
  ]))
 }

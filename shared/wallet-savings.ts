@@ -1,7 +1,7 @@
 import {validateWalletPostings,type HistoryEntry} from './wallet-history.js'
 export const DESTINATION_LIMIT=100
 export const CONTRIBUTION_LIMIT=500
-export type SavingsDestination={id:string,name:string,category:string,note:string,targetKobo:string|null,balanceKobo:string,progressBasisPoints:number|null,contributionCount:number,recent:HistoryEntry[]}
+export type SavingsDestination={id:string,name:string,category:string,note:string,targetKobo:string|null,balanceKobo:string,progressBasisPoints:number|null,contributionCount:number,recent:HistoryEntry[],archived?:boolean}
 export type SavingsView={totalKobo:string,destinations:SavingsDestination[]}
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const categories=['Savings','Emergency','Rent','Bills','Education','Travel','Investment','Other']

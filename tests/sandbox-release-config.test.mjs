@@ -17,3 +17,28 @@ test('enabled or malformed flags block baseline, invalid batch held',()=>{
  for(const value of ['true','maybe',''])assert.equal(checkSandboxRelease({...env,PAYSPLIT_WALLET_SUBMISSION:value},24).state,'held')
  assert.equal(checkSandboxRelease({...env,PAYSPLIT_WALLET_WORKER_BATCH:'6'},24).state,'held')
 })
+
+const onboarding={...env,PAYSPLIT_SANDBOX_STAGE:'onboarding',PAYSPLIT_ACCOUNTING_FENCE:'true',PAYSPLIT_WALLET_ONBOARDING:'true',PAYSPLIT_CUSTOM_KYC:'true',DOJAH_BASE_URL:'https://sandbox.dojah.io',DOJAH_APP_ID:'fixture',DOJAH_SECRET_KEY:'fixture-secret'}
+test('onboarding-only stage requires explicit gates, leaves financial operations disabled',()=>{
+ const result=checkSandboxRelease(onboarding,24)
+ assert.equal(result.state,'offline_configuration_pass')
+ assert.equal(result.stage,'onboarding')
+ for(const flag of ['PAYSPLIT_WALLET_ADMIN','PAYSPLIT_WALLET_RECOVERY','PAYSPLIT_WALLET_FUNDING','PAYSPLIT_WALLET_SUBMISSION','PAYSPLIT_WALLET_WORKER','PAYSPLIT_WALLET_AUTO_SAVINGS','PAYSPLIT_WALLET_MANUAL']){
+  assert.equal(checkSandboxRelease({...onboarding,[flag]:'true'},24).state,'held')
+ }
+ for(const patch of [{PAYSPLIT_CUSTOM_KYC:'false'},{PAYSPLIT_WALLET_ONBOARDING:'false'},{PAYSPLIT_ACCOUNTING_FENCE:'false'},{DOJAH_BASE_URL:'https://api.dojah.io'},{DOJAH_SECRET_KEY:''},{DOJAH_SANDBOX_ACCEPT_SIMULATED_BIOMETRICS:'true'},{PAYSPLIT_SANDBOX_STAGE:'wrong'},{SUPABASE_SECRET_KEY:'sb_secret_'}]){
+  assert.equal(checkSandboxRelease({...onboarding,...patch},24).state,'held')
+ }
+})
+
+test('public assessment uses only the fresh isolated key, never legacy fallback',()=>{
+ const production={...onboarding,VERCEL_ENV:'production',PAYSPLIT_PUBLIC_SANDBOX_ASSESSMENT:'true',PAYSPLIT_SANDBOX_SERVER_KEY_PENDING:'sb_secret_new_fixture'}
+ assert.equal(checkSandboxRelease(production,24).state,'offline_configuration_pass')
+ for(const patch of [{PAYSPLIT_SANDBOX_SERVER_KEY_PENDING:undefined},{PAYSPLIT_SANDBOX_SERVER_KEY_PENDING:'sb_secret_'},{VERCEL_ENV:'preview'},{VITE_SUPABASE_URL:'https://'+shared+'.supabase.co'}])assert.equal(checkSandboxRelease({...production,...patch},24).state,'held')
+})
+
+test('preparation-only flag requires the isolated production assessment',()=>{
+ const prod={...onboarding,VERCEL_ENV:'production',PAYSPLIT_PUBLIC_SANDBOX_ASSESSMENT:'true',PAYSPLIT_SANDBOX_SERVER_KEY_PENDING:'sb_secret_new_fixture',PAYSPLIT_ASSESSMENT_FUNDING_PREPARATION:'true'}
+ assert.equal(checkSandboxRelease(prod,24).state,'offline_configuration_pass')
+ for(const patch of [{VERCEL_ENV:'preview'},{PAYSPLIT_PUBLIC_SANDBOX_ASSESSMENT:'false'},{PAYSPLIT_WALLET_SUBMISSION:'true'},{PAYSPLIT_WALLET_FUNDING:'true'},{PAYSPLIT_ASSESSMENT_FUNDING_PREPARATION:'invalid'}])assert.equal(checkSandboxRelease({...prod,...patch},24).state,'held')
+})

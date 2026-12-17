@@ -1,6 +1,8 @@
 # Wallet database release candidate — Phase 3H.10.7b
 
-Status: candidate only, not a deployed migration. The connected PaySplit project was observed healthy on PostgreSQL 17 on 14 December 2026. Its eight recorded migration versions match the repository baseline by version/name; that is not a schema or checksum verification. No development branch was listed. No hosted changes were made.
+**Historical release record (14 December):** the reviewed candidate was subsequently installed in the isolated assessment project, and additive simulation SQL was applied. The original shared database is not the production assessment target. See [current status](PROJECT_STATUS.md) before acting.
+
+Status at the time of this record: candidate only, not a deployed migration. The connected PaySplit project was observed healthy on PostgreSQL 17 on 14 December 2026. Its eight recorded migration versions match the repository baseline by version/name; that is not a schema or checksum verification. No development branch was listed. No hosted changes were made.
 
 ## Reproducibility
 

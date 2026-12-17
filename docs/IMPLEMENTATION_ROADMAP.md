@@ -2,6 +2,10 @@
 
 [README](../README.md) · [Product requirements](PRD.md)
 
+## Latest checkpoint
+
+See [project status](PROJECT_STATUS.md) for current evidence, [simulation](SIMULATION.md) for assessment execution, and [production readiness](PRODUCTION_READINESS.md) for the remaining operational and regulatory gates. The original plan below is retained as development history; its earlier status claims are superseded by the latest checkpoint.
+
 ## Starting point
 
 The [salary preview](https://github.com/Vict1111-code/paysplit/tree/feature/salary-preview) contains a Vite and React interface and a pure TypeScript allocation function. Twenty-two tests cover allocation, priority ties, phone normalization and password validation. Type checking and production builds passed with account features disabled and with placeholder public configuration. Profile and onboarding migrations are applied. Payday planning and dashboard setup are implemented. The Dojah and HePaid adapters require live sandbox verification. SQL owner-isolation tests passed and the REST API denied anonymous access. A configured build passed. Email delivery, code verification, recovery and browser session persistence remain open. The [hosted sandbox](https://paysplit-weld.vercel.app) serves the web interface. The payment API requires the server configuration listed in the [release review](RELEASE_REVIEW.md).

@@ -4,7 +4,7 @@ import {money} from '../shared/plan.ts'
 import {lagosDay} from '../shared/admin.ts'
 import {walletStatementCsv,walletStatementRange,type WalletStatement} from '../shared/wallet-statement.ts'
 import {historyLabels,type HistoryEntry} from '../shared/wallet-history.ts'
-export function WalletStatementView({userId}:{userId:string}){
+export function WalletStatementView({userId,simulation=false}:{userId:string,simulation?:boolean}){
  const today=lagosDay(new Date().toISOString())
  const [start,setStart]=useState(today.slice(0,8)+'01'),[end,setEnd]=useState(today)
  const [report,setReport]=useState<WalletStatement>()
@@ -31,7 +31,7 @@ export function WalletStatementView({userId}:{userId:string}){
   if(!report||report.start!==start||report.end!==end)return
   setExporting(true);setError('')
   try{
-   const filename='PaySplit-wallet-'+start+'-'+end
+   const filename=(simulation?'PaySplit-SIMULATED-':'PaySplit-wallet-')+start+'-'+end
    if(format==='pdf'){
     const pdf=await import('./pdf')
     if(row)await pdf.walletEntryPdf(row).download('PaySplit-'+row.reference.replaceAll(':','-')+'.pdf')
@@ -44,8 +44,8 @@ export function WalletStatementView({userId}:{userId:string}){
   }catch{setError('Could not export report. Retry.')}finally{setExporting(false)}
  }
  const ready=report&&report.start===start&&report.end===end
- return <section className="panel">
-  <h2>Wallet salary ledger statement</h2>
+ return <section className="panel" id="wallet-statement">
+  <h2>{simulation?'Simulated salary ledger statement':'Wallet salary ledger statement'}</h2>
   <p>Posted entries, West Africa Time. Internal savings are not external payments. Excludes pending reservations.</p>
   <div className="reportTools">
    <label>From<input type="date" max={end||today} value={start} onChange={e=>setStart(e.target.value)}/></label>

@@ -1,9 +1,11 @@
+import {requireSandboxFinancialExecution} from './sandbox-financial-hold.js'
 import { accountingMode, requireLegacyAccounting } from './accounting-mode.js'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { listCredits } from './hepaid.js'
 import { dispatch } from './dispatch.js'
 
 export async function syncAccount(db:SupabaseClient,key:string,userId:string) {
+  requireSandboxFinancialExecution()
   await requireLegacyAccounting(db,userId)
   const account = await db.from('onboarding').select('account_id')
     .eq('user_id',userId).eq('state','active').maybeSingle()
@@ -31,6 +33,7 @@ export async function syncAccount(db:SupabaseClient,key:string,userId:string) {
 }
 
 export async function syncAccounts(db:SupabaseClient,key:string) {
+  requireSandboxFinancialExecution()
   let failed=0
   for (let offset=0; ;offset+=10) {
     const {data,error}=await db.from('onboarding').select('user_id').eq('state','active')

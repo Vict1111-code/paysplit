@@ -1,7 +1,8 @@
+import {money} from './plan.js'
 export type Customer = {
   id:string, name:string, email:string, state:string, created_at:string,
   eligible:boolean, suffix:string|null, bank:string|null, method:string|null,
-  phone_suffix:string|null, payday:number|null
+  phone_suffix:string|null, payday:number|null, expected_kobo?:number|null
 }
 export type Line = {
   id:string, label:string, priority:number, kind:string, state:string, requested:number, available:number
@@ -28,3 +29,6 @@ export function summarize(credit:Credit) {
 export function lagosDay(date:string) {
   return new Date(Date.parse(date)+3600000).toISOString().slice(0,10)
 }
+
+// Salary is a customer-entered expectation, never a ledger balance.
+export function expectedSalary(c:Pick<Customer,'expected_kobo'>){const n=c.expected_kobo;return typeof n==='number'&&Number.isSafeInteger(n)&&n>0?money(n):'Not set'}

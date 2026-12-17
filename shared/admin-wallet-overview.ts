@@ -1,5 +1,5 @@
 export type FundingRow={id:string,customer:string,amount:string,state:'ready'|'submitting'|'confirmed'|'cancelled',funding_cycle:string,created_at:string,posted:boolean}
-export type WalletOverview={state:'available',owners:number,frozen:number,net_received:string,receipts:number,salary:string,savings:string,reserved:string,spendable:string,unresolved_payouts:number,unposted_credits:number,funding:Record<'total'|'ready'|'submitting'|'unposted'|'cancelled'|'posted',number>,recent_funding:FundingRow[],recovery:Record<'owners'|'unqueued'|'due'|'leased'|'expired'|'last_held'|'last_error'|'oldest_due_seconds',number>}
+export type WalletOverview={state:'available',simulation?:boolean,owners:number,frozen:number,net_received:string,receipts:number,salary:string,savings:string,reserved:string,spendable:string,unresolved_payouts:number,unposted_credits:number,funding:Record<'total'|'ready'|'submitting'|'unposted'|'cancelled'|'posted',number>,recent_funding:FundingRow[],recovery:Record<'owners'|'unqueued'|'due'|'leased'|'expired'|'last_held'|'last_error'|'oldest_due_seconds',number>}
 const count=(v:unknown)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0
 const amount=(v:unknown)=>typeof v==='string'&&/^\d{1,30}$/.test(v)
 const uuid=(v:unknown)=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)

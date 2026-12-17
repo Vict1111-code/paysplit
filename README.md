@@ -1,102 +1,137 @@
 # PaySplit
 
-[Open the sandbox](https://paysplit-weld.vercel.app) · [Release review](docs/RELEASE_REVIEW.md) · [Tool choices](docs/TOOL_CHOICES.md)
+**Salary planning, automated allocation and transparent financial records.**
 
-PaySplit helps people plan how much of each salary goes to savings and beneficiaries, and how much stays available. Try the browser-based salary planner without signing in. It uses sample amounts and moves no money. The sandbox can check HePaid directly without a webhook signing secret. After verification and account provisioning, choose **Check deposits** under Recent activity. Scheduled checks run daily at 06:00 UTC (07:00 Lagos).
+PaySplit is a Nigeria-first full-stack fintech assessment MVP. Users configure salary rules, build savings destinations, add beneficiaries, and review how income is allocated each pay cycle.
 
-[Product requirements](docs/PRD.md) · [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md) · [Preview code](https://github.com/Vict1111-code/paysplit/tree/feature/salary-preview)
+[Watch demo (4:27)](https://drive.google.com/file/d/1C68X8Py_ab7CyUBx3RMMf5by9K522Hie/view?usp=drivesdk) · [Live assessment](https://paysplit-weld.vercel.app) · [Admin console](https://paysplit-weld.vercel.app/admin) · [Submission guide](docs/SUBMISSION.md) · [CI evidence](https://github.com/Vict1111-code/paysplit/actions/runs/49670575250)
 
-## Administration
+> **Assessment mode — test funds only.** Supabase authentication, Dojah sandbox identity verification and HePaid sandbox salary-wallet provisioning are integrated. The hosted funding and allocation demonstration uses an isolated simulation ledger. Actual provider funding, transfers and settlement remain held. This is not a licensed or live-money service.
 
-Open `/admin` on a server-enabled deployment. Follow the [admin guide](docs/ADMIN.md) to authorize a test operator, inspect split results and review sandbox pay-ins. Only confirmed HePaid credits trigger automatic splits.
+## Demo video
 
-## Try the preview
+[Watch the 4-minute 27-second assessment walkthrough](https://drive.google.com/file/d/1C68X8Py_ab7CyUBx3RMMf5by9K522Hie/view?usp=drivesdk) (MP4, Google Drive). The captioned recording shows the deployed customer and admin interfaces, expected salary and rules, a ₦1,000,000 simulated salary deposit, manual allocation, updated balances, transaction history and a PDF statement. All demonstrated financial movements are simulated. Google Drive metadata confirms anyone-with-the-link viewer access. Independent signed-out playback should be checked before submission.
 
-The application lives on `feature/salary-preview`. The default branch currently contains project documentation.
+## How it works
 
-Use Node.js 24 and npm. From a new checkout, run
+1. Sign up, confirm email and complete the profile.
+2. Complete the native BVN/NIN and consented selfie/liveness flow with Dojah; eligible customers receive a HePaid test salary wallet.
+3. Configure expected salary, payday, savings wallets, beneficiaries and fixed or percentage split rules.
+4. An authorized administrator credits an eligible customer with test funds.
+5. The customer reviews **Run Now** or the authenticated daily scheduler processes an eligible deposit on or after payday.
+6. The same PaySplit dashboard, Destinations and Transactions pages show the resulting test balances, movements and downloadable receipts/statements.
 
-```sh
-git clone --branch feature/salary-preview https://github.com/Vict1111-code/paysplit.git
+![PaySplit system architecture showing shared user interface, isolated simulation and held provider ledger](docs/visuals/system-architecture.svg)
+
+[Architecture decisions and alternatives](docs/ARCHITECTURE_DECISIONS.md) · [Simulation workflow](docs/SIMULATION.md) · [Provider and tool choices](docs/TOOL_CHOICES.md)
+
+## Worked example
+
+An illustrative salary of ₦250,000 has two active rules: 20% to savings, then ₦50,000 to a beneficiary. The remainder stays in the salary account. All movements shown in the hosted assessment are simulated; no bank credit occurs.
+
+![Salary allocation example: 250000 naira received, 50000 savings, 50000 beneficiary, 150000 remaining](docs/visuals/salary-example.svg)
+
+| Allocation | Rule | Amount |
+| --- | --- | ---: |
+| Savings | 20% of original salary | ₦50,000 |
+| Beneficiary | Fixed amount | ₦50,000 |
+| Salary remainder | Unallocated funds | ₦150,000 |
+
+Money is stored as integer kobo; percentages are integer basis points (100 basis points = 1%). Active rules are evaluated by priority, creation time and destination ID. If a rule exceeds the remaining funds, it is skipped rather than partially paid. A rule below one kobo is skipped. Example: a ₦30,000 credit with these same rules saves ₦6,000, skips the ₦50,000 rule and leaves ₦24,000.
+
+## Features and release boundaries
+
+| Area | Assessment implementation |
+| --- | --- |
+| Authentication | Supabase email verification, sign-in and password recovery |
+| Identity | Native PaySplit camera, face-position guidance, consented capture and Dojah sandbox BVN/NIN/liveness integration |
+| Collection account | HePaid sandbox wallet and virtual bank-account provisioning |
+| Planning | Expected salary/payday; fixed and percentage rules; savings and beneficiaries |
+| Execution | Admin test credits, reviewed immediate splits and daily scheduled simulation |
+| Financial views | Original dashboard, analytics, destination balances and transaction details; PDF/CSV exports |
+| Administration | Customer directory, expected salary/payday, funding, overview, transactions and audit |
+| Safety | Separate ledgers, session-bound administrator RPCs, owner restrictions, integer-kobo conservation and idempotency |
+| Not complete | Real sandbox inbound credit and beneficiary settlement; authoritative fees, callback and reversal acceptance; full notification lifecycle |
+
+## Quick start
+
+### Prerequisites
+Node.js **24.x**, npm and Git. Internet access is required for dependencies and the pinned face-detector model fetched by the camera asset preparation script.
+
+```bash
+git clone https://github.com/Vict1111-code/paysplit.git
 cd paysplit
 npm ci
 npm test
 npm run dev
 ```
 
-Open the local URL printed by Vite. Change the salary or any of the four rules. Set a rule to zero to disable it. Use **Reset example** to restore the starting values.
-
-| Example on ₦600,000 | Amount |
-| --- | ---: |
-| Emergency fund at 10% | ₦60,000 |
-| Mum | ₦100,000 |
-| Brother | ₦50,000 |
-| Savings | ₦200,000 |
-| **Left in salary account** | **₦190,000** |
-
-Try ₦120,000. The first two rules allocate ₦12,000 and ₦100,000. Both remaining rules are skipped and ₦8,000 stays available.
-
-## Development
+Open the printed local URL. The public salary calculator needs no credentials. Vite alone serves the frontend, not the Vercel server API.
 
 | Command | Purpose |
 | --- | --- |
-| `npm test` | Run the allocation tests with Node’s built-in test runner |
-| `npm run dev` | Start the Vite development server |
-| `npm run build` | Type-check and build the frontend into `dist/` |
-| `npm run preview` | Serve a completed local build |
+| `npm test` | Run Node unit and integration-fixture tests |
+| `npm run dev` | Vite development server |
+| `npm run build` | TypeScript checks and production build |
+| `npm run preview` | Serve the built frontend |
+| `npm run sandbox:config-check` | Offline release configuration checks (not provider authentication) |
 
-The preview uses React, TypeScript and Vite. The form lives in `src/main.tsx`, styles in `src/style.css`, calculation logic in `shared/allocate.ts` and tests in `tests/allocate.test.mjs`. Amounts use integer kobo. Rates use basis points, where 100 basis points equals 1%.
+### Full-stack assessment configuration
 
-The planner accepts priorities 1–10, sorts equal priorities by creation time and uses the ID for identical timestamps. Account screens use Supabase Auth when configured. Owner isolation passed transactional SQL tests. End-to-end email delivery and session flows still need verification. Live KYC and collection accounts, transfer execution, and live admin pay-in verification remain open. See the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) for verification steps and release criteria.
+Use an explicitly authorized isolated Supabase project, test provider accounts and a Vercel-enabled development or deployment environment. Do not connect to the original shared database or create paid resources without approval.
 
-## Enable account screens
+- Copy [.env.example](.env.example) into an ignored local environment file as needed. Only the Supabase URL and publishable key are browser-facing. Server keys, SMTP credentials and callback/cron secrets belong in trusted server configuration; never commit or print them.
+- Configure Supabase Auth for email confirmation and six-digit OTP recovery, with email templates containing the token and authorized redirect origins. See [sandbox configuration](docs/SANDBOX.md).
+- Review and apply the eight [versioned baseline migrations](supabase/migrations) in filename order on a **new disposable database only**. Do not reapply them to the hosted assessment. The wallet release is generated from a pinned manifest via `node scripts/build-wallet-release.mjs`; review and install it atomically only on the approved isolated target. [Wallet release guide](docs/WALLET_RELEASE_CANDIDATE.md).
+- The assessment adds the SQL in [simulation ledger](supabase/drafts/simulation-ledger.sql), [admin overview](supabase/drafts/simulation-overview.sql), [expected salary](supabase/drafts/admin-expected-salary.sql) and [global transactions](supabase/drafts/simulation-admin-transactions.sql). The hosted database already has these changes; use migration history rather than reapplying them. For a fresh isolated installation, review the dependency order in [CI](.github/workflows/checks.yml).
+- For authenticated APIs, use a linked Vercel development environment or approved deployment. Follow [sandbox configuration](docs/SANDBOX.md), [native KYC](docs/CUSTOM_KYC.md) and [admin setup](docs/ADMIN.md). Production-hosted assessment simulation requires the explicit server flag and isolated onboarding fence; local Vite does not enable it.
 
-1. Select a dedicated PaySplit Supabase project. Apply [the profile migration](supabase/migrations/20261213124902_profiles.sql) once in a fresh project. It creates the Nigeria-only profile table and restricts access by authenticated user ID.
-   Apply [the trigger privilege migration](supabase/migrations/20261213125032_restrict_rls_trigger.sql) next. Both migrations are already applied on the PaySplit sandbox.
-2. Enable email and password authentication with email confirmation required. Set the email OTP length to six digits. Include `{{ .Token }}` in both the confirmation and password recovery email templates. The UI expects codes and ignores link sessions. Configure the password policy to require at least 12 characters.
-3. Copy the two variable names in [the example environment](.env.example) into an ignored local environment file. Use the project URL and public publishable key beginning with `sb_publishable_`. Restart Vite after changing values. Configure the same public variables before building on Vercel.
-4. Test sign-up, resend, invalid code, successful verification, profile save, reload, sign-out, sign-in and password recovery with authorized test accounts. Confirm that a second account cannot read or update the first profile. Check that anonymous requests cannot access profiles.
+## Repository map
 
-Only the phone and country are stored in the profile table. Names are display metadata in Auth and must never grant permissions. A saved profile does not establish KYC or authorize transfers.
+```text
+src/                  React customer and administrator UI
+api/                  Vercel HTTP entry points
+server/               Authorization, provider adapters and simulation routing
+shared/               Allocation, money, projection and reporting contracts
+supabase/migrations/  Versioned baseline
+supabase/staging/     Pinned wallet release candidate sources
+supabase/drafts/      Reviewed additive assessment SQL
+supabase/tests/       Disposable PostgreSQL regression suites
+tests/                Node and Playwright acceptance tests
+docs/                 Architecture, decisions, operation and release evidence
+.github/workflows/    CI checks
+```
 
-## Customer onboarding
+## Validation and deployment
 
-Signed-in users can save their profile, set an expected monthly payday and resume identity verification. The next date follows the Lagos calendar and falls on the final day of shorter months. Wallet balances are derived from posted journal movements. Customer-wide activity and live settlement are pending. The laptop on the public page is an illustration.
+```mermaid
+flowchart LR
+  A["Feature branch"] --> B["Pull request"]
+  B --> C["Unit and TypeScript build"]
+  B --> D["Disposable PostgreSQL tests"]
+  B --> E["Playwright browser fixtures"]
+  C --> F["Reviewed merge"]
+  D --> F
+  E --> F
+  F --> G["Vercel production deployment"]
+  G --> H["Verify commit and public routes"]
+  H --> I["Authenticated assessment walkthrough"]
+```
 
-1. Apply [the onboarding migration](supabase/migrations/20261213125350_customer_onboarding.sql) after the profile migrations on fresh projects. The PaySplit sandbox already has all three. Run [the onboarding isolation test](supabase/tests/onboarding.sql) in a disposable test database.
-2. Use a server-enabled Vercel environment for the authenticated POST handler at `/api/onboarding`. Vite alone serves only the frontend. Configure the server variables listed in [.env.example](.env.example) in the hosting environment. Use the same Supabase project as the client.
-3. Publish a [Dojah EasyOnboard flow](https://docs.dojah.io/api-reference/hosted-flows-easyonboard/verification-link) requiring the selected Nigerian ID, selfie matching and liveness. Set its widget ID, sandbox app ID and sandbox secret. Use provider test identities only. The server fetches the result by stored reference and requires successful government and selfie checks. The adapter expects the selected government record to contain the unmasked ID under `bvn` or `nin`, plus `first_name` and `last_name`. Validate this mapping with the configured sandbox. Missing details block provisioning.
-4. Configure a [HePaid test secret](https://hepaid-docs.tobee.dev/api-reference/virtual-accounts/create-virtual-account). Completing verification and selecting **Check verification status** requests a sandbox account. Retry via **Request salary account** if provisioning was unavailable. The server reuses the customer-specific idempotency key. It passes the verified ID to HePaid without saving it in the database.
-5. Confirm the sandbox account reference, repeat the status request and verify a single account. Check that a different user cannot retrieve the number. No money moves through this endpoint.
+The application snapshot `82b68a6` passed all four required CI jobs and was verified READY on the production alias through the Vercel connector. Assessor access should be checked in a signed-out browser. Automated browser tests use synthetic HTTP fixtures; database tests verify the transactional behavior separately. Neither alone establishes successful external provider settlement. [Current evidence and limitations](docs/PROJECT_STATUS.md).
 
-Provider integration tests use synthetic fixtures. Live identity checks, provider field mapping, email delivery and salary account issuance require separate end-to-end verification.
+## Documentation index
 
-## Destinations and rules
+| Document | Purpose |
+| --- | --- |
+| [Submission guide](docs/SUBMISSION.md) | Deliverables, evidence and final checklist |
+| [Project status](docs/PROJECT_STATUS.md) | Verified progress, limitations and next steps |
+| [Architecture decisions](docs/ARCHITECTURE_DECISIONS.md) | System diagram, decisions, trade-offs and provider comparison |
+| [Tool choices](docs/TOOL_CHOICES.md) | Required assessment write-up |
+| [Simulation](docs/SIMULATION.md) | Ledger, execution and unified-interface workflow |
+| [Admin guide](docs/ADMIN.md) | Authorized operator and test-credit procedure |
+| [Demo script](docs/DEMO_SCRIPT.md) | 3–5 minute recording plan |
+| [Product requirements](docs/PRD.md) and [roadmap](docs/IMPLEMENTATION_ROADMAP.md) | Product scope and development history |
+| [Production readiness](docs/PRODUCTION_READINESS.md) | Provider, security and regulatory gates |
 
-Apply [the financial migration](supabase/migrations/20261213130851_financial_foundation.sql) after onboarding on fresh projects. It is already installed on the PaySplit sandbox. Run the [transactional checks](supabase/tests/financial.sql) in a disposable test database.
-
-1. Sign in and complete your profile. Open **Destinations** and create a wallet with an optional savings target. Open **Activity** for its balance and up to 25 posted movements.
-2. Under **Split rules**, save your expected monthly salary. Create a fixed or percentage rule for a destination. Review the projected remainder, then activate it or save a draft. Active rules can be paused and resumed. Remove a linked rule before removing a destination. Wallets with financial history are retained.
-3. For beneficiaries, configure the server-only Supabase and HePaid test keys in the same environment as the onboarding API. The authenticated [bank lookup endpoint](api/beneficiaries.ts) uses the [HePaid bank directory](https://hepaid-docs.tobee.dev/api-reference/transfers/list-banks) and [name enquiry](https://hepaid-docs.tobee.dev/api-reference/transfers/resolve-bank-account). Check the resolved name before saving. The server repeats the lookup on save. To change bank details, create a new beneficiary.
-
-Amounts use integer kobo or basis points. Each journal row represents one debit and an equal credit under a unique reference. Customers cannot post entries. The journal currently covers salary, wallet and clearing movements. The payment service adds payout reservations, settlement and reversal records.
-
-## Database verification
-
-Run [the access checks](supabase/tests/profile_access.sql) as a single transaction in a disposable Supabase test project after applying the migrations. The script creates two synthetic identities, checks owner upsert, invalid phone handling, cross-user isolation and anonymous denial, then rolls back. It does not send email or exercise the Auth service.
-
-## Payment sandbox
-
-The [salary execution migration](supabase/migrations/20261213134546_salary_execution.sql) follows the financial migration. It is already applied on PaySplit. Run the [payment checks](supabase/tests/payments.sql) in a disposable sandbox. Use the [deployment checklist](docs/SANDBOX.md) for environment settings and provider tests.
-
-The first successful full NGN credit to an active dedicated sandbox account in each Lagos calendar month triggers the active rules. Additional deposits remain in the salary balance. A credit received with no active rules can be reviewed and confirmed using **Run Now** after activation. Rule changes invalidate the previous review. The payday estimate cannot trigger a transfer.
-
-Open **Transactions** to search posted entries, select inclusive Lagos dates, filter movement types and download PDF receipts or PDF and CSV statements. Opening and closing balances include all posted salary movements. Use **My profile** to opt out of split-summary email. Apply the [preferences migration](supabase/migrations/20261213143153_split_email_preferences.sql) after the admin migration on fresh databases.
-
-Open **Recent activity** to refresh results, inspect allocations, read notices and download a text record. The dashboard totals cover the full history. The activity panel displays up to 25 recent credits.
-
-## Deployment and safety
-
-The sandbox uses one Vercel project with Vite at the repository root, build command `npm run build` and output directory `dist`. TypeScript functions will serve the API. Supabase will provide PostgreSQL and authentication. Confirm hosting eligibility and sandbox limits before deploying.
-
-The preview needs no credentials. Keep local secrets in an ignored `.env` and deployment secrets in server-side environment settings. Vite exposes variables prefixed with `VITE_` to the browser. Never put service keys, SMTP credentials or identity data there. Use synthetic test identities and sandbox funds only.
+**Next release:** resolve the HePaid console, signed webhooks, fees and settlement constraints; independently test provider money flows; complete production security, operational and legal review. Disabling the simulator does not enable real transfers.

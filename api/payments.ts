@@ -1,3 +1,6 @@
+import {simulationActions,simulationInterface} from '../server/simulation-interface.js'
+import {simulationEnabled,simulationCustomer,simulationRpc} from '../server/simulation.js'
+import {sandboxFinancialHold,sandboxPaymentAllowed} from '../server/sandbox-financial-hold.js'
 import {ownWalletAnalytics} from '../server/wallet-analytics.js'
 import {reviewManual,runManual,ownSplitHistory} from '../server/wallet-manual.js'
 import {ownWalletSalaryAccount} from '../server/wallet-salary-account.js'
@@ -9,6 +12,7 @@ import {runWalletRecoveryWorker} from '../server/wallet-recovery-worker.js'
 import {recoverSignedWalletCredit,recoverSignedWalletPayout,recoverOwnWalletOperation} from '../server/wallet-recovery-routes.js'
 import { accountingMode, customerAccountingSummary, modeFenceEnabled, requireLegacyAccounting } from '../server/accounting-mode.js'
 import { syncAccount, syncAccounts } from '../server/credits.js'
+import { databaseSecret } from '../server/providers.js'
 import { createClient } from '@supabase/supabase-js'
 import { signed, credit } from '../server/hepaid.js'
 import { checkPayin } from '../server/payins.js'
@@ -20,14 +24,20 @@ function reply(status:number, data:object={}) {
 
 export default {
   async fetch(req:Request) {
-    const { VITE_SUPABASE_URL:url, SUPABASE_SECRET_KEY:secret, HEPAID_WEBHOOK_SECRET:signing,
+    const { VITE_SUPABASE_URL:url, HEPAID_WEBHOOK_SECRET:signing,
       HEPAID_SECRET_KEY:key, CRON_SECRET:cron } = process.env
-    if (!url || !secret) return reply(503)
-    const db = createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}})
     const auth = req.headers.get('authorization')
     try {
+      const secret=databaseSecret(process.env)
+      if(!url||!secret)return reply(503)
+      const db=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}})
       if (req.method==='GET') {
         if (!cron || auth!=='Bearer '+cron) return reply(401)
+        if(simulationEnabled(process.env)){
+          const result=await simulationRpc(db,'simulation_due_batch')
+          return reply(result.status,{simulation:result.body})
+        }
+        if(sandboxFinancialHold())return reply(503,{code:'SANDBOX_FINANCIAL_HELD'})
         if (!key?.startsWith('hp_test_sk_')) return reply(503)
         const failed=await syncAccounts(db,key)
         await notify(db)
@@ -40,6 +50,7 @@ export default {
         if (!signing || !key?.startsWith('hp_test_sk_')) return reply(503)
         const raw = new Uint8Array(await req.arrayBuffer())
         if (!signed(raw,signature,signing)) return reply(401)
+        if(sandboxFinancialHold())return reply(503,{code:'SANDBOX_FINANCIAL_HELD'})
         const event = JSON.parse(new TextDecoder().decode(raw))
         if (!event.id || event.mode!=='Test') return reply(400)
         if (event.type==='virtual_account.credited') {
@@ -76,7 +87,19 @@ export default {
       const {data:{user},error} = await db.auth.getUser(auth.slice(7))
       if (error || !user?.email_confirmed_at) return reply(401)
       const body = await req.json()
-      if(body.action==='accounting') return reply(200,await customerAccountingSummary(db,user.id))
+      if(['simulation-summary','simulation-review','simulation-run'].includes(body?.action)){
+        const result=await simulationCustomer(db,user.id,auth.slice(7),body,process.env)
+        return reply(result.status,result.body)
+      }
+      if(simulationEnabled(process.env)&&simulationActions.has(body?.action)&&await accountingMode(db,user.id)==='wallet'){
+        const result=await simulationInterface(db,user.id,auth.slice(7),body,process.env)
+        return reply(result.status,result.body)
+      }
+      if(!sandboxPaymentAllowed(body?.action))return reply(503,{code:'SANDBOX_FINANCIAL_HELD'})
+      if(body.action==='accounting'){
+        const summary=await customerAccountingSummary(db,user.id)
+        return reply(200,{...summary,...(summary.mode==='wallet'&&simulationEnabled(process.env)?{simulation_enabled:true}:{})})
+      }
       const mode=await accountingMode(db,user.id)
       if(body.action==='wallet-analytics'){
         if(mode!=='wallet')return reply(409,{code:'ACCOUNTING_MODE_HELD'})

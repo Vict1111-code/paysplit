@@ -1,14 +1,15 @@
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {verifyWalletProduct,provisionWallet,recoverProvisionedWallet,readWallet,listWalletMovements,type WalletOwner,type WalletIdentity} from './hepaid-wallet.js'
-import {recoveryConfiguration} from './wallet-route-policy.js'
+import {isUuid} from './wallet-route-policy.js'
 import {ProviderError,type Config} from './providers.js'
 export function walletOnboardingConfiguration(env:Config){
  const flag=env.PAYSPLIT_WALLET_ONBOARDING
  if(flag===undefined||flag==='false')return null
  if(flag!=='true'||env.PAYSPLIT_ACCOUNTING_FENCE!=='true')throw new ProviderError('WALLET_ONBOARDING_CONFIG')
- const cfg=recoveryConfiguration(env)
- if(!cfg)throw new ProviderError('WALLET_ONBOARDING_CONFIG')
- return cfg
+ // Provisioning has its own gate; enabling it must not enable financial recovery routes.
+ const key=env.HEPAID_SECRET_KEY
+ if(!key?.startsWith('hp_test_sk_')||key.length<=11||!isUuid(env.HEPAID_PRODUCT_ID)||!isUuid(env.HEPAID_ORGANIZATION_ID))throw new ProviderError('WALLET_ONBOARDING_CONFIG')
+ return {key,product:{productId:env.HEPAID_PRODUCT_ID,organizationId:env.HEPAID_ORGANIZATION_ID}}
 }
 export async function enrolledWalletOnboarding(db:SupabaseClient,owner:string){
  const r=await db.from('wallet_onboarding_intents').select('user_id,completed_at').eq('user_id',owner).maybeSingle()

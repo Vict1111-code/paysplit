@@ -1,6 +1,6 @@
 # Sandbox deployment checklist
 
-The working branch is `feature/salary-preview`. The default branch contains documentation. Use the application branch for previews and review before merging.
+The assessment release targets `master`. Use a separate isolated sandbox for native KYC.
 
 ## CI and hosting
 
@@ -9,7 +9,13 @@ The working branch is `feature/salary-preview`. The default branch contains docu
 - Supply the Supabase server secret for the same project as the public client. Use a HePaid test secret and, only for callbacks, the signing secret of a **test** endpoint. Set a separate random CRON_SECRET. Configure an authorized sandbox mail sender on TLS port 465 or STARTTLS port 587. Use test identities and addresses you control.
 - Deploy with the repository root, Vite and Node 24. Verify that the webhook endpoint is reachable by the provider without an interactive login. A protected preview can block webhooks. Do not disable protection on unrelated deployments.
 
-## Integration checks
+## Current assessment mode
+
+The deployed assessment uses native Dojah sandbox onboarding and HePaid test wallet provisioning, plus the explicit server-controlled simulation mode. Actual provider credit recovery, submissions and financial callbacks remain held. The cron route processes simulation-only due credits when the assessment flag is valid; it does not reconcile provider payments. See [the current simulation workflow](SIMULATION.md) and [submission evidence](SUBMISSION.md).
+
+## Historical provider integration checks — not authorized on current hosting
+
+These checks describe the future reviewed provider-acceptance path, not the current demonstration. Do not run them against the hosted assessment or enable financial flags to bypass the hold.
 
 1. Without console access, the daily job checks [credits for each dedicated account](https://hepaid-docs.tobee.dev/api-reference/virtual-accounts/list-virtual-account-transactions). For an immediate check, use **Recent activity → Check deposits** on an active customer account or **Pay-ins → Check transfer & deposits** on the admin request. Never resubmit a transfer to refresh its status. Polls and signed callbacks share the same transaction ID and database duplicate protection.
    Optionally configure [HePaid webhooks](https://hepaid-docs.tobee.dev/webhooks) to POST to `/api/payments`. The handler processes virtual_account.credited, transfer.succeeded, transfer.failed and transfer.reversed. Only a correctly signed test event should be accepted. The signature covers the timestamp and raw body with a five-minute tolerance.
@@ -20,3 +26,13 @@ The working branch is `feature/salary-preview`. The default branch contains docu
 6. Inspect the customer activity panel and compare the text record with ledger and provider results. Monitor actual email delivery separately. No live money is supported.
 
 The automated tests exercise synthetic events and transactional database fixtures. They do not prove connectivity to HePaid, Dojah, SMTP or the hosted application.
+
+## Isolated native onboarding stage
+
+The offline checker defaults to the disabled baseline. To check a dedicated onboarding-only configuration, run `npm run sandbox:config-check` with `PAYSPLIT_SANDBOX_STAGE=onboarding` in a trusted local environment (Node 24). Supply the distinct expected sandbox and shared project refs, matching client/server credentials, pinned HePaid test product/organization, Dojah sandbox base URL and test credentials. The three required flags are `PAYSPLIT_ACCOUNTING_FENCE`, `PAYSPLIT_WALLET_ONBOARDING`, and `PAYSPLIT_CUSTOM_KYC`. All other wallet flags and simulated biometrics remain false or unset. Financial recovery is independent of provisioning; recovery of an already claimed provisioning operation is still available via the native onboarding endpoint.
+
+This offline check does not authenticate keys, confirm that their project matches, verify provider availability or establish runtime route acceptance. The server now holds financial processing whenever PAYSPLIT_SANDBOX_STAGE is explicitly set, including malformed values. Read-only customer and administrator reporting remain available; cron, signed financial callbacks, manual split/recovery and administrator financial operations are held, with additional legacy service-layer guards. Unset preserves the existing shared deployment behavior. Before a hosted onboarding test, separately verify deployment isolation, runtime financial-route restrictions, test-only provider credentials and authorization to provision a test wallet. Do not enable funding, submission, worker or allocation flags. No financial submissions are authorized by a passing check.
+
+## Public assessment hosting
+
+All Vercel-hosted builds hold financial execution even if the stage variable is absent. The optional `PAYSPLIT_PUBLIC_SANDBOX_ASSESSMENT=true` permits native onboarding on a production URL ONLY with every existing isolated onboarding prerequisite, distinct exact database reference and disabled simulated biometrics and financial flags. Do not set this against the shared project. Hosted KYC status and callbacks are held on Vercel; existing records require review. Real provider acceptance is not implied.

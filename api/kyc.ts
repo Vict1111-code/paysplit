@@ -1,3 +1,5 @@
+import {sandboxFinancialHold} from '../server/sandbox-financial-hold.js'
+import {assertNativeSandboxTarget} from '../server/native-sandbox-target.js'
 import {createClient} from '@supabase/supabase-js'
 import {accountingMode} from '../server/accounting-mode.js'
 import {customKycEnabled,parseCustomKyc,verifyCustomIdentity} from '../server/custom-kyc.js'
@@ -13,6 +15,7 @@ export default {async fetch(req:Request){
  try{
   const env=process.env
   const enabled=customKycEnabled(env)
+  if(enabled){assertNativeSandboxTarget(env);if(!walletOnboardingConfiguration(env))return reply(503,{message:'Native verification is unavailable.'})}
   if(!env.VITE_SUPABASE_URL)return reply(503,{message:'Native verification is unavailable.'})
   const db=createClient(env.VITE_SUPABASE_URL,serverSecret(env),{auth:{persistSession:false,autoRefreshToken:false}})
   const {data:{user},error}=await db.auth.getUser(token)
@@ -32,15 +35,16 @@ export default {async fetch(req:Request){
   const hosted=!!row&&!custom(row.provider_ref)&&['started','pending','verified'].includes(row.state)
   if(!enabled){
    if(body.action!=='status')return reply(503,{message:'In-app verification is not enabled.'})
-   return reply(200,{available:false,reason:hosted?'hosted_existing':'native_disabled'})
+   return reply(200,{available:false,reason:hosted?(sandboxFinancialHold(env)?'hosted_review':'hosted_existing'):'native_disabled'})
   }
   if(!walletOnboardingConfiguration(env))return reply(503,{message:'Native verification is unavailable.'})
   const mode=await accountingMode(db,user.id)
   if(mode==='wallet')return reply(200,{available:true,state:'complete'})
   const enrolled=mode==='frozen'&&await enrolledWalletOnboarding(db,user.id)
   const available=profile.data?.country==='NG'&&((mode==='legacy'&&!row)||(enrolled&&(!row||custom(row.provider_ref))))
-  if(!available)return body.action==='status'?reply(200,{available:false,reason:hosted?'hosted_existing':'native_held'}):reply(409,{message:'In-app verification is held for account review.'})
-  if(body.action==='status')return reply(200,{available:true,state:row?.state??'new'})
+  if(!available)return body.action==='status'?reply(200,{available:false,reason:hosted?(sandboxFinancialHold(env)?'hosted_review':'hosted_existing'):'native_held'}):reply(409,{message:'In-app verification is held for account review.'})
+  // Only expose public test values after authentication and the isolated sandbox guard.
+  if(body.action==='status')return reply(200,{available:true,state:row?.state??'new',sandboxTestIdentities:{bvn:'22222222222',nin:'70123456789'}})
   if(body.action==='recover'){
    if(!row||!custom(row.provider_ref)||row.state!=='verified')return reply(409,{message:'No verified provisioning attempt to recover.'})
    await completeFreshWallet(db,{customerId:user.id,email:user.email},row.provider_ref,{method:row.method,number:'',name:''},env,false)
