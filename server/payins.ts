@@ -1,3 +1,4 @@
+import {requireSandboxFinancialExecution} from './sandbox-financial-hold.js'
 import { requireLegacyAccounting } from './accounting-mode.js'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { transfer, resolvePayinRecipient, paymentDiagnostic } from './hepaid.js'
@@ -5,6 +6,7 @@ import { transfer, resolvePayinRecipient, paymentDiagnostic } from './hepaid.js'
 // Submission is allowed only for the caller that inserted the unique request.
 // A transfer outcome is independent of a virtual account credit.
 export async function checkPayin(db: SupabaseClient, id: string, key: string, submit = false) {
+  requireSandboxFinancialExecution()
   const {data:run,error} = await db.from('admin_payins').select('*').eq('id',id).single()
   if (error || !run || !key.startsWith('hp_test_sk_')) throw Error('Pay-in unavailable')
   await requireLegacyAccounting(db,run.customer)

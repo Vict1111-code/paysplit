@@ -1,3 +1,4 @@
+import {assertNativeSandboxTarget} from '../server/native-sandbox-target.js'
 import {createClient} from '@supabase/supabase-js'
 import {accountingMode} from '../server/accounting-mode.js'
 import {customKycEnabled,parseCustomKyc,verifyCustomIdentity} from '../server/custom-kyc.js'
@@ -13,6 +14,7 @@ export default {async fetch(req:Request){
  try{
   const env=process.env
   const enabled=customKycEnabled(env)
+  if(enabled){assertNativeSandboxTarget(env);if(!walletOnboardingConfiguration(env))return reply(503,{message:'Native verification is unavailable.'})}
   if(!env.VITE_SUPABASE_URL)return reply(503,{message:'Native verification is unavailable.'})
   const db=createClient(env.VITE_SUPABASE_URL,serverSecret(env),{auth:{persistSession:false,autoRefreshToken:false}})
   const {data:{user},error}=await db.auth.getUser(token)

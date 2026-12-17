@@ -1,6 +1,7 @@
 """Actual admin reporting and inbox components, synthetic data only."""
 from pathlib import Path
 import os
+import csv
 from playwright.sync_api import sync_playwright, expect
 BASE="http://127.0.0.1:4173"
 OUT=Path(os.environ.get("PAYSPLIT_VISUAL_EVIDENCE","/tmp/paysplit-visual-evidence"))
@@ -61,6 +62,29 @@ with sync_playwright() as p:
     page.get_by_role("button",name="Open notification inbox").click()
     expect(page.get_by_role("dialog",name="Notifications").get_by_text("Salary split processed",exact=True)).to_be_visible()
     page.screenshot(path=str(OUT/"notification-inbox-mobile.png"),animations="disabled")
+    page.keyboard.press("Escape")
+    page.get_by_role("button",name="Open analytics fixture").click()
+    analytics=page.get_by_role("region",name="Analytics fixture")
+    export=analytics.get_by_role("button",name="Export six-month CSV")
+    expect(export).to_be_visible()
+    analytics.get_by_label("Salary month").select_option("2026-07-01")
+    with page.expect_download() as event:
+        export.click()
+    download=event.value
+    assert download.suggested_filename=="PaySplit-analytics-2026-07-2026-12.csv"
+    with open(download.path(),encoding="utf-8",newline="") as handle:
+        rows=list(csv.DictReader(handle))
+    assert len(rows)==6
+    assert rows[0]["salary_month_wat"]=="2026-07" and rows[0]["settled_rule_percent"]==""
+    assert rows[-1]["salary_month_wat"]=="2026-12"
+    assert rows[-1]["net_ngn"]=="1000.00" and rows[-1]["savings_ngn"]=="250.00"
+    assert rows[-1]["unallocated_before_reservations_ngn"]=="750.00"
+    assert rows[-1]["settled_rule_percent"]=="100.00"
+    analytics.get_by_label("Analytics fixture state").select_option("invalid")
+    expect(analytics.get_by_role("alert")).to_be_visible()
+    expect(export).to_have_count(0)
+    analytics.get_by_label("Analytics fixture state").select_option("available")
+    expect(export).to_be_visible()
     assert not errors,errors
     browser.close()
 print("Final component browser acceptance passed; screenshots use synthetic data")

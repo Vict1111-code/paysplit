@@ -16,6 +16,7 @@ export default {
     const token = req.headers.get('authorization')?.match(/^Bearer (\S+)$/)?.[1]
     if (!token) return reply({}, 401)
     const env = process.env
+    if(env.PAYSPLIT_SANDBOX_STAGE!==undefined)return reply({message:'Hosted verification is disabled in this isolated sandbox.'},503)
     const url = env.VITE_SUPABASE_URL
     const secret = env.SUPABASE_SECRET_KEY
     if (!url || !secret || !env.DOJAH_APP_ID || !env.DOJAH_SECRET_KEY || !env.DOJAH_WIDGET_ID)

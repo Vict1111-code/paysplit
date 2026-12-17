@@ -1,9 +1,11 @@
+import {requireSandboxFinancialExecution} from './sandbox-financial-hold.js'
 import { requireLegacyAccounting } from './accounting-mode.js'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createTransport } from 'nodemailer'
 import { transfer } from './hepaid.js'
 
 export async function payout(db:SupabaseClient,id:string,key:string) {
+  requireSandboxFinancialExecution()
   const {data:line,error} = await db.from('allocations').select('*').eq('id',id).single()
   if (error || line.kind!=='beneficiary') throw Error('No payout')
   if (!['queued','pending','succeeded'].includes(line.state)) return
@@ -30,6 +32,7 @@ export async function payout(db:SupabaseClient,id:string,key:string) {
 }
 
 export async function dispatch(db:SupabaseClient,creditId?:string,userId?:string) {
+  requireSandboxFinancialExecution()
   const key = process.env.HEPAID_SECRET_KEY
   if (!key?.startsWith('hp_test_sk_')) return
   let query = db.from('allocations').select('id').in('state',['queued','pending'])

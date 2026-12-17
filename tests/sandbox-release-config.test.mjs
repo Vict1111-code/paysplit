@@ -17,3 +17,16 @@ test('enabled or malformed flags block baseline, invalid batch held',()=>{
  for(const value of ['true','maybe',''])assert.equal(checkSandboxRelease({...env,PAYSPLIT_WALLET_SUBMISSION:value},24).state,'held')
  assert.equal(checkSandboxRelease({...env,PAYSPLIT_WALLET_WORKER_BATCH:'6'},24).state,'held')
 })
+
+const onboarding={...env,PAYSPLIT_SANDBOX_STAGE:'onboarding',PAYSPLIT_ACCOUNTING_FENCE:'true',PAYSPLIT_WALLET_ONBOARDING:'true',PAYSPLIT_CUSTOM_KYC:'true',DOJAH_BASE_URL:'https://sandbox.dojah.io',DOJAH_APP_ID:'fixture',DOJAH_SECRET_KEY:'fixture-secret'}
+test('onboarding-only stage requires explicit gates, leaves financial operations disabled',()=>{
+ const result=checkSandboxRelease(onboarding,24)
+ assert.equal(result.state,'offline_configuration_pass')
+ assert.equal(result.stage,'onboarding')
+ for(const flag of ['PAYSPLIT_WALLET_ADMIN','PAYSPLIT_WALLET_RECOVERY','PAYSPLIT_WALLET_FUNDING','PAYSPLIT_WALLET_SUBMISSION','PAYSPLIT_WALLET_WORKER','PAYSPLIT_WALLET_AUTO_SAVINGS','PAYSPLIT_WALLET_MANUAL']){
+  assert.equal(checkSandboxRelease({...onboarding,[flag]:'true'},24).state,'held')
+ }
+ for(const patch of [{PAYSPLIT_CUSTOM_KYC:'false'},{PAYSPLIT_WALLET_ONBOARDING:'false'},{PAYSPLIT_ACCOUNTING_FENCE:'false'},{DOJAH_BASE_URL:'https://api.dojah.io'},{DOJAH_SECRET_KEY:''},{DOJAH_SANDBOX_ACCEPT_SIMULATED_BIOMETRICS:'true'},{PAYSPLIT_SANDBOX_STAGE:'wrong'},{SUPABASE_SECRET_KEY:'sb_secret_'}]){
+  assert.equal(checkSandboxRelease({...onboarding,...patch},24).state,'held')
+ }
+})

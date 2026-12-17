@@ -2,15 +2,15 @@ import React,{useEffect,useState} from 'react'
 import {client} from './client'
 import {money} from '../shared/plan.ts'
 import {nextPayday} from '../shared/payday.ts'
-import {parseAnalytics,ratio,cohortRemainder,type Analytics} from '../shared/wallet-analytics.ts'
+import {parseAnalytics,ratio,cohortRemainder,analyticsCsv,type Analytics} from '../shared/wallet-analytics.ts'
 import './wallet-analytics.css'
 const cash=(s:string)=>money(BigInt(s))
 const percent=(n:number|null)=>n===null?'Not available':n.toFixed(1)+'%'
 const label=(s:string)=>new Date(s+'T00:00:00Z').toLocaleDateString('en-NG',{month:'short',year:'2-digit',timeZone:'UTC'})
 export function WalletAnalytics({userId,revision,onConfigure,onRules,transport}:{userId:string,revision:number,onConfigure:()=>void,onRules:()=>void,transport?:()=>Promise<unknown>}){
- const [data,setData]=useState<Analytics>(),[error,setError]=useState(''),[retry,setRetry]=useState(0),[selected,setSelected]=useState('')
+ const [data,setData]=useState<Analytics>(),[error,setError]=useState(''),[retry,setRetry]=useState(0),[selected,setSelected]=useState(''),[exportError,setExportError]=useState('')
  useEffect(()=>{
-  let active=true;setData(undefined);setError('')
+  let active=true;setData(undefined);setError('');setExportError('')
   async function load(){
    if(transport)return parseAnalytics(await transport())
    const {data:{session}}=await client!.auth.getSession()
@@ -30,10 +30,23 @@ export function WalletAnalytics({userId,revision,onConfigure,onRules,transport}:
  const distributed=saved+sent, success=ratio(BigInt(current.settled),BigInt(current.rules)),attainment=ratio(BigInt(data.targets.met),BigInt(data.targets.configured))
  const scale=data.months.reduce((max,m)=>BigInt(m.gross)>max?BigInt(m.gross):max,0n)
  const segments=[{name:'Savings vaults',value:saved,color:'#2199e9'},{name:'Transfers and bills',value:sent,color:'#172637'},{name:'Transfer fees',value:fees,color:'#c28a19'},{name:'Unallocated remainder',value:rest,color:'#dce5ec'}]
+ function downloadAnalytics(){
+  if(!data)return
+  setExportError('')
+  let url:string|undefined
+  try{
+   url=URL.createObjectURL(new Blob([analyticsCsv(data)],{type:'text/csv;charset=utf-8'}))
+   const link=document.createElement('a')
+   link.href=url;link.download='PaySplit-analytics-'+data.months[0].cycle.slice(0,7)+'-'+data.cycle.slice(0,7)+'.csv'
+   link.click()
+  }catch{setExportError('Could not download analytics. Retry.')}
+  finally{if(url){const objectUrl=url;setTimeout(()=>URL.revokeObjectURL(objectUrl),1000)}}
+ }
  let offset=0
  return <section className="wallet-analytics" aria-label="Financial analytics">
  <div className="wallet-welcome"><div><small>PAY SPLIT · SANDBOX</small><h1>Welcome back!</h1><p>Manage your salary and financial goals.</p><p>Spendable salary balance</p><strong>{cash(data.balances.spendable_kobo)}</strong><p>Reserved {cash(data.balances.reserved_kobo)}</p></div><button className="button" onClick={onConfigure}>Configure salary partitions</button></div>
  <div className="analytics-heading"><h2>Analytics</h2><label>Salary month <select value={current.cycle} onChange={e=>setSelected(e.target.value)}>{data.months.map(m=><option key={m.cycle} value={m.cycle}>{label(m.cycle)}</option>)}</select></label></div>
+ <div className="analytics-extra"><button type="button" onClick={downloadAnalytics}>Export six-month CSV</button><small>All six salary cohorts; excludes current balances and account identifiers. Blank success percentage means no recorded rules.</small></div>{exportError&&<p role="alert">{exportError}</p>}
  <div className="analytics-metrics">
  <article><small>Total confirmed inflow</small><strong>{cash(current.gross)}</strong><p>{current.payments} posted payment(s) · Net {cash(current.net)}</p></article>
  <article><small>Total funds distributed</small><strong>{money(distributed)}</strong><p>{percent(ratio(distributed,net))} of net salary</p></article>
