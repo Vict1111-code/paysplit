@@ -474,3 +474,37 @@ No application code, provider calls, customer data, database writes, account cha
 - Supabase: sandbox healthy; 20 RLS advisor findings, one Auth warning, 16 FK performance findings; metadata/advisors only.
 - PR #136: 0 independent approvals; not merged. Application code changes 0. Status documentation update only. No customer data reads, DB mutations, provider financial writes, account switches, balance changes or production promotions.
 - Financial release remains HOLD. Legacy accounts, historical failed requests and customer records remain untouched.
+
+
+## Automation checkpoint — 17 December 2026, 09:46 Africa/Lagos
+
+### Fresh repository and delivery state
+- Required documents re-read on `feature/salary-preview`: implementation roadmap, PRD, wallet salary migration, provisioning and registry.
+- Current feature branch HEAD: `ba622dc734dd3fb23a6d4049ce908d51779ff2cb` (documentation checkpoint). Current comparison against master `dae95c69f1869d546947a428390104cc5ed671fb`: feature ahead 17, behind 88, merge base `c13093b15f59dc050ffc8f0743696dbfa4a3ab5b`; the only feature-side unique path remains `docs/IMPLEMENTATION_STATUS.md`.
+- PR #18 remains merged. Registry candidate CI #49338501602 remains historical isolated-fixture evidence only.
+- PR #136 remains open and draft, reports mergeable/clean, head `master` at `dae95c69f1869d546947a428390104cc5ed671fb`; its recorded base SHA is stale at `f1bdb2d1ad77ae54a458824998636f576bea72a3`, while feature is now `ba622dc...`. It has no independent APPROVED review (two owner-authored COMMENTED reviews). Do not merge; refresh the PR base comparison and obtain independent review after full diff/security review.
+- Open PRs include #102, #104, #105, #108–#121 and #136. PR #105 and #117 remain draft release/UI candidates; #104 and #102 have no submitted reviews. UI follow-ups #119–#121 target the stacked release branch rather than feature directly. Preserve these stacked dependencies; do not merge them individually into the feature branch without reviewing their parent chain.
+- Latest feature workflow #50003359927 completed successfully on exact feature HEAD `ba622dc...`: 5/5 jobs passed. The database job completed isolated PostgreSQL 17 migrations, candidate wallet registry/funding/inbox/ledger/split/direct-credit/bank/payout recovery, movement identity, dispatch/accounting fences, recovery worker, concurrency/cancellation/monthly-cycle and final funding privilege-fence tests, plus simulated-provider lifecycle acceptance. Browser job used mock HTTP. These are not provider settlement tests.
+- Vercel preview deployment `dpl_BuK2C3XAgGspMQ3bpUXrNHsmquz3` is READY at `https://paysplit-gzwimegvz-ejeh-victor-s-projects.vercel.app`, exact commit `ba622dc...`. READY is not authenticated customer or financial acceptance.
+- Supabase `paysplit-sandbox` (`hyekuuldnucqubcbekgb`) is ACTIVE_HEALTHY (PostgreSQL 17.12). Latest advisors at 08:46Z: 20 RLS-enabled tables without explicit policies, leaked-password protection disabled, 16 unindexed foreign keys, no health findings. These are advisor findings, not proof of data exposure. Do not add broad RLS policies or alter grants without source/role tests. No hosted SQL writes or customer row reads were performed.
+- Connector skill list was empty; no connector-specific skills were available.
+
+### Funding candidate review
+- Current feature source contains staged administrator funding code in `server/wallet-admin.ts`, `server/wallet-funding-integration.ts` and `server/wallet-reconciled-funding.ts`. The adapter requires explicit submission/admin flags, fresh review binding, provider product verification, stable balance/statement evidence and a reconciled single claim. Its module documentation says no API route or scheduler invokes the candidate; no provider write was made.
+- `docs/WALLET_ADMIN_SUBMISSION.md` and `docs/WALLET_RECONCILED_SUBMISSION.md` document that actual provider submission, fees, operational approval and statement-backed recovery remain pending. Unknown outcomes remain unconfirmed; no automatic retry.
+- Issue #55 records the next funding/reconciled-savings candidate and prior explicit blocker: pinned HePaid Test product/organization identity, fee confirmation, actual replay/statement evidence and operator approval. Keep all submission and recurring funding disabled. Do not reuse stale `feat/wallet-admin-submission` branch (historically diverged) or duplicate its candidate.
+- Issue #19 remains open. No new application implementation was safe to add without resolving the independent review/provider evidence gates; the current staged candidate already has comprehensive isolated CI coverage.
+
+### Exact next actions
+1. Refresh PR #136's base SHA/diff against current feature HEAD; independently review all 132 paths, especially API authorization, staged SQL, migrations, config and secret boundaries. Require a non-owner approval and exact-head checks before merge.
+2. Review PR #105/#104 dependency and preview configuration; keep the shared assessment sandbox unchanged until an isolated preview with pinned sandbox-only settings and runtime acceptance is independently verified.
+3. Continue funding implementation only from current feature source; retain immutable requests, single claim, provider receipt identity and fail-closed unknown outcomes. No provider POST until explicit separate approval and pinned provider/fee evidence.
+4. Complete database role/trigger ACL tests in disposable PostgreSQL; resolve the two previously observed trigger-function default PUBLIC EXECUTE ACLs only after verifying trigger bindings and regression behavior. Review all RLS/service-role access before any policy change.
+5. Continue bank-deposit statement recovery, fee-aware payout accounting, salary execution, receipts/statements/notifications and FR-01–33 browser/accessibility acceptance. Preserve original accounts, failed requests and records.
+6. No customer account migration, deployed database fixture, financial dispatch, unsafe retry, production promotion or balance mutation.
+
+### Run accounting
+- 5/5 required documents inspected; open issues and all open PRs enumerated; branch comparison and latest CI jobs inspected; PR #136 reviews inspected; Vercel preview and Supabase project/advisors checked.
+- Latest exact feature workflow: 5/5 jobs passed; database workflow contained 38 substantive stages, including the final reconciled funding claim and simulated lifecycle. Numeric individual test-case count is not available from the job summary.
+- Application-code changes: 0. Database writes: 0. Provider financial writes: 0. PR merges: 0. Deployment promotions: 0.
+- Release remains HOLD pending independent review, provider acceptance, fee policy, authoritative statement/replay evidence, security and authenticated customer acceptance.
