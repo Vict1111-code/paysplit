@@ -508,3 +508,41 @@ No application code, provider calls, customer data, database writes, account cha
 - Latest exact feature workflow: 5/5 jobs passed; database workflow contained 38 substantive stages, including the final reconciled funding claim and simulated lifecycle. Numeric individual test-case count is not available from the job summary.
 - Application-code changes: 0. Database writes: 0. Provider financial writes: 0. PR merges: 0. Deployment promotions: 0.
 - Release remains HOLD pending independent review, provider acceptance, fee policy, authoritative statement/replay evidence, security and authenticated customer acceptance.
+
+
+## Automation checkpoint — 17 December 2026, 10:46 Africa/Lagos
+
+### Fresh repository, CI and deployment verification
+- Re-read `docs/IMPLEMENTATION_ROADMAP.md`, `docs/PRD.md`, `docs/WALLET_SALARY_MIGRATION.md`, `docs/WALLET_PROVISIONING.md`, `docs/WALLET_REGISTRY.md` and this status file from `feature/salary-preview`.
+- Repository metadata confirms `Vict1111-code/paysplit`, default branch `master`, and the feature branch exists. Current compare reports feature ahead 18 / behind 88; merge base `c13093b15f59dc050ffc8f0743696dbfa4a3ab5b`. The only feature-side unique path is `docs/IMPLEMENTATION_STATUS.md` (+510 lines). Application source is inherited from master; no feature-only application change is present.
+- Latest observed feature deployment is READY: `dpl_EeFg6LxtTLP82nysSwadUH1aXW8A`, commit `73af0f0290042761c885824998636f576bea72a3`? **Use deployment metadata's exact SHA:** `73af0f0290042761c885143567d80df9db166ed5`; preview `https://paysplit-pgc6jsmvp-ejeh-victor-s-projects.vercel.app`. Its combined Vercel status is success.
+- Push workflow [50013581291](https://github.com/Vict1111-code/paysplit/actions/runs/50013581291) for exact commit `73af0f0290042761c885143567d80df9db166ed5` completed successfully. Workflow result is success; job-level counts were not fetched in this checkpoint. Deployment READY is not authenticated browser, KYC, or financial acceptance.
+- Supabase connector skill inventory is empty. The assessment sandbox `paysplit-sandbox` (`hyekuuldnucqubcbekgb`) is ACTIVE_HEALTHY, PostgreSQL 17.12, under the separately selected account connection that has permission to this project. Fresh advisor observations at 09:47Z: 20 RLS-enabled tables without policies (INFO), leaked-password protection disabled (WARN), 16 unindexed foreign keys (INFO), no health findings. These findings are not proof of data exposure. No customer rows were read; no SQL, schema, grant, policy or Auth settings were changed.
+- Do not infer RLS exposure from the 20 no-policy advisor entries. Current design is service-role-only for the inspected financial tables; validate actual server route authorization and service-role isolation before changing policies. Previously identified trigger-function PUBLIC execute concern (`check_salary_plan()`, `lock_wallet_review_inputs()`) remains a disposable-PostgreSQL ACL/trigger-binding test item, not a live migration instruction.
+
+### PR #136 current review gate
+- PR #136 is open, draft, mergeable=true, head `master` at `dae95c69f1869d546947a428390104cc5ed671fb`, base `feature/salary-preview`; recorded base SHA remains `f1bdb2d1ad77ae54a458824998636f576bea72a3`, while the feature branch has advanced through later documentation commits. PR has 88 commits / 132 files / +3,235/-342.
+- Two submitted reviews are both owner-authored `COMMENTED`; there are zero independent APPROVED reviews and no inline review threads. Keep draft and do not merge. The existing review comments correctly require full diff review, secret/config and authorization checks, disposable PostgreSQL migration/privilege/concurrency tests, exact-head CI, and preservation of legacy accounts/failed requests/customer records.
+- No PR update, merge, branch mutation or new PR was made. Refresh the exact base/head and full diff after independent reviewer engagement; do not treat mergeable=true or master-head CI as approval of the complete integration.
+
+### Funding and full-roadmap status
+- The current roadmap and PRD explicitly define Nigeria-first NGN sandbox-only scope, synthetic data, no live money, and distinguish fixture evidence from provider acceptance.
+- Existing staged admin funding code and its isolated CI evidence remain the candidate; do not recreate or invoke it. Immutable requests, single claim, stable provider identity, balance/statement evidence and fail-closed unknown outcomes are implementation gates. The deployed route/scheduler is not verified to invoke the submission adapter; no provider POST was made.
+- Actual HePaid replay semantics, authoritative statement recovery, product/organization pinning, fee/reversal rules and operator approval remain external gates. No automatic retry, payout dispatch or customer account switch.
+- External deposit ingestion, gross/net fees, beneficiary payout settlement, salary execution, receipts/statements/notifications, authenticated customer/admin acceptance, accessibility/Figma parity and FR-01–33 submission evidence remain open. Existing PR/issue stack dependencies must be preserved; do not merge stacked UI PRs independently.
+
+### Exact next actions
+1. Obtain an independent reviewer for PR #136; refresh base/head and review all 132 paths, with focus on auth, provider adapters, database drafts, migrations, secrets and runtime imports.
+2. Run exact-head application, isolated PostgreSQL migration/ACL/trigger/concurrency and browser tests against the refreshed PR; preserve feature-only status documentation and verify legacy-account/failed-request non-mutation.
+3. Keep the PR draft until independent approval and all required checks pass. Merge only with expected head SHA after review; then verify post-merge CI before further integration.
+4. Continue issue #19 from the existing funding candidate; no duplicate branch/PR and no provider write. Keep the submission adapter unreachable from deployed customer routes until separate authorization and actual provider evidence exist.
+5. Resolve Supabase ACL/Auth advisor findings through reviewed source changes and isolated tests only. Do not apply fixtures or unreviewed migrations to the deployed sandbox.
+6. Continue deposit, payout/fee/reconciliation, salary, receipt/statement/notification and customer/admin/UI acceptance work after integration dependencies are satisfied.
+
+### Run accounting
+- Required documents inspected: 5/5; status file inspected and updated.
+- Repository metadata, branch comparison, PR #136 metadata/reviews/threads, open issue search, CI commit workflow, Vercel deployment and Supabase project/advisors inspected.
+- CI: workflow 50013581291 completed successfully; job count and individual test-case count not asserted.
+- PR #136 independent approvals: 0; merges: 0; new PRs: 0.
+- Application code changes: 0; documentation checkpoint only. Supabase writes: 0; provider financial writes: 0; customer row reads: 0; production promotions: 0.
+- Release remains HOLD pending independent integration review, provider replay/statement/fee evidence, security acceptance and authenticated customer/admin acceptance.
